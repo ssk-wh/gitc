@@ -3691,7 +3691,7 @@ func TestCommandHistoryTruncatesBeforeSymbol(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.commands = []commandEntry{{at: time.Now(), line: strings.Repeat("very-long-command ", 10), status: 1}}
 	v := ansi.Strip(a.viewCommandPanel(40, 4))
-	if !strings.Contains(v, "…✔") {
+	if !strings.Contains(v, "… ✔") {
 		t.Fatalf("过长命令未在符号前省略: %q", v)
 	}
 }
