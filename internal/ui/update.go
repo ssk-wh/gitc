@@ -257,13 +257,13 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.err != nil {
 			status = 2
 		}
-		var opCommands []string
+		var opCommands []commandEntry
 		a.opStatus[m.id] = status
 		a.activeOp.Store(0)
 		for i := range a.commands {
 			if a.commands[i].opID == m.id {
 				a.commands[i].status = status
-				opCommands = append(opCommands, a.commands[i].line)
+				opCommands = append(opCommands, a.commands[i])
 			}
 		}
 		a.logResult(m.name, opCommands, m.out, m.err)
