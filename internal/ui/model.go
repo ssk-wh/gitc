@@ -140,8 +140,10 @@ type fileEntry struct {
 
 // commandEntry 是已执行命令记录。
 type commandEntry struct {
-	at   time.Time
-	line string
+	at     time.Time
+	line   string
+	opID   int
+	status int // 0 未知，1 成功，2 失败
 }
 
 // fileNode 是文件树节点（目录或文件）。
@@ -1751,6 +1753,21 @@ func (a *App) refBadges(hash string) []refBadge {
 		out = append(out, refBadge{label: t.Name, kind: git.RefTag, name: t.Name})
 	}
 	return out
+}
+
+// logResult 追加一组带标题的命令输出，空行作为组间分隔。
+func (a *App) logResult(name, out string, err error) {
+	a.logLine("── " + name + " ──")
+	if strings.TrimSpace(out) != "" {
+		a.logLine(out)
+	}
+	if err != nil {
+		a.logLine(err.Error())
+	}
+	a.logs = append(a.logs, "")
+	if len(a.logs) > 500 {
+		a.logs = a.logs[len(a.logs)-500:]
+	}
 }
 
 // logLine 追加一条命令日志。

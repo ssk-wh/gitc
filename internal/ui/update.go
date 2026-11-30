@@ -76,7 +76,11 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case commandMsg:
 		line := sanitize.Secrets(sanitize.Line(m.line))
-		a.commands = append(a.commands, commandEntry{at: m.at, line: line})
+		opID := 0
+		if a.busy {
+			opID = a.opID
+		}
+		a.commands = append(a.commands, commandEntry{at: m.at, line: line, opID: opID})
 		if len(a.commands) > 300 {
 			a.commands = a.commands[len(a.commands)-300:]
 		}
@@ -245,9 +249,16 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.busy = false
 		a.taskName = ""
 		a.opCancel = nil
-		if m.out != "" {
-			a.logLine(m.out)
+		status := 1
+		if m.err != nil {
+			status = 2
 		}
+		for i := range a.commands {
+			if a.commands[i].opID == m.id {
+				a.commands[i].status = status
+			}
+		}
+		a.logResult(m.name, m.out, m.err)
 		if errors.Is(m.err, context.Canceled) {
 			a.setToast(i18n.S("已取消", "cancelled"), false)
 		} else if m.err != nil {
@@ -268,7 +279,6 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				msg += i18n.S(" — 按 M 处理冲突", " — press M to resolve")
 			}
 			a.setToast(msg, true)
-			a.logLine(m.err.Error())
 		} else {
 			a.setToast(i18n.S("完成: ", "done: ")+m.name, false)
 		}
@@ -600,7 +610,7 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.openSearchInline()
 		return a, nil
 	case ":":
-		a.prompt(i18n.S("git 参数（如 push --force-with-lease）", "git args (e.g. push --force-with-lease)"), "", "", func(a *App, v string) tea.Cmd {
+		a.prompt(i18n.S("git 命令（如 git push --force-with-lease）", "git command (e.g. git push --force-with-lease)"), "", "", func(a *App, v string) tea.Cmd {
 			args := git.SplitArgs(v)
 			if len(args) == 0 {
 				return nil
@@ -609,6 +619,11 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return a.svc.RunGitArgs(ctx, args)
 			})
 		})
+		if a.modal != nil && a.modal.kind == modalInput {
+			a.modal.input.Prompt = "git "
+			a.modal.input.PromptStyle = styleAccent
+			a.modal.input.Placeholder = "push --force-with-lease"
+		}
 		return a, nil
 	case "f":
 		return a, a.fetch(false)

@@ -3654,3 +3654,56 @@ func TestRefBadgesMergeAndOrder(t *testing.T) {
 		}
 	}
 }
+
+// TestGitPromptHasFixedPrefix 冒号输入框固定显示 git 前缀。
+func TestGitPromptHasFixedPrefix(t *testing.T) {
+	a, _ := newFakeApp(t)
+	sendKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(":")})
+	if a.modal == nil || a.modal.kind != modalInput {
+		t.Fatal("冒号未打开命令输入框")
+	}
+	if a.modal.input.Prompt != "git " {
+		t.Fatalf("命令前缀 = %q，期望 git ", a.modal.input.Prompt)
+	}
+	if !strings.Contains(ansi.Strip(a.modal.input.View()), "git ") {
+		t.Fatalf("输入框未显示 git 前缀: %q", ansi.Strip(a.modal.input.View()))
+	}
+}
+
+// TestCommandHistoryStatusSymbols 命令历史成功/失败显示绿色对号/红色叉号。
+func TestCommandHistoryStatusSymbols(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.busy = true
+	a.opID = 7
+	a.Update(commandMsg{line: "git status --porcelain=v2 --branch"})
+	a.Update(opDoneMsg{id: 7, name: "status", err: nil})
+	if len(a.commands) == 0 || a.commands[0].status != 1 {
+		t.Fatalf("成功命令状态未记录: %+v", a.commands)
+	}
+	v := ansi.Strip(a.viewCommandPanel(60, 6))
+	if !strings.Contains(v, "✔") {
+		t.Fatalf("成功命令缺少对号: %q", v)
+	}
+}
+
+// TestCommandHistoryTruncatesBeforeSymbol 过长命令在符号前省略。
+func TestCommandHistoryTruncatesBeforeSymbol(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.commands = []commandEntry{{at: time.Now(), line: strings.Repeat("very-long-command ", 10), status: 1}}
+	v := ansi.Strip(a.viewCommandPanel(40, 4))
+	if !strings.Contains(v, "…✔") {
+		t.Fatalf("过长命令未在符号前省略: %q", v)
+	}
+}
+
+// TestCommandLogGroups 每次命令输出以标题和空行分组。
+func TestCommandLogGroups(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.logResult("push", "out-line", nil)
+	a.overlay = overlayLog
+	a.detail.offset = 0
+	v := ansi.Strip(a.View())
+	if !strings.Contains(v, "── push ──") || !strings.Contains(v, "out-line") {
+		t.Fatalf("命令日志缺少分组标题或输出:\n%s", v)
+	}
+}

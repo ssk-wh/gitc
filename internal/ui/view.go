@@ -800,7 +800,19 @@ func (a *App) viewCommandPanel(width, height int) string {
 	for i := start; i < end; i++ {
 		e := a.commands[i]
 		line := e.at.Format("15:04:05") + "  " + sanitize.Secrets(sanitize.Line(e.line))
-		body = append(body, truncate(styleDim.Render(truncate(line, width)), width))
+		symbol, symStyle := "", styleDim
+		switch e.status {
+		case 1:
+			symbol, symStyle = "✔", styleGood
+		case 2:
+			symbol, symStyle = "✘", styleBad
+		}
+		if symbol != "" && width > 1 {
+			text := padRight(truncate(line, width-1), width-1)
+			body = append(body, styleDim.Render(text)+symStyle.Render(symbol))
+		} else {
+			body = append(body, truncate(styleDim.Render(truncate(line, width)), width))
+		}
 	}
 	for len(body) < avail {
 		body = append([]string{""}, body...)
@@ -1723,7 +1735,11 @@ func (a *App) viewLog() string {
 	b.WriteString(styleTitle.Render(i18n.S("命令输出", "command output")))
 	b.WriteByte('\n')
 	for _, ln := range a.logs[off:end] {
-		b.WriteString(truncate(ln, a.width))
+		if strings.HasPrefix(ln, "── ") {
+			b.WriteString(styleAccent.Render(truncate(ln, a.width)))
+		} else {
+			b.WriteString(truncate(ln, a.width))
+		}
 		b.WriteByte('\n')
 	}
 	b.WriteString(styleDim.Render(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  esc back")))
