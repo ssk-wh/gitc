@@ -1056,6 +1056,10 @@ func (a *App) handleFilesKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			a.toggleFileDir(n)
 			return nil, true
 		}
+		if f != nil && a.filesOwner != "work" {
+			sha := strings.TrimPrefix(a.filesOwner, "c:")
+			return a.openCommitFileDiff(sha, f.status+" "+f.path, f.path), true
+		}
 		a.pane = PaneContent
 		a.clampContentScroll()
 		return nil, true
@@ -2444,6 +2448,10 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 		}
 		cmd := a.loadFileContent(*f, a.filesOwner == "work")
 		if !right && a.isDoubleClick("file:"+f.path) {
+			if a.filesOwner != "work" {
+				sha := strings.TrimPrefix(a.filesOwner, "c:")
+				return a.openCommitFileDiff(sha, f.status+" "+f.path, f.path), true
+			}
 			a.pane = PaneContent
 			a.content.offset = 0
 			a.clampContentScroll()

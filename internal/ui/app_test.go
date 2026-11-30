@@ -3604,3 +3604,29 @@ func TestCommitFileMenuOpenLocal(t *testing.T) {
 		t.Fatalf("提交目录菜单不完整: %+v", nodeMenu)
 	}
 }
+
+// TestCommitFileDiffOverlay 提交文件回车进入单独 diff 浮层。
+func TestCommitFileDiffOverlay(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.filesOwner = "c:aaaaaaaaaaaa1111"
+	a.setFiles([]fileEntry{{path: "a.txt", status: "M"}})
+	a.pane = PaneFiles
+	a.fileSel = 0
+	cmd := sendKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+	if a.overlay != overlayDetail || a.detail.kind != "file" {
+		t.Fatalf("提交文件回车未打开 diff 浮层: overlay=%v detail=%+v", a.overlay, a.detail)
+	}
+	pump(t, a, cmd)
+	if !strings.Contains(strings.Join(a.detail.lines, "\n"), "+new") {
+		t.Fatalf("diff 浮层内容错误: %v", a.detail.lines)
+	}
+}
+
+// TestReplaceCellStyledWithEmoji 带 emoji 的行滚动条仍落在正确列。
+func TestReplaceCellStyledWithEmoji(t *testing.T) {
+	line := strings.Repeat("👨‍👩‍👧‍👦", 3) + "abc│"
+	out := ansi.Strip(replaceCellStyled(line, ansi.StringWidth(line)-1, "┃"))
+	if !strings.HasSuffix(out, "abc┃") {
+		t.Fatalf("滚动条替换列错误: %q", out)
+	}
+}

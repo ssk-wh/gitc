@@ -1928,48 +1928,21 @@ func stripColumnPrefix(s string, cols int) (string, int) {
 }
 
 // replaceCellStyled 替换第 col 个显示列上的字符，保留其余 ANSI 样式与宽度。
+// 使用 ansi.Cut 按 grapheme/显示宽度定位，避免 emoji 导致滚动条画到错误列。
 func replaceCellStyled(s string, col int, seg string) string {
 	if col < 0 {
 		return s
 	}
-	var b strings.Builder
-	w := 0
-	done := false
-	for i := 0; i < len(s); {
-		if s[i] == 0x1b {
-			j := i + 1
-			if j < len(s) && s[j] == '[' {
-				j++
-				for j < len(s) && !(s[j] >= 0x40 && s[j] <= 0x7e) {
-					j++
-				}
-				if j < len(s) {
-					j++
-				}
-			} else {
-				j++
-			}
-			b.WriteString(s[i:j])
-			i = j
-			continue
-		}
-		r, size := utf8.DecodeRuneInString(s[i:])
-		cw := runewidth.RuneWidth(r)
-		if !done && w == col {
-			b.WriteString(seg)
-			done = true
-			i += size
-			w += cw
-			continue
-		}
-		b.WriteString(s[i : i+size])
-		w += cw
-		i += size
+	width := ansi.StringWidth(s)
+	if width <= col {
+		return s + seg
 	}
-	if !done {
-		b.WriteString(seg)
+	before := ansi.Cut(s, 0, col)
+	after := ansi.Cut(s, col+1, width)
+	if after != "" {
+		after = activeSGR(before) + after
 	}
-	return b.String()
+	return before + seg + after
 }
 
 // scrollThumb 返回滑块在 rows 行视口中的起始行与高度。

@@ -1267,6 +1267,21 @@ func (a *App) openFileDiff(title, path string, staged, untracked bool) tea.Cmd {
 	}
 }
 
+// openCommitFileDiff 打开某个提交内单个文件的 diff 浮层。
+func (a *App) openCommitFileDiff(sha, title, path string) tea.Cmd {
+	key := "commit-file:" + sha + ":" + path
+	gen := a.beginDetail(key)
+	a.overlay = overlayDetail
+	a.detail = detailModel{loading: true, kind: "file", title: title, sha: sha}
+	svc := a.svc
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
+		defer cancel()
+		diff, err := svc.CommitDiff(ctx, sha, path)
+		return detailMsg{gen: gen, key: key, sha: sha, kind: "file", title: title, diff: diff, err: err}
+	}
+}
+
 func (a *App) openStashDiff(st git.Stash) tea.Cmd {
 	key := "stash:" + st.Hash
 	gen := a.beginDetail(key)
