@@ -2181,6 +2181,10 @@ func TestTagPromptTwoLines(t *testing.T) {
 	if h := a.modal.text.Height(); h != 2 {
 		t.Fatalf("输入框高度 = %d，期望 2", h)
 	}
+	tv := ansi.Strip(a.modal.text.View())
+	if !strings.Contains(tv, "标签名：") || !strings.Contains(tv, "备注：") {
+		t.Fatalf("标签输入框缺少固定前缀: \n%s", tv)
+	}
 }
 
 // TestBranchMenuPushVisibility 分支已推送时不再显示推送/强制推送。
@@ -2931,6 +2935,10 @@ func TestNewWorktreePrompt(t *testing.T) {
 	}
 	if v := a.modal.text.Value(); !strings.Contains(v, "demo-wt") || !strings.Contains(v, "wt/demo") {
 		t.Fatalf("默认值 = %q", v)
+	}
+	tv := ansi.Strip(a.modal.text.View())
+	if !strings.Contains(tv, "路径：") || !strings.Contains(tv, "分支名：") {
+		t.Fatalf("worktree 输入框缺少固定前缀: \n%s", tv)
 	}
 }
 
