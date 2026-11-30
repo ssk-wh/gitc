@@ -834,7 +834,16 @@ func (r *Repo) AbortOperation(ctx context.Context, kind string) (string, error) 
 
 // RunGitArgs 透传任意 git 参数（供 `:` 命令使用）。
 func (r *Repo) RunGitArgs(ctx context.Context, args []string) (string, error) {
-	return r.run(ctx, false, args...)
+	// 透传命令需要保留 stderr（如 push/fetch 的 --progress 输出）。
+	c := r.cmd(ctx, false, args...)
+	var out bytes.Buffer
+	c.Stdout = &out
+	c.Stderr = &out
+	err := c.Run()
+	if err != nil {
+		return out.String(), &GitError{Args: args, Output: out.String(), Err: err}
+	}
+	return out.String(), nil
 }
 
 // SplitArgs 按 shell 风格拆分参数（支持单/双引号与反斜杠转义）。

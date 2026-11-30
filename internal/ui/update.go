@@ -106,6 +106,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		line := strings.TrimSpace(m.line)
 		if line != "" {
 			a.setToast(line, false)
+			a.opProgress = append(a.opProgress, sanitize.Secrets(sanitize.Line(line)))
+			if len(a.opProgress) > 500 {
+				a.opProgress = a.opProgress[len(a.opProgress)-500:]
+			}
 		}
 		return a, nil
 
@@ -266,7 +270,17 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				opCommands = append(opCommands, a.commands[i])
 			}
 		}
-		a.logResult(m.name, opCommands, m.out, m.err)
+		out := m.out
+		if m.err == nil && len(a.opProgress) > 0 {
+			progress := strings.Join(a.opProgress, string(rune(10)))
+			if strings.TrimSpace(out) == "" {
+				out = progress
+			} else {
+				out = strings.TrimRight(out, string(rune(10))) + string(rune(10)) + progress
+			}
+		}
+		a.opProgress = nil
+		a.logResult(m.name, opCommands, out, m.err)
 		if errors.Is(m.err, context.Canceled) {
 			a.setToast(i18n.S("已取消", "cancelled"), false)
 		} else if m.err != nil {
@@ -761,12 +775,27 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if cmd, handled := a.handleLogKey(k); handled {
 			return a, cmd
 		}
+	case PaneContent:
+		if cmd, handled := a.handleContentKey(k); handled {
+			return a, cmd
+		}
 	case PaneInfo:
 		if cmd, handled := a.handleInfoKey(k); handled {
 			return a, cmd
 		}
 	}
 	return a, nil
+}
+
+// handleContentKey 处理内容区按键。
+func (a *App) handleContentKey(k tea.KeyMsg) (tea.Cmd, bool) {
+	if k.String() == "enter" && a.filesOwner != "work" && a.content.entry.path != "" {
+		sha := strings.TrimPrefix(a.filesOwner, "c:")
+		if sha != "" {
+			return a.openCommitFileDiff(sha, a.content.title, a.content.entry.path), true
+		}
+	}
+	return nil, false
 }
 
 func (a *App) busyToast() tea.Cmd {
@@ -1767,6 +1796,7 @@ func (a *App) runProgressOp(name string, fn func(ctx context.Context, progress f
 	a.opID++
 	id := a.opID
 	a.activeOp.Store(int64(id))
+	a.opProgress = nil
 	a.taskName = name
 	msgs := a.msgs
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
@@ -2487,6 +2517,12 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 		}
 		return cmd, true
 	case PaneContent:
+		if !right && a.filesOwner != "work" && a.content.entry.path != "" && a.isDoubleClick("content:"+a.content.entry.path) {
+			sha := strings.TrimPrefix(a.filesOwner, "c:")
+			if sha != "" {
+				return a.openCommitFileDiff(sha, a.content.title, a.content.entry.path), true
+			}
+		}
 		a.clampContentScroll()
 		return nil, true
 	case PaneLog:

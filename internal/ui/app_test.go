@@ -3757,3 +3757,55 @@ func TestCommandHeaderMenuOpenOutput(t *testing.T) {
 	}
 	t.Fatalf("命令历史菜单缺少打开输出入口: %+v", a.modal.choices)
 }
+
+// TestContentEnterOpensCommitFileDiff 内容区回车打开当前提交文件 diff 浮层。
+func TestContentEnterOpensCommitFileDiff(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.filesOwner = "c:aaaaaaaaaaaa1111"
+	a.content = detailModel{title: "M a.txt", entry: fileEntry{path: "a.txt"}, working: false}
+	a.pane = PaneContent
+	cmd := sendKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+	if a.overlay != overlayDetail || a.detail.kind != "file" {
+		t.Fatalf("内容区回车未打开文件 diff: overlay=%v detail=%+v", a.overlay, a.detail)
+	}
+	pump(t, a, cmd)
+	if !strings.Contains(strings.Join(a.detail.lines, "\n"), "+new") {
+		t.Fatalf("内容区 diff 内容错误: %v", a.detail.lines)
+	}
+}
+
+// TestContentDoubleClickOpensCommitFileDiff 内容区双击打开当前提交文件 diff 浮层。
+func TestContentDoubleClickOpensCommitFileDiff(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.filesOwner = "c:aaaaaaaaaaaa1111"
+	a.content = detailModel{title: "M a.txt", entry: fileEntry{path: "a.txt"}, working: false}
+	b, ok := a.paneBoxOf(PaneContent)
+	if !ok {
+		t.Fatal("找不到内容区")
+	}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: b.x + 2, Y: b.y + 2})
+	_, cmd := a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: b.x + 2, Y: b.y + 2})
+	if a.overlay != overlayDetail || a.detail.kind != "file" {
+		t.Fatalf("内容区双击未打开文件 diff: overlay=%v detail=%+v", a.overlay, a.detail)
+	}
+	pump(t, a, cmd)
+}
+
+// TestProgressLinesEnterCommandLog push/fetch 进度行应进入 L 输出。
+func TestProgressLinesEnterCommandLog(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.busy = true
+	a.opID = 3
+	a.opProgress = nil
+	a.Update(progressMsg{id: 3, line: "Writing objects: 50% (1/2)"})
+	a.Update(opDoneMsg{id: 3, name: "push", err: nil})
+	found := false
+	for _, line := range a.logs {
+		if strings.Contains(line, "Writing objects: 50%") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("进度输出未进入命令日志: %v", a.logs)
+	}
+}

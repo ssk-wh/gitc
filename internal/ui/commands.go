@@ -343,6 +343,7 @@ func (a *App) runOp(name string, fn func(ctx context.Context) (string, error)) t
 	a.opID++
 	id := a.opID
 	a.activeOp.Store(int64(id))
+	a.opProgress = nil
 	a.taskName = name
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	a.opCancel = cancel

@@ -283,6 +283,7 @@ type App struct {
 	opID       int
 	activeOp   atomic.Int64
 	opStatus   map[int]int
+	opProgress []string
 	taskName   string
 	spinner    int
 	ticking    bool
