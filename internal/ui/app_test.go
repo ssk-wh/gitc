@@ -1566,13 +1566,13 @@ func TestOperationMenusCoverage(t *testing.T) {
 		}
 	}
 	stash := labels(a.branchMenuChoices(&sideItem{kind: sideStash, stash: git.Stash{Selector: "stash@{0}"}}))
-	for _, want := range []string{"查看", "apply", "pop", "drop"} {
+	for _, want := range []string{"查看", "应用", "弹出", "删除"} {
 		if !strings.Contains(stash, want) {
 			t.Errorf("stash 菜单缺少 %q", want)
 		}
 	}
 	commit := labels(a.commitMenuChoices(&git.Commit{Hash: "aaaaaaaaaaaa1111", Short: "aaaaaaa", Subject: "x"}))
-	for _, want := range []string{"详情", "检出", "新建分支", "标签", "cherry-pick", "revert", "reset", "sha", "提交信息"} {
+	for _, want := range []string{"详情", "检出", "新建分支", "标签", "拣选", "撤销", "重置", "sha", "提交信息"} {
 		if !strings.Contains(commit, want) {
 			t.Errorf("提交菜单缺少 %q", want)
 		}

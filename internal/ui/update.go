@@ -1125,7 +1125,7 @@ func (a *App) handleGraphKey(k tea.KeyMsg) (cmd tea.Cmd, handled bool) {
 		if c == nil {
 			return nil, true
 		}
-		a.confirm(i18n.S("cherry-pick 提交", "cherry-pick commit"),
+		a.confirm(i18n.S("拣选提交", "cherry-pick commit"),
 			fmt.Sprintf("%s %s", c.Short, c.Subject),
 			"git cherry-pick "+c.Hash, false,
 			func(a *App) tea.Cmd {
@@ -1139,7 +1139,7 @@ func (a *App) handleGraphKey(k tea.KeyMsg) (cmd tea.Cmd, handled bool) {
 		if c == nil {
 			return nil, true
 		}
-		a.confirm(i18n.S("revert 提交", "revert commit"),
+		a.confirm(i18n.S("撤销提交", "revert commit"),
 			fmt.Sprintf("%s %s", c.Short, c.Subject),
 			"git revert --no-edit "+c.Hash, false,
 			func(a *App) tea.Cmd {
@@ -1154,13 +1154,13 @@ func (a *App) handleGraphKey(k tea.KeyMsg) (cmd tea.Cmd, handled bool) {
 			return nil, true
 		}
 		a.choose(i18n.S("重置当前分支到 "+c.Short, "reset current branch to "+c.Short), []choice{
-			{label: i18n.S("软重置（soft）", "soft"), desc: i18n.S("保留索引与工作区", "keep index and worktree"), action: func(a *App) tea.Cmd {
+			{label: i18n.S("软重置", "soft"), desc: i18n.S("保留索引与工作区", "keep index and worktree"), action: func(a *App) tea.Cmd {
 				return a.doReset(c.Hash, git.ResetSoft)
 			}},
-			{label: i18n.S("混合重置（mixed）", "mixed"), desc: i18n.S("保留工作区，清空索引", "keep worktree, reset index"), action: func(a *App) tea.Cmd {
+			{label: i18n.S("混合重置", "mixed"), desc: i18n.S("保留工作区，清空索引", "keep worktree, reset index"), action: func(a *App) tea.Cmd {
 				return a.doReset(c.Hash, git.ResetMixed)
 			}},
-			{label: i18n.S("硬重置（hard）", "hard"), desc: i18n.S("丢弃索引与工作区改动（危险）", "discard all changes (dangerous)"), action: func(a *App) tea.Cmd {
+			{label: i18n.S("硬重置", "hard"), desc: i18n.S("丢弃索引与工作区改动（危险）", "discard all changes (dangerous)"), action: func(a *App) tea.Cmd {
 				return a.doReset(c.Hash, git.ResetHard)
 			}},
 		})
@@ -1271,7 +1271,7 @@ func (a *App) doReset(sha string, mode git.ResetMode) tea.Cmd {
 			cmd, true, run)
 		return nil
 	}
-	a.confirm(i18n.S("reset 当前分支", "reset current branch"),
+	a.confirm(i18n.S("重置当前分支", "reset current branch"),
 		i18n.S("将移动当前分支指针；可用 reflog 恢复。", "Move current branch pointer; recoverable via reflog."),
 		cmd, false, run)
 	return nil
