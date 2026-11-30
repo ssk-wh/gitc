@@ -3668,6 +3668,9 @@ func TestGitPromptHasFixedPrefix(t *testing.T) {
 	if !strings.Contains(ansi.Strip(a.modal.input.View()), "git ") {
 		t.Fatalf("输入框未显示 git 前缀: %q", ansi.Strip(a.modal.input.View()))
 	}
+	if a.modal.input.Placeholder != "pull" {
+		t.Fatalf("命令示例 = %q，期望 pull", a.modal.input.Placeholder)
+	}
 }
 
 // TestCommandHistoryStatusSymbols 命令历史成功/失败显示绿色对号/红色叉号。
@@ -3691,7 +3694,7 @@ func TestCommandHistoryTruncatesBeforeSymbol(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.commands = []commandEntry{{at: time.Now(), line: strings.Repeat("very-long-command ", 10), status: 1}}
 	v := ansi.Strip(a.viewCommandPanel(40, 4))
-	if !strings.Contains(v, "…✔") {
+	if !strings.Contains(v, "… ✔") {
 		t.Fatalf("过长命令未在符号前省略: %q", v)
 	}
 }
@@ -3699,7 +3702,7 @@ func TestCommandHistoryTruncatesBeforeSymbol(t *testing.T) {
 // TestCommandLogGroups 每次命令输出以标题和空行分组。
 func TestCommandLogGroups(t *testing.T) {
 	a, _ := newFakeApp(t)
-	a.logResult("push", []string{"git push"}, "out-line", nil)
+	a.logResult("push", []commandEntry{{at: time.Now(), line: "git push"}}, "out-line", nil)
 	a.overlay = overlayLog
 	a.detail.offset = 0
 	v := ansi.Strip(a.View())
@@ -3733,4 +3736,24 @@ func TestRunningCommandShowsDots(t *testing.T) {
 	if !strings.Contains(v, "...") {
 		t.Fatalf("执行中命令缺少动态点: %q", v)
 	}
+}
+
+// TestCommandHeaderMenuOpenOutput 命令历史标题菜单可打开 L 输出界面。
+func TestCommandHeaderMenuOpenOutput(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.overlay = overlayNone
+	a.openCommandsHeaderMenu()
+	if a.modal == nil {
+		t.Fatal("命令历史标题菜单未打开")
+	}
+	for _, c := range a.modal.choices {
+		if strings.Contains(c.label, "打开命令输出") {
+			pump(t, a, c.action(a))
+			if a.overlay != overlayLog {
+				t.Fatalf("未打开命令输出界面: %v", a.overlay)
+			}
+			return
+		}
+	}
+	t.Fatalf("命令历史菜单缺少打开输出入口: %+v", a.modal.choices)
 }

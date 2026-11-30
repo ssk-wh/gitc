@@ -257,13 +257,13 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.err != nil {
 			status = 2
 		}
-		var opCommands []string
+		var opCommands []commandEntry
 		a.opStatus[m.id] = status
 		a.activeOp.Store(0)
 		for i := range a.commands {
 			if a.commands[i].opID == m.id {
 				a.commands[i].status = status
-				opCommands = append(opCommands, a.commands[i].line)
+				opCommands = append(opCommands, a.commands[i])
 			}
 		}
 		a.logResult(m.name, opCommands, m.out, m.err)
@@ -507,6 +507,13 @@ func firstLine(s string) string {
 	return s
 }
 
+// openCommandOutput 打开 L 命令输出浮层并定位到末尾。
+func (a *App) openCommandOutput() {
+	a.overlay = overlayLog
+	a.detail.offset = 1 << 30
+	a.clampOverlayScroll()
+}
+
 // handleKey 处理按键。
 func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	if a.modal != nil {
@@ -589,9 +596,7 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.detail.offset = 0
 		return a, nil
 	case "L":
-		a.overlay = overlayLog
-		a.detail.offset = 1 << 30
-		a.clampOverlayScroll()
+		a.openCommandOutput()
 		return a, nil
 	case "R", "f5":
 		a.setToast(i18n.S("刷新中…", "refreshing…"), false)
@@ -618,7 +623,7 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.openSearchInline()
 		return a, nil
 	case ":":
-		a.prompt(i18n.S("git 命令（如 git push --force-with-lease）", "git command (e.g. git push --force-with-lease)"), "", "", func(a *App, v string) tea.Cmd {
+		a.prompt(i18n.S("git 命令（如 git pull）", "git command (e.g. git pull)"), "", "", func(a *App, v string) tea.Cmd {
 			args := git.SplitArgs(v)
 			if len(args) == 0 {
 				return nil
@@ -630,7 +635,7 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		if a.modal != nil && a.modal.kind == modalInput {
 			a.modal.input.Prompt = "git "
 			a.modal.input.PromptStyle = styleAccent
-			a.modal.input.Placeholder = "push --force-with-lease"
+			a.modal.input.Placeholder = "pull"
 		}
 		return a, nil
 	case "f":
