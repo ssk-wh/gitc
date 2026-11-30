@@ -3699,11 +3699,11 @@ func TestCommandHistoryTruncatesBeforeSymbol(t *testing.T) {
 // TestCommandLogGroups 每次命令输出以标题和空行分组。
 func TestCommandLogGroups(t *testing.T) {
 	a, _ := newFakeApp(t)
-	a.logResult("push", "out-line", nil)
+	a.logResult("push", []string{"git push"}, "out-line", nil)
 	a.overlay = overlayLog
 	a.detail.offset = 0
 	v := ansi.Strip(a.View())
-	if !strings.Contains(v, "── push ──") || !strings.Contains(v, "out-line") {
+	if !strings.Contains(v, "▸ git push ↓") || !strings.Contains(v, "out-line") {
 		t.Fatalf("命令日志缺少分组标题或输出:\n%s", v)
 	}
 }

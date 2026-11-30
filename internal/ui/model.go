@@ -1756,8 +1756,13 @@ func (a *App) refBadges(hash string) []refBadge {
 }
 
 // logResult 追加一组带标题的命令输出，空行作为组间分隔。
-func (a *App) logResult(name, out string, err error) {
-	a.logLine("── " + name + " ──")
+func (a *App) logResult(name string, commands []string, out string, err error) {
+	if len(commands) == 0 {
+		commands = []string{name}
+	}
+	for _, cmd := range commands {
+		a.logLine("▸ " + cmd + " ↓")
+	}
 	if strings.TrimSpace(out) != "" {
 		a.logLine(out)
 	}

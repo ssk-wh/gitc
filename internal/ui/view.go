@@ -1735,7 +1735,7 @@ func (a *App) viewLog() string {
 	b.WriteString(styleTitle.Render(i18n.S("命令输出", "command output")))
 	b.WriteByte('\n')
 	for _, ln := range a.logs[off:end] {
-		if strings.HasPrefix(ln, "── ") {
+		if strings.HasPrefix(ln, "▸ ") {
 			b.WriteString(styleAccent.Render(truncate(ln, a.width)))
 		} else {
 			b.WriteString(truncate(ln, a.width))

@@ -253,12 +253,14 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.err != nil {
 			status = 2
 		}
+		var opCommands []string
 		for i := range a.commands {
 			if a.commands[i].opID == m.id {
 				a.commands[i].status = status
+				opCommands = append(opCommands, a.commands[i].line)
 			}
 		}
-		a.logResult(m.name, m.out, m.err)
+		a.logResult(m.name, opCommands, m.out, m.err)
 		if errors.Is(m.err, context.Canceled) {
 			a.setToast(i18n.S("已取消", "cancelled"), false)
 		} else if m.err != nil {
