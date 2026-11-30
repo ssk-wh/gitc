@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/charmbracelet/bubbles/textarea"
@@ -280,6 +281,8 @@ type App struct {
 
 	busy       bool
 	opID       int
+	activeOp   atomic.Int64
+	opStatus   map[int]int
 	taskName   string
 	spinner    int
 	ticking    bool
@@ -422,6 +425,7 @@ func New(svc git.Service) *App {
 		svc:              svc,
 		builder:          graph.NewBuilder(),
 		msgs:             make(chan tea.Msg, 256),
+		opStatus:         map[int]int{},
 		pane:             PaneCommits,
 		collapsed:        map[string]bool{},
 		themeName:        "default",
@@ -1761,7 +1765,10 @@ func (a *App) logResult(name string, commands []string, out string, err error) {
 		commands = []string{name}
 	}
 	for _, cmd := range commands {
-		a.logLine("▸ " + cmd + " ↓")
+		a.logs = append(a.logs, ""+sanitize.Secrets(sanitize.Text(cmd)))
+	}
+	if len(a.logs) > 500 {
+		a.logs = a.logs[len(a.logs)-500:]
 	}
 	if strings.TrimSpace(out) != "" {
 		a.logLine(out)

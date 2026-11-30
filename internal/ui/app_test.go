@@ -3703,7 +3703,34 @@ func TestCommandLogGroups(t *testing.T) {
 	a.overlay = overlayLog
 	a.detail.offset = 0
 	v := ansi.Strip(a.View())
-	if !strings.Contains(v, "▸ git push ↓") || !strings.Contains(v, "out-line") {
+	if !strings.Contains(v, "git push") || !strings.Contains(v, "out-line") {
 		t.Fatalf("命令日志缺少分组标题或输出:\n%s", v)
+	}
+}
+
+// TestLateCommandMessageGetsStatus 命令消息晚于操作结束时仍显示状态符号。
+func TestLateCommandMessageGetsStatus(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.opStatus[9] = 1
+	a.Update(commandMsg{line: "git pull", opID: 9})
+	if len(a.commands) == 0 || a.commands[0].status != 1 {
+		t.Fatalf("晚到命令未取到操作状态: %+v", a.commands)
+	}
+	v := ansi.Strip(a.viewCommandPanel(60, 4))
+	if !strings.Contains(v, "✔") {
+		t.Fatalf("晚到命令缺少成功符号: %q", v)
+	}
+}
+
+// TestRunningCommandShowsDots 执行中的命令显示动态省略号。
+func TestRunningCommandShowsDots(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.busy = true
+	a.opID = 9
+	a.spinner = 2
+	a.commands = []commandEntry{{at: time.Now(), line: "git pull", opID: 9}}
+	v := ansi.Strip(a.viewCommandPanel(60, 4))
+	if !strings.Contains(v, "...") {
+		t.Fatalf("执行中命令缺少动态点: %q", v)
 	}
 }

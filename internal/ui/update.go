@@ -76,11 +76,15 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case commandMsg:
 		line := sanitize.Secrets(sanitize.Line(m.line))
-		opID := 0
-		if a.busy {
+		opID := m.opID
+		if opID == 0 && a.busy {
 			opID = a.opID
 		}
-		a.commands = append(a.commands, commandEntry{at: m.at, line: line, opID: opID})
+		status := 0
+		if opID != 0 {
+			status = a.opStatus[opID]
+		}
+		a.commands = append(a.commands, commandEntry{at: m.at, line: line, opID: opID, status: status})
 		if len(a.commands) > 300 {
 			a.commands = a.commands[len(a.commands)-300:]
 		}
@@ -254,6 +258,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			status = 2
 		}
 		var opCommands []string
+		a.opStatus[m.id] = status
+		a.activeOp.Store(0)
 		for i := range a.commands {
 			if a.commands[i].opID == m.id {
 				a.commands[i].status = status
@@ -1755,6 +1761,7 @@ func (a *App) runProgressOp(name string, fn func(ctx context.Context, progress f
 	a.busy = true
 	a.opID++
 	id := a.opID
+	a.activeOp.Store(int64(id))
 	a.taskName = name
 	msgs := a.msgs
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)

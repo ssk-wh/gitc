@@ -342,6 +342,7 @@ func (a *App) runOp(name string, fn func(ctx context.Context) (string, error)) t
 	a.busy = true
 	a.opID++
 	id := a.opID
+	a.activeOp.Store(int64(id))
 	a.taskName = name
 	ctx, cancel := context.WithTimeout(context.Background(), opTimeout)
 	a.opCancel = cancel
@@ -1472,13 +1473,14 @@ func (a *App) retryFileView() tea.Cmd {
 type commandMsg struct {
 	at   time.Time
 	line string
+	opID int
 }
 
 // LogCommand 供 git 层回调：记录命令到右下角命令历史（线程安全）。
 func (a *App) LogCommand(line string) {
 	line = sanitize.Secrets(sanitize.Line(line))
 	select {
-	case a.msgs <- commandMsg{at: time.Now(), line: line}:
+	case a.msgs <- commandMsg{at: time.Now(), line: line, opID: int(a.activeOp.Load())}:
 	default:
 	}
 }

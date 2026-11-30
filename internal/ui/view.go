@@ -806,9 +806,15 @@ func (a *App) viewCommandPanel(width, height int) string {
 			symbol, symStyle = "✔", styleGood
 		case 2:
 			symbol, symStyle = "✘", styleBad
+		default:
+			if e.opID != 0 && a.busy && e.opID == a.opID {
+				frames := []string{".  ", ".. ", "..."}
+				symbol, symStyle = frames[a.spinner%len(frames)], styleAccent
+			}
 		}
-		if symbol != "" && width > 1 {
-			text := padRight(truncate(line, width-1), width-1)
+		symW := strWidth(symbol)
+		if symbol != "" && width > symW {
+			text := padRight(truncate(line, width-symW), width-symW)
 			body = append(body, styleDim.Render(text)+symStyle.Render(symbol))
 		} else {
 			body = append(body, truncate(styleDim.Render(truncate(line, width)), width))
@@ -1735,8 +1741,8 @@ func (a *App) viewLog() string {
 	b.WriteString(styleTitle.Render(i18n.S("命令输出", "command output")))
 	b.WriteByte('\n')
 	for _, ln := range a.logs[off:end] {
-		if strings.HasPrefix(ln, "▸ ") {
-			b.WriteString(styleAccent.Render(truncate(ln, a.width)))
+		if strings.HasPrefix(ln, string(rune(0x1e))) {
+			b.WriteString(styleAccent.Render(truncate(strings.TrimPrefix(ln, string(rune(0x1e))), a.width)))
 		} else {
 			b.WriteString(truncate(ln, a.width))
 		}
