@@ -588,14 +588,14 @@ func (a *App) tagPrompt(c *git.Commit) {
 	if a.modal != nil && a.modal.kind == modalText {
 		a.modal.text.ShowLineNumbers = false
 		a.modal.text.SetHeight(2)
-		a.modal.text.SetPromptFunc(10, func(line int) string {
+		a.modal.text.SetPromptFunc(8, func(line int) string {
 			switch line {
 			case 0:
-				return "标签名：  "
+				return "标签名："
 			case 1:
-				return "备注：    "
+				return "  备注："
 			default:
-				return "          "
+				return "        "
 			}
 		})
 	}
@@ -1026,14 +1026,14 @@ func (a *App) newWorktreePrompt(p projectEntry) {
 	if a.modal != nil && a.modal.kind == modalText {
 		a.modal.text.ShowLineNumbers = false
 		a.modal.text.SetHeight(2)
-		a.modal.text.SetPromptFunc(10, func(line int) string {
+		a.modal.text.SetPromptFunc(8, func(line int) string {
 			switch line {
 			case 0:
-				return "路径：    "
+				return "  路径："
 			case 1:
-				return "分支名：  "
+				return "分支名："
 			default:
-				return "          "
+				return "        "
 			}
 		})
 	}
