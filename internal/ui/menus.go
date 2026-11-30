@@ -181,7 +181,7 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 				a.mergePrompt(ref)
 				return nil
 			}},
-			{label: i18n.S("当前分支 rebase 到该分支", "rebase current onto this"), action: func(a *App) tea.Cmd {
+			{label: i18n.S("将当前分支变基到该分支", "rebase current onto this"), action: func(a *App) tea.Cmd {
 				a.rebasePrompt(ref)
 				return nil
 			}},
@@ -262,7 +262,7 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 				a.mergePrompt(ref)
 				return nil
 			}},
-			{label: i18n.S("当前分支 rebase 到该分支", "rebase current onto this"), action: func(a *App) tea.Cmd {
+			{label: i18n.S("将当前分支变基到该分支", "rebase current onto this"), action: func(a *App) tea.Cmd {
 				a.rebasePrompt(ref)
 				return nil
 			}},
@@ -311,17 +311,17 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 			{label: i18n.S("查看内容", "view"), action: func(a *App) tea.Cmd {
 				return a.openStashDiff(st)
 			}},
-			{label: i18n.S("应用（apply）", "apply"), action: func(a *App) tea.Cmd {
+			{label: i18n.S("应用", "apply"), action: func(a *App) tea.Cmd {
 				return a.runOp("stash apply", func(ctx context.Context) (string, error) {
 					return a.svc.StashApply(ctx, st.Hash)
 				})
 			}},
-			{label: i18n.S("弹出（pop）", "pop"), action: func(a *App) tea.Cmd {
+			{label: i18n.S("弹出", "pop"), action: func(a *App) tea.Cmd {
 				return a.runOp("stash pop", func(ctx context.Context) (string, error) {
 					return a.svc.StashPop(ctx, st.Hash)
 				})
 			}},
-			{label: i18n.S("删除（drop）", "drop"), action: func(a *App) tea.Cmd {
+			{label: i18n.S("删除", "drop"), action: func(a *App) tea.Cmd {
 				return a.stashAction(st, "drop")
 			}},
 		}
@@ -409,19 +409,19 @@ func (a *App) commitMenuChoices(c *git.Commit) []choice {
 			a.tagPrompt(c)
 			return nil
 		}},
-		{label: i18n.S("拣选提交（cherry-pick）", "cherry-pick"), action: func(a *App) tea.Cmd {
+		{label: i18n.S("拣选提交", "cherry-pick"), action: func(a *App) tea.Cmd {
 			a.cherryPickPrompt(c)
 			return nil
 		}},
-		{label: i18n.S("撤销提交（revert）", "revert"), action: func(a *App) tea.Cmd {
+		{label: i18n.S("撤销提交", "revert"), action: func(a *App) tea.Cmd {
 			a.revertPrompt(c)
 			return nil
 		}},
-		{label: i18n.S("重置（reset）", "reset"), action: func(a *App) tea.Cmd {
+		{label: i18n.S("重置", "reset"), action: func(a *App) tea.Cmd {
 			a.choose(i18n.S("重置当前分支到 "+c.Short, "reset current to "+c.Short), []choice{
-				{label: i18n.S("软重置（soft）", "soft"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetSoft) }},
-				{label: i18n.S("混合重置（mixed）", "mixed"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetMixed) }},
-				{label: i18n.S("硬重置（hard）", "hard"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetHard) }},
+				{label: i18n.S("软重置", "soft"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetSoft) }},
+				{label: i18n.S("混合重置", "mixed"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetMixed) }},
+				{label: i18n.S("硬重置", "hard"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetHard) }},
 			})
 			return nil
 		}},
@@ -591,7 +591,7 @@ func (a *App) tagPrompt(c *git.Commit) {
 }
 
 func (a *App) cherryPickPrompt(c *git.Commit) {
-	a.confirm(i18n.S("cherry-pick 提交", "cherry-pick commit"),
+	a.confirm(i18n.S("拣选提交", "cherry-pick commit"),
 		fmt.Sprintf("%s %s", c.Short, c.Subject), "git cherry-pick "+c.Hash, false,
 		func(a *App) tea.Cmd {
 			return a.runOp("cherry-pick", func(ctx context.Context) (string, error) {
@@ -601,7 +601,7 @@ func (a *App) cherryPickPrompt(c *git.Commit) {
 }
 
 func (a *App) revertPrompt(c *git.Commit) {
-	a.confirm(i18n.S("revert 提交", "revert commit"),
+	a.confirm(i18n.S("撤销提交", "revert commit"),
 		fmt.Sprintf("%s %s", c.Short, c.Subject), "git revert --no-edit "+c.Hash, false,
 		func(a *App) tea.Cmd {
 			return a.runOp("revert", func(ctx context.Context) (string, error) {
@@ -1031,8 +1031,8 @@ func (a *App) openBranchesHeaderMenu() {
 			}
 			return nil
 		}},
-		{label: i18n.S("抓取（fetch）", "fetch"), action: func(a *App) tea.Cmd { return a.fetch(false) }},
-		{label: i18n.S("抓取并清理（fetch --prune）", "fetch --prune"), action: func(a *App) tea.Cmd { return a.fetch(true) }},
+		{label: i18n.S("抓取", "fetch"), action: func(a *App) tea.Cmd { return a.fetch(false) }},
+		{label: i18n.S("抓取并清理", "fetch --prune"), action: func(a *App) tea.Cmd { return a.fetch(true) }},
 		{label: i18n.S("刷新", "refresh"), action: func(a *App) tea.Cmd {
 			return a.refreshCmd(false)
 		}},
@@ -1087,8 +1087,8 @@ func (a *App) openSectionMenu(section string) {
 		)
 	case "remote":
 		choices = append(choices,
-			choice{label: i18n.S("抓取（fetch）", "fetch"), action: func(a *App) tea.Cmd { return a.fetch(false) }},
-			choice{label: i18n.S("抓取并清理（fetch --prune）", "fetch --prune"), action: func(a *App) tea.Cmd { return a.fetch(true) }},
+			choice{label: i18n.S("抓取", "fetch"), action: func(a *App) tea.Cmd { return a.fetch(false) }},
+			choice{label: i18n.S("抓取并清理", "fetch --prune"), action: func(a *App) tea.Cmd { return a.fetch(true) }},
 		)
 	case "tags":
 		choices = append(choices,
@@ -1107,7 +1107,7 @@ func (a *App) openSectionMenu(section string) {
 		)
 	case "stash":
 		choices = append(choices,
-			choice{label: i18n.S("新建 stash", "new stash"), action: func(a *App) tea.Cmd {
+			choice{label: i18n.S("新建储藏", "new stash"), action: func(a *App) tea.Cmd {
 				return a.stashPrompt()
 			}},
 		)

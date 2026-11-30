@@ -1548,13 +1548,13 @@ func TestOperationMenusCoverage(t *testing.T) {
 	// 制造一个与远端有差异的分支，确保推送/强制推送项存在
 	a.refs = append(a.refs, git.Ref{Kind: git.RefRemote, Name: "origin/feature/x", Target: "cccccccccccc3333"})
 	branch := labels(a.branchMenuChoices(&sideItem{kind: sideBranch, ref: local}))
-	for _, want := range []string{"检出", "新建", "重命名", "删除", "强制删除", "合并", "rebase", "推送", "强制推送", "上游", "复制"} {
+	for _, want := range []string{"检出", "新建", "重命名", "删除", "强制删除", "合并", "变基", "推送", "强制推送", "上游", "复制"} {
 		if !strings.Contains(branch, want) {
 			t.Errorf("本地分支菜单缺少 %q", want)
 		}
 	}
 	remote := labels(a.branchMenuChoices(&sideItem{kind: sideRemote, ref: git.Ref{Kind: git.RefRemote, Name: "origin/main"}}))
-	for _, want := range []string{"跟踪分支", "合并", "rebase", "删除远端", "复制"} {
+	for _, want := range []string{"跟踪分支", "合并", "变基", "删除远端", "复制"} {
 		if !strings.Contains(remote, want) {
 			t.Errorf("远端分支菜单缺少 %q", want)
 		}
@@ -1566,13 +1566,13 @@ func TestOperationMenusCoverage(t *testing.T) {
 		}
 	}
 	stash := labels(a.branchMenuChoices(&sideItem{kind: sideStash, stash: git.Stash{Selector: "stash@{0}"}}))
-	for _, want := range []string{"查看", "apply", "pop", "drop"} {
+	for _, want := range []string{"查看", "应用", "弹出", "删除"} {
 		if !strings.Contains(stash, want) {
 			t.Errorf("stash 菜单缺少 %q", want)
 		}
 	}
 	commit := labels(a.commitMenuChoices(&git.Commit{Hash: "aaaaaaaaaaaa1111", Short: "aaaaaaa", Subject: "x"}))
-	for _, want := range []string{"详情", "检出", "新建分支", "标签", "cherry-pick", "revert", "reset", "sha", "提交信息"} {
+	for _, want := range []string{"详情", "检出", "新建分支", "标签", "拣选", "撤销", "重置", "sha", "提交信息"} {
 		if !strings.Contains(commit, want) {
 			t.Errorf("提交菜单缺少 %q", want)
 		}
@@ -1808,8 +1808,11 @@ func TestCommitRowShowsBranchAndTag(t *testing.T) {
 		if !strings.Contains(line, "[v9.9]") {
 			t.Errorf("提交行缺少 tag 徽标: %q", line)
 		}
-		if strings.Index(line, "[*main|origin]") > strings.Index(line, "[v9.9]") {
-			t.Errorf("分支徽标应排在 tag 前: %q", line)
+		branchIdx := strings.Index(line, "[*main|origin]")
+		headIdx := strings.Index(line, "[HEAD]")
+		tagIdx := strings.Index(line, "[v9.9]")
+		if branchIdx < 0 || headIdx < 0 || tagIdx < 0 || branchIdx > headIdx || headIdx > tagIdx {
+			t.Errorf("徽标顺序应为本分支/HEAD/tag: %q", line)
 		}
 	}
 	if !found {
@@ -3628,5 +3631,26 @@ func TestReplaceCellStyledWithEmoji(t *testing.T) {
 	out := ansi.Strip(replaceCellStyled(line, ansi.StringWidth(line)-1, "┃"))
 	if !strings.HasSuffix(out, "abc┃") {
 		t.Fatalf("滚动条替换列错误: %q", out)
+	}
+}
+
+// TestRefBadgesMergeAndOrder 固定本地/远程合并与分支、tag 的顺序。
+func TestRefBadgesMergeAndOrder(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.refs = append(a.refs, git.Ref{Name: "v9.9", Kind: git.RefTag, Target: "aaaaaaaaaaaa1111"})
+	a.rebuildCommitColors()
+	badges := a.refBadges("aaaaaaaaaaaa1111")
+	var labels []string
+	for _, b := range badges {
+		labels = append(labels, b.label)
+	}
+	want := []string{"*main|origin", "v9.9"}
+	if len(labels) != len(want) {
+		t.Fatalf("徽标 = %v，期望 %v", labels, want)
+	}
+	for i := range want {
+		if labels[i] != want[i] {
+			t.Fatalf("徽标 = %v，期望 %v", labels, want)
+		}
 	}
 }
