@@ -284,6 +284,8 @@ type App struct {
 	activeOp   atomic.Int64
 	opStatus   map[int]int
 	opProgress []string
+	tipIndex   int
+	tipTicks   int
 	taskName   string
 	spinner    int
 	ticking    bool
@@ -467,7 +469,7 @@ func (a *App) Init() tea.Cmd {
 
 // 尺寸计算
 func (a *App) graphHeight() int {
-	h := a.height - 2
+	h := a.height - 3 // 底部保留 tips 行 + 分隔线 + 状态栏
 	if h < 3 {
 		h = 3
 	}

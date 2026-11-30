@@ -108,6 +108,8 @@ func (a *App) baseView() string {
 	b.WriteString(styleDim.Render(strings.Repeat("─", a.width)))
 	b.WriteByte('\n')
 	b.WriteString(a.viewFooter())
+	b.WriteByte('\n')
+	b.WriteString(a.viewTips())
 	return b.String()
 }
 
@@ -1361,6 +1363,29 @@ func (a *App) viewFooter() string {
 		left += sep + msg
 	}
 	return joinFooter(left, styleDim.Render(a.contextHints()), a.width)
+}
+
+// tips 是底部轮换展示的使用技巧。
+var tips = [][2]string{
+	{"按 / 搜索提交，Enter 可搜全部历史", "press / to search; Enter searches full history"},
+	{"Ctrl 多选提交后右键可合并", "Ctrl-select commits, then right-click to squash"},
+	{"F5 刷新，L 查看命令输出", "F5 refreshes; L shows command output"},
+	{"空格暂存文件，c 提交", "space stages a file; c commits"},
+	{"右键文件可复制路径或在文件管理器中打开", "right-click a file to copy its path or reveal it"},
+	{"Tab 切换区域，拖动分隔线调整布局", "Tab switches panes; drag dividers to resize"},
+	{"z 储藏改动，Z 跳到储藏分组", "z stashes changes; Z jumps to stashes"},
+	{"v 筛选提交显示的分支", "v filters commits by branch"},
+	{"? 查看完整帮助", "? opens full help"},
+	{"gitc --update 更新到最新版本", "gitc --update upgrades to the latest release"},
+}
+
+func (a *App) viewTips() string {
+	if a.width <= 0 || len(tips) == 0 {
+		return ""
+	}
+	t := tips[a.tipIndex%len(tips)]
+	line := " " + styleAccent.Render("TIP") + "  " + styleDim.Render(i18n.S(t[0], t[1]))
+	return truncate(line, a.width)
 }
 
 func (a *App) contextHints() string {

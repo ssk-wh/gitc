@@ -1657,11 +1657,9 @@ func TestViewFillsEveryLine(t *testing.T) {
 func TestFooterKeepsHintsWithLongToast(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.toast = "已复制: " + strings.Repeat("很长的提交信息", 10)
-	v := plainView(a)
-	lines := strings.Split(v, "\n")
-	last := strings.TrimSpace(lines[len(lines)-1])
-	if !strings.Contains(last, "↑↓") {
-		t.Fatalf("底部快捷键提示被挤掉: %q", last)
+	footer := ansi.Strip(a.viewFooter())
+	if !strings.Contains(footer, "↑↓") {
+		t.Fatalf("底部快捷键提示被挤掉: %q", footer)
 	}
 }
 
@@ -2083,7 +2081,7 @@ func TestUpdateBadgeHover(t *testing.T) {
 	if a.updateBadgeW == 0 {
 		t.Fatal("新版本徽标未渲染")
 	}
-	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: a.updateBadgeX + 1, Y: a.height - 1})
+	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: a.updateBadgeX + 1, Y: a.height - 2})
 	if !strings.Contains(a.toast, "gitc --update") {
 		t.Fatalf("悬停提示 = %q", a.toast)
 	}
@@ -3846,5 +3844,29 @@ func TestWorktreePromptHasFixedPrefixes(t *testing.T) {
 	v := ansi.Strip(a.modal.text.View())
 	if !strings.Contains(v, "路  径：") || !strings.Contains(v, "分支名：") {
 		t.Fatalf("worktree 输入框缺少固定前缀:\n%s", v)
+	}
+}
+
+// TestTipsLineVisible 最底部显示 TIP 使用技巧。
+func TestTipsLineVisible(t *testing.T) {
+	a, _ := newFakeApp(t)
+	lines := strings.Split(ansi.Strip(a.View()), "\n")
+	last := strings.TrimSpace(lines[len(lines)-1])
+	if !strings.Contains(last, "TIP") {
+		t.Fatalf("最底部缺少 TIP 区域: %q", last)
+	}
+}
+
+// TestTipsRotate 定时轮询会轮换使用技巧。
+func TestTipsRotate(t *testing.T) {
+	a, _ := newFakeApp(t)
+	before := a.tipIndex
+	a.tipTicks = 4
+	_, cmd := a.Update(autoRefreshTickMsg{})
+	if cmd == nil {
+		t.Fatal("自动刷新 tick 未返回命令")
+	}
+	if a.tipIndex <= before {
+		t.Fatalf("使用技巧未轮换: %d -> %d", before, a.tipIndex)
 	}
 }
