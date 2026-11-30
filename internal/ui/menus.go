@@ -1118,6 +1118,10 @@ func (a *App) openSectionMenu(section string) {
 // openCommandsHeaderMenu 是命令历史标题的菜单。
 func (a *App) openCommandsHeaderMenu() {
 	a.choose(i18n.S("命令历史（整体操作）", "command history (overall)"), []choice{
+		{label: i18n.S("打开命令输出界面", "open command output"), action: func(a *App) tea.Cmd {
+			a.openCommandOutput()
+			return nil
+		}},
 		{label: i18n.S("复制全部", "copy all"), action: func(a *App) tea.Cmd {
 			lines := make([]string, 0, len(a.commands))
 			for _, e := range a.commands {
