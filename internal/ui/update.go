@@ -1227,19 +1227,7 @@ func (a *App) handleGraphKey(k tea.KeyMsg) (cmd tea.Cmd, handled bool) {
 		if c == nil {
 			return nil, true
 		}
-		a.prompt(i18n.S("标签名（name 或 name:附注）", "tag name (name or name:message)"), "v1.0", "", func(a *App, v string) tea.Cmd {
-			name, msg := v, ""
-			if i := strings.IndexByte(v, ':'); i > 0 {
-				name, msg = v[:i], strings.TrimSpace(v[i+1:])
-			}
-			name = strings.TrimSpace(name)
-			if name == "" {
-				return nil
-			}
-			return a.runOp("tag "+name, func(ctx context.Context) (string, error) {
-				return a.svc.CreateTag(ctx, name, c.Hash, msg)
-			})
-		})
+		a.tagPrompt(c)
 		return nil, true
 	case "b":
 		return a.openContextMenu(), true

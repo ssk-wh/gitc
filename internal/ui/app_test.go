@@ -3809,3 +3809,34 @@ func TestProgressLinesEnterCommandLog(t *testing.T) {
 		t.Fatalf("进度输出未进入命令日志: %v", a.logs)
 	}
 }
+
+// TestTagShortcutMatchesContextMenu t 键打标签与右键使用同一两行输入框。
+func TestTagShortcutMatchesContextMenu(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.pane = PaneCommits
+	a.graphSel = a.dirtyOffset() + 1
+	sendKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("t")})
+	if a.modal == nil || a.modal.kind != modalText {
+		t.Fatalf("t 键未打开两行标签输入框: %+v", a.modal)
+	}
+	if h := a.modal.text.Height(); h != 2 {
+		t.Fatalf("t 键标签输入框高度 = %d，期望 2", h)
+	}
+	if !strings.Contains(a.modal.title, "第一行标签名") {
+		t.Fatalf("t 键标签输入框提示与右键不一致: %q", a.modal.title)
+	}
+}
+
+// TestWorktreePromptHasFixedPrefixes worktree 两行输入带固定路径/分支前缀。
+func TestWorktreePromptHasFixedPrefixes(t *testing.T) {
+	a, _ := newFakeApp(t)
+	p := projectEntry{Name: "demo", Path: cleanProjectPath(t.TempDir())}
+	a.newWorktreePrompt(p)
+	if a.modal == nil || a.modal.kind != modalText {
+		t.Fatalf("未打开 worktree 输入框: %+v", a.modal)
+	}
+	v := ansi.Strip(a.modal.text.View())
+	if !strings.Contains(v, "路径：") || !strings.Contains(v, "分支名：") {
+		t.Fatalf("worktree 输入框缺少固定前缀:\n%s", v)
+	}
+}
