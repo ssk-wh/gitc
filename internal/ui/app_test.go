@@ -2182,7 +2182,7 @@ func TestTagPromptTwoLines(t *testing.T) {
 		t.Fatalf("输入框高度 = %d，期望 2", h)
 	}
 	tv := ansi.Strip(a.modal.text.View())
-	if !strings.Contains(tv, "标签名：") || !strings.Contains(tv, "备注：") {
+	if !strings.Contains(tv, "标签名：") || !strings.Contains(tv, "备  注：") {
 		t.Fatalf("标签输入框缺少固定前缀: \n%s", tv)
 	}
 }
@@ -2937,7 +2937,7 @@ func TestNewWorktreePrompt(t *testing.T) {
 		t.Fatalf("默认值 = %q", v)
 	}
 	tv := ansi.Strip(a.modal.text.View())
-	if !strings.Contains(tv, "路径：") || !strings.Contains(tv, "分支名：") {
+	if !strings.Contains(tv, "路  径：") || !strings.Contains(tv, "分支名：") {
 		t.Fatalf("worktree 输入框缺少固定前缀: \n%s", tv)
 	}
 }
@@ -3844,7 +3844,7 @@ func TestWorktreePromptHasFixedPrefixes(t *testing.T) {
 		t.Fatalf("未打开 worktree 输入框: %+v", a.modal)
 	}
 	v := ansi.Strip(a.modal.text.View())
-	if !strings.Contains(v, "路径：") || !strings.Contains(v, "分支名：") {
+	if !strings.Contains(v, "路  径：") || !strings.Contains(v, "分支名：") {
 		t.Fatalf("worktree 输入框缺少固定前缀:\n%s", v)
 	}
 }

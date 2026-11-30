@@ -593,7 +593,7 @@ func (a *App) tagPrompt(c *git.Commit) {
 			case 0:
 				return "标签名："
 			case 1:
-				return "  备注："
+				return "备  注："
 			default:
 				return "        "
 			}
@@ -1029,7 +1029,7 @@ func (a *App) newWorktreePrompt(p projectEntry) {
 		a.modal.text.SetPromptFunc(8, func(line int) string {
 			switch line {
 			case 0:
-				return "  路径："
+				return "路  径："
 			case 1:
 				return "分支名："
 			default:
