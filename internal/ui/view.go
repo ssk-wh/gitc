@@ -808,14 +808,14 @@ func (a *App) viewCommandPanel(width, height int) string {
 			symbol, symStyle = "✘", styleBad
 		default:
 			if e.opID != 0 && a.busy && e.opID == a.opID {
-				frames := []string{".  ", ".. ", "..."}
+				frames := []string{".", "..", "..."}
 				symbol, symStyle = frames[a.spinner%len(frames)], styleAccent
 			}
 		}
 		symW := strWidth(symbol)
-		if symbol != "" && width > symW {
-			text := padRight(truncate(line, width-symW), width-symW)
-			body = append(body, styleDim.Render(text)+symStyle.Render(symbol))
+		if symbol != "" && width > symW+1 {
+			text := truncate(line, width-symW-1)
+			body = append(body, styleDim.Render(text)+" "+symStyle.Render(symbol))
 		} else {
 			body = append(body, truncate(styleDim.Render(truncate(line, width)), width))
 		}
