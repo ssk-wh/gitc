@@ -1153,7 +1153,7 @@ func (a *App) handleGraphKey(k tea.KeyMsg) (cmd tea.Cmd, handled bool) {
 		if c == nil {
 			return nil, true
 		}
-		a.confirm(i18n.S("拣选提交", "cherry-pick commit"),
+		a.confirm(i18n.S("摘取提交", "cherry-pick commit"),
 			fmt.Sprintf("%s %s", c.Short, c.Subject),
 			"git cherry-pick "+c.Hash, false,
 			func(a *App) tea.Cmd {

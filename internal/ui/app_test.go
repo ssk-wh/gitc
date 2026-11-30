@@ -1572,7 +1572,7 @@ func TestOperationMenusCoverage(t *testing.T) {
 		}
 	}
 	commit := labels(a.commitMenuChoices(&git.Commit{Hash: "aaaaaaaaaaaa1111", Short: "aaaaaaa", Subject: "x"}))
-	for _, want := range []string{"详情", "检出", "新建分支", "标签", "拣选", "撤销", "重置", "sha", "提交信息"} {
+	for _, want := range []string{"详情", "检出", "新建分支", "标签", "摘取提交(cherry-pick)", "撤销提交(revert)", "重置(reset)", "sha", "提交信息"} {
 		if !strings.Contains(commit, want) {
 			t.Errorf("提交菜单缺少 %q", want)
 		}
