@@ -1408,6 +1408,10 @@ var tips = [][2]string{
 	{"v 筛选提交显示的分支", "v filters commits by branch"},
 	{"? 查看完整帮助", "? opens full help"},
 	{"gitc --update 更新到最新版本", "gitc --update upgrades to the latest release"},
+	{"支持添加多个项目，自动保存为工作区", "add multiple projects; the workspace is saved automatically"},
+	{"按 : 透传任意 git 命令", "press : to run any raw git command"},
+	{"右键项目可新建 worktree", "right-click a project to create a worktree"},
+	{"文件区右键可复制路径或在文件管理器中打开", "right-click a file to copy its path or reveal it"},
 }
 
 func (a *App) viewTips() string {
@@ -1940,6 +1944,17 @@ func (a *App) modalBoxLines() []string {
 	case modalInput:
 		body.WriteString(m.input.View())
 		body.WriteString("\n\n" + styleDim.Render(i18n.S("⏎ 确认  esc 取消", "⏎ confirm  esc cancel")))
+	case modalWorktree:
+		iw := w - 6
+		if iw < 12 {
+			iw = 12
+		}
+		m.input.Width = iw
+		m.input2.Width = iw
+		body.WriteString(m.input.View())
+		body.WriteString("\n")
+		body.WriteString(m.input2.View())
+		body.WriteString("\n\n" + styleDim.Render(i18n.S("Tab 切换  Ctrl+S 创建  Esc 取消", "Tab next  Ctrl+S create  Esc cancel")))
 	case modalText:
 		body.WriteString(m.text.View())
 		body.WriteString("\n" + styleDim.Render(i18n.S("Ctrl+S 提交  esc 取消", "Ctrl+S submit  esc cancel")))

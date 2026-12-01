@@ -2920,23 +2920,22 @@ func TestWorktreesMsgExpands(t *testing.T) {
 	}
 }
 
-// TestNewWorktreePrompt 新建 worktree 输入框为两行并带默认值。
+// TestNewWorktreePrompt 新建 worktree 使用两个单行输入框并带默认值。
 func TestNewWorktreePrompt(t *testing.T) {
 	a, _ := newFakeApp(t)
 	p := projectEntry{Name: "demo", Path: cleanProjectPath(t.TempDir())}
 	a.newWorktreePrompt(p)
-	if a.modal == nil || a.modal.kind != modalText {
+	if a.modal == nil || a.modal.kind != modalWorktree {
 		t.Fatalf("未打开 worktree 输入框: %+v", a.modal)
 	}
-	if h := a.modal.text.Height(); h != 2 {
-		t.Fatalf("输入框高度 = %d", h)
+	path, branch := a.modal.input.Value(), a.modal.input2.Value()
+	if !strings.Contains(path, "demo-wt") || !strings.Contains(branch, "wt/demo") {
+		t.Fatalf("默认值 = (%q,%q)", path, branch)
 	}
-	if v := a.modal.text.Value(); !strings.Contains(v, "demo-wt") || !strings.Contains(v, "wt/demo") {
-		t.Fatalf("默认值 = %q", v)
-	}
-	tv := ansi.Strip(a.modal.text.View())
-	if !strings.Contains(tv, "路  径：") || !strings.Contains(tv, "分支名：") {
-		t.Fatalf("worktree 输入框缺少固定前缀: \n%s", tv)
+	pv := ansi.Strip(a.modal.input.View())
+	bv := ansi.Strip(a.modal.input2.View())
+	if !strings.Contains(pv, "路  径：") || !strings.Contains(bv, "分支名：") {
+		t.Fatalf("worktree 输入框缺少固定前缀: path=%q branch=%q", pv, bv)
 	}
 }
 
@@ -3838,12 +3837,13 @@ func TestWorktreePromptHasFixedPrefixes(t *testing.T) {
 	a, _ := newFakeApp(t)
 	p := projectEntry{Name: "demo", Path: cleanProjectPath(t.TempDir())}
 	a.newWorktreePrompt(p)
-	if a.modal == nil || a.modal.kind != modalText {
+	if a.modal == nil || a.modal.kind != modalWorktree {
 		t.Fatalf("未打开 worktree 输入框: %+v", a.modal)
 	}
-	v := ansi.Strip(a.modal.text.View())
-	if !strings.Contains(v, "路  径：") || !strings.Contains(v, "分支名：") {
-		t.Fatalf("worktree 输入框缺少固定前缀:\n%s", v)
+	a.modal.input.SetValue(strings.Repeat("very-long-path/", 20))
+	v := ansi.Strip(a.View())
+	if strings.Count(v, "路  径：") != 1 || strings.Count(v, "分支名：") != 1 {
+		t.Fatalf("长路径不应挤到分支行: \n%s", v)
 	}
 }
 

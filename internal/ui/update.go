@@ -1715,6 +1715,34 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.text, cmd = m.text.Update(k)
 		return a, cmd
+	case modalWorktree:
+		switch k.String() {
+		case "esc":
+			a.modal = nil
+			return a, nil
+		case "ctrl+s":
+			path, branch := strings.TrimSpace(m.input.Value()), strings.TrimSpace(m.input2.Value())
+			a.modal = nil
+			if m.onSubmit2 != nil {
+				return a, m.onSubmit2(a, path, branch)
+			}
+			return a, nil
+		case "tab", "down":
+			m.input.Blur()
+			_ = m.input2.Focus()
+			return a, nil
+		case "shift+tab", "up":
+			m.input2.Blur()
+			_ = m.input.Focus()
+			return a, nil
+		}
+		var cmd tea.Cmd
+		if m.input.Focused() {
+			m.input, cmd = m.input.Update(k)
+		} else {
+			m.input2, cmd = m.input2.Update(k)
+		}
+		return a, cmd
 	}
 	return a, nil
 }

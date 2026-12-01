@@ -53,6 +53,7 @@ const (
 	modalConfirm
 	modalInput
 	modalText
+	modalWorktree
 	modalChoice
 	modalDirPicker
 )
@@ -73,9 +74,11 @@ type modal struct {
 	danger  bool
 
 	input     textinput.Model
+	input2    textinput.Model
 	text      textarea.Model
 	onChange  func(*App, string) tea.Cmd
 	onSubmit  func(*App, string) tea.Cmd
+	onSubmit2 func(*App, string, string) tea.Cmd
 	onCancel  func(*App) tea.Cmd
 	onConfirm func(*App) tea.Cmd
 

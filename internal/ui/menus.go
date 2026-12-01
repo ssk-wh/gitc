@@ -1001,41 +1001,38 @@ func (a *App) projectByPath(path string) *projectEntry {
 // newWorktreePrompt 输入路径与新分支名创建 worktree。
 func (a *App) newWorktreePrompt(p projectEntry) {
 	base := filepath.Join(filepath.Dir(p.Path), p.Name+"-wt")
-	branch := "wt/" + strings.ReplaceAll(p.Name, " ", "-")
-	a.promptText(i18n.S("新建 worktree：第一行路径，第二行分支（不存在则新建，已存在则检出；Ctrl+S 创建）", "new worktree: path on line 1, branch on line 2 (create if absent, checkout if exists)"), "", base+string(rune(10))+branch, func(a *App, v string) tea.Cmd {
-		nl := string(rune(10))
-		parts := strings.SplitN(strings.ReplaceAll(v, string(rune(13))+nl, nl), nl, 2)
-		path := strings.TrimSpace(parts[0])
-		branch := ""
-		if len(parts) > 1 {
-			branch = strings.TrimSpace(parts[1])
-		}
-		if path == "" || branch == "" {
-			a.setToast(i18n.S("worktree 路径和分支名都不能为空", "worktree path and branch are required"), true)
-			return nil
-		}
-		baseSvc, err := a.openRepo(p.Path)
-		if err != nil {
-			a.setToast(i18n.S("打开项目失败: ", "open project failed: ")+firstLine(err.Error()), true)
-			return nil
-		}
-		return a.runOp("worktree add", func(ctx context.Context) (string, error) {
-			return baseSvc.AddWorktree(ctx, path, branch)
-		})
-	})
-	if a.modal != nil && a.modal.kind == modalText {
-		a.modal.text.ShowLineNumbers = false
-		a.modal.text.SetHeight(2)
-		a.modal.text.SetPromptFunc(8, func(line int) string {
-			switch line {
-			case 0:
-				return "路  径："
-			case 1:
-				return "分支名："
-			default:
-				return "        "
+	branchName := "wt/" + strings.ReplaceAll(p.Name, " ", "-")
+	pathInput := newTextInput("")
+	pathInput.Prompt = "路  径："
+	pathInput.PromptStyle = styleAccent
+	pathInput.SetValue(base)
+	pathInput.CursorEnd()
+	pathInput.Focus()
+	branchInput := newTextInput("")
+	branchInput.Prompt = "分支名："
+	branchInput.PromptStyle = styleAccent
+	branchInput.SetValue(branchName)
+	branchInput.CursorEnd()
+	branchInput.Blur()
+	a.modal = &modal{
+		kind:   modalWorktree,
+		title:  i18n.S("新建 worktree（Ctrl+S 创建）", "new worktree (Ctrl+S creates)"),
+		input:  pathInput,
+		input2: branchInput,
+		onSubmit2: func(a *App, path, branch string) tea.Cmd {
+			if path == "" || branch == "" {
+				a.setToast(i18n.S("worktree 路径和分支名都不能为空", "worktree path and branch are required"), true)
+				return nil
 			}
-		})
+			baseSvc, err := a.openRepo(p.Path)
+			if err != nil {
+				a.setToast(i18n.S("打开项目失败: ", "open project failed: ")+firstLine(err.Error()), true)
+				return nil
+			}
+			return a.runOp("worktree add", func(ctx context.Context) (string, error) {
+				return baseSvc.AddWorktree(ctx, path, branch)
+			})
+		},
 	}
 }
 
