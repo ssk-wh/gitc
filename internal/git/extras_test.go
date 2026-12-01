@@ -328,42 +328,41 @@ func TestStashOperationsFollowHashAfterStackShift(t *testing.T) {
 	})
 }
 
-func TestRemoteBranchIdentityUsesLongestRemoteName(t *testing.T) {
+func TestRemoteBranchIdentity(t *testing.T) {
 	_, dir := newTestRepo(t)
 	commitFile(t, dir, "a.txt", "base\n", "base")
 	remoteA := filepath.Join(tempDir(t), "team.git")
 	remoteB := filepath.Join(tempDir(t), "team-origin.git")
 	runGit(t, dir, "init", "--bare", remoteA)
 	runGit(t, dir, "init", "--bare", remoteB)
-	// Git 要求先添加较长的多级 remote，再添加其前缀 remote。
-	runGit(t, dir, "remote", "add", "team/origin", remoteB)
 	runGit(t, dir, "remote", "add", "team", remoteA)
-	runGit(t, dir, "push", "team", "main:refs/heads/origin/main")
-	runGit(t, dir, "push", "team/origin", "main:refs/heads/main")
-	runGit(t, dir, "push", "team/origin", "main:refs/heads/feature")
+	runGit(t, dir, "remote", "add", "team-origin", remoteB)
+	runGit(t, dir, "push", "team", "main:refs/heads/main")
+	runGit(t, dir, "push", "team-origin", "main:refs/heads/main")
+	runGit(t, dir, "push", "team-origin", "main:refs/heads/feature")
 	runGit(t, dir, "fetch", "team")
-	runGit(t, dir, "fetch", "team/origin")
+	runGit(t, dir, "fetch", "team-origin")
 
 	r := mustRepo(t, dir)
 	ctx := context.Background()
-	if _, err := r.DeleteRemoteBranch(ctx, "refs/remotes/team/origin/main"); err != nil {
+	if _, err := r.DeleteRemoteBranch(ctx, "refs/remotes/team-origin/main"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := r.RunGitArgs(ctx, []string{"ls-remote", "team/origin", "refs/heads/main"})
+	out, err := r.RunGitArgs(ctx, []string{"ls-remote", "team-origin", "refs/heads/main"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.TrimSpace(out) != "" {
 		t.Fatalf("目标远端分支未删除: %q", out)
 	}
-	out, err = r.RunGitArgs(ctx, []string{"ls-remote", "team", "refs/heads/origin/main"})
+	out, err = r.RunGitArgs(ctx, []string{"ls-remote", "team", "refs/heads/main"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.TrimSpace(out) == "" {
 		t.Fatal("误删了另一个远端的同名分支")
 	}
-	if _, err := r.CheckoutRemoteBranch(ctx, "team/origin/feature"); err != nil {
+	if _, err := r.CheckoutRemoteBranch(ctx, "team-origin/feature"); err != nil {
 		t.Fatal(err)
 	}
 	if got := r.CurrentBranch(ctx); got != "feature" {
@@ -375,7 +374,7 @@ func TestRemoteBranchIdentityUsesLongestRemoteName(t *testing.T) {
 	}
 	for _, ref := range refs {
 		if ref.Kind == RefLocal && ref.Name == "feature" {
-			if ref.Upstream != "team/origin/feature" {
+			if ref.Upstream != "team-origin/feature" {
 				t.Fatalf("跟踪上游 = %q", ref.Upstream)
 			}
 			return
@@ -646,5 +645,12 @@ func TestDiscardAllBeforeFirstCommit(t *testing.T) {
 	}
 	if len(st.Staged)+len(st.Unstaged)+len(st.Untracked) != 0 {
 		t.Fatalf("仍有改动: %+v", st)
+	}
+}
+
+func TestMatchRemoteBranchUsesLongestRemoteName(t *testing.T) {
+	remote, branch, ok := matchRemoteBranch([]string{"team", "team/origin"}, "team/origin/main")
+	if !ok || remote != "team/origin" || branch != "main" {
+		t.Fatalf("match = (%q,%q,%v)", remote, branch, ok)
 	}
 }

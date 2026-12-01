@@ -116,14 +116,22 @@ func (r *Repo) resolveRemoteBranch(ctx context.Context, ref string) (remote, bra
 		return "", "", err
 	}
 	remotes := strings.Fields(out)
+	if remote, branch, ok := matchRemoteBranch(remotes, ref); ok {
+		return remote, branch, nil
+	}
+	return "", "", fmt.Errorf("无法识别远端分支 %q，请检查 git remote 配置", ref)
+}
+
+// matchRemoteBranch 在 remote 名中优先匹配最长前缀，兼容多级 remote 名。
+func matchRemoteBranch(remotes []string, ref string) (remote, branch string, ok bool) {
 	sort.Slice(remotes, func(i, j int) bool { return len(remotes[i]) > len(remotes[j]) })
 	for _, name := range remotes {
 		prefix := name + "/"
 		if strings.HasPrefix(ref, prefix) && len(ref) > len(prefix) {
-			return name, strings.TrimPrefix(ref, prefix), nil
+			return name, strings.TrimPrefix(ref, prefix), true
 		}
 	}
-	return "", "", fmt.Errorf("无法识别远端分支 %q，请检查 git remote 配置", ref)
+	return "", "", false
 }
 
 // RenameBranch 重命名分支，并处理同名上游：
