@@ -2182,6 +2182,9 @@ func TestTagPromptTwoLines(t *testing.T) {
 	if a.modal == nil || a.modal.kind != modalTag {
 		t.Fatalf("未打开标签输入框: %+v", a.modal)
 	}
+	if a.modal.input.Placeholder != "v1.0" {
+		t.Fatalf("标签名 placeholder = %q", a.modal.input.Placeholder)
+	}
 	if !strings.Contains(a.modal.input2.Placeholder, "备注可留空") {
 		t.Fatalf("备注 placeholder = %q", a.modal.input2.Placeholder)
 	}

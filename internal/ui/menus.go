@@ -575,7 +575,7 @@ func parseTagInput(v string) (name, msg string) {
 }
 
 func (a *App) tagPrompt(c *git.Commit) {
-	nameInput := newTextInput("")
+	nameInput := newTextInput("v1.0")
 	nameInput.Prompt = "标签名："
 	nameInput.PromptStyle = styleAccent
 	nameInput.Focus()
