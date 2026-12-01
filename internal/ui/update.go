@@ -2025,11 +2025,25 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	if a.overlay != overlayNone {
-		if a.overlay == overlayDetail && m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonRight {
-			if a.isDoubleClick("overlay:detail") {
-				a.closeDetail()
+		if a.overlay == overlayDetail && m.Button == tea.MouseButtonRight {
+			// 有些终端只上报 release；成对 press/release 只按一次点击计数。
+			switch m.Action {
+			case tea.MouseActionPress:
+				a.rightPressed = true
+				if a.isDoubleClick("overlay:detail") {
+					a.closeDetail()
+				}
+				return a, nil
+			case tea.MouseActionRelease:
+				if a.rightPressed {
+					a.rightPressed = false
+					return a, nil
+				}
+				if a.isDoubleClick("overlay:detail") {
+					a.closeDetail()
+				}
+				return a, nil
 			}
-			return a, nil
 		}
 		switch m.Button {
 		case tea.MouseButtonWheelUp:

@@ -319,6 +319,7 @@ type App struct {
 
 	lastClick    time.Time
 	lastClickKey string
+	rightPressed bool
 
 	leftW              int // 左栏宽度（0 表示默认）
 	leftTopH           int // 左侧分支区高度（0 表示默认比例）

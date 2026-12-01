@@ -3923,3 +3923,18 @@ func TestDetailRightDoubleClickExits(t *testing.T) {
 		t.Fatal("右键双击应关闭详情")
 	}
 }
+
+// TestDetailRightDoubleClickReleaseOnly 兼容只上报 release 的终端。
+func TestDetailRightDoubleClickReleaseOnly(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.overlay = overlayDetail
+	a.detail.lines = []string{"diff"}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionRelease, Button: tea.MouseButtonRight, X: 2, Y: 2})
+	if a.overlay != overlayDetail {
+		t.Fatal("第一次 release 不应关闭详情")
+	}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionRelease, Button: tea.MouseButtonRight, X: 2, Y: 2})
+	if a.overlay != overlayNone {
+		t.Fatal("release 双击应关闭详情")
+	}
+}
