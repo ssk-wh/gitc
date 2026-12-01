@@ -20,6 +20,13 @@ import (
 	"github.com/ssk-wh/gitc/internal/workspace"
 )
 
+func init() {
+	tipInitialMin = 0
+	tipInitialMax = 0
+	tipRetryMax = 0
+	tipShowFor = 0
+}
+
 // isolateConfig 把配置目录指向临时目录，避免测试污染真实配置。
 func isolateConfig(t *testing.T) {
 	t.Helper()
@@ -3847,26 +3854,66 @@ func TestWorktreePromptHasFixedPrefixes(t *testing.T) {
 	}
 }
 
-// TestTipsLineVisible 最底部显示 TIP 使用技巧。
+// TestTipsLineVisible 底部单行中间显示 TIP 使用技巧。
 func TestTipsLineVisible(t *testing.T) {
 	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	a.tipVisible = true
+	a.tipIndex = 0
+	a.toast = ""
 	lines := strings.Split(ansi.Strip(a.View()), "\n")
 	last := strings.TrimSpace(lines[len(lines)-1])
 	if !strings.Contains(last, "TIP") {
-		t.Fatalf("最底部缺少 TIP 区域: %q", last)
+		t.Fatalf("底部缺少 TIP 区域: %q", last)
 	}
 }
 
-// TestTipsRotate 定时轮询会轮换使用技巧。
-func TestTipsRotate(t *testing.T) {
+// TestTipsHiddenWhenFooterBusy 底部有提示/命令状态时隐藏 TIP。
+func TestTipsHiddenWhenFooterBusy(t *testing.T) {
 	a, _ := newFakeApp(t)
-	before := a.tipIndex
-	a.tipTicks = 4
-	_, cmd := a.Update(autoRefreshTickMsg{})
-	if cmd == nil {
-		t.Fatal("自动刷新 tick 未返回命令")
+	a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
+	a.tipVisible = true
+	a.tipIndex = 0
+	a.toast = "执行中"
+	if strings.Contains(ansi.Strip(a.viewFooter()), "TIP") {
+		t.Fatal("底部忙碌时不应显示 TIP")
 	}
-	if a.tipIndex <= before {
-		t.Fatalf("使用技巧未轮换: %d -> %d", before, a.tipIndex)
+	a.toast = ""
+	if !strings.Contains(ansi.Strip(a.viewFooter()), "TIP") {
+		t.Fatal("底部空闲后应恢复 TIP")
+	}
+}
+
+// TestTipsSchedule 忙碌时延迟重试，空闲时显示并在 5s 后只显示一次。
+func TestTipsSchedule(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.toast = "busy"
+	a.tipDone = false
+	a.tipVisible = false
+	gen := a.tipGen
+	_, cmd := a.Update(tipShowMsg{gen: gen})
+	if a.tipVisible || cmd == nil {
+		t.Fatalf("忙碌时不应显示 tips，且应重试: visible=%v cmd=%v", a.tipVisible, cmd)
+	}
+	a.toast = ""
+	gen = a.tipGen
+	_, cmd = a.Update(tipShowMsg{gen: gen})
+	if !a.tipVisible || cmd == nil {
+		t.Fatalf("空闲时应显示 tips 并启动隐藏定时器: visible=%v cmd=%v", a.tipVisible, cmd)
+	}
+	a.Update(tipHideMsg{gen: a.tipGen})
+	if a.tipVisible || !a.tipDone {
+		t.Fatalf("tips 应隐藏且本次启动不再显示: visible=%v done=%v", a.tipVisible, a.tipDone)
+	}
+}
+
+// TestTipsLeftPositionFixed 右侧快捷键变化不改变 tips 左起点。
+func TestTipsLeftPositionFixed(t *testing.T) {
+	out1 := ansi.Strip(joinFooterAt("LEFT", "TIP  hello", "↑↓ 详情", 100, 35))
+	out2 := ansi.Strip(joinFooterAt("LEFT", "TIP  hello", "↑↓ 详情  b/右键 菜单", 100, 35))
+	i1 := strings.Index(out1, "TIP")
+	i2 := strings.Index(out2, "TIP")
+	if i1 != 35 || i2 != 35 {
+		t.Fatalf("tips 左起点不固定: %d, %d", i1, i2)
 	}
 }

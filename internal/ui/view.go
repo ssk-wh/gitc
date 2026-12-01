@@ -2,12 +2,14 @@ package ui
 
 import (
 	"fmt"
+	"math/rand"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 	"unicode/utf8"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
@@ -1334,35 +1336,38 @@ func joinFooter(left, right string, width int) string {
 }
 
 // viewFooter 渲染底部：左侧版本/提示，右侧按键说明。
-// joinFooterCenter 把中间提示放在左右两段之间的剩余空间并居中。
-func joinFooterCenter(left, center, right string, width int) string {
+// joinFooterAt 将中间提示固定在 centerCol 起始列，不受右侧按键说明长度影响。
+func joinFooterAt(left, center, right string, width, centerCol int) string {
 	rw := strWidth(right)
 	if rw >= width {
 		return truncate(right, width)
 	}
-	avail := width - rw - 1
-	if strWidth(left) > avail {
-		if avail < 1 {
-			return truncate(right, width)
-		}
-		left = truncate(left, avail)
+	if center == "" {
+		return joinFooter(left, right, width)
 	}
-	gap := width - strWidth(left) - rw
-	cw := strWidth(center)
-	if gap >= cw+2 {
-		leftPad := (gap - cw) / 2
-		return left + strings.Repeat(" ", leftPad) + center + strings.Repeat(" ", gap-cw-leftPad) + right
+	maxCol := width - rw - 2
+	if maxCol < 1 {
+		return joinFooter(left, right, width)
 	}
-	if gap >= 4 {
-		center = truncate(center, gap-2)
-		cw = strWidth(center)
-		leftPad := (gap - cw) / 2
-		return left + strings.Repeat(" ", leftPad) + center + strings.Repeat(" ", gap-cw-leftPad) + right
+	if centerCol < 1 {
+		centerCol = 1
 	}
-	if gap < 1 {
-		gap = 1
+	if centerCol > maxCol {
+		centerCol = maxCol
 	}
-	return left + strings.Repeat(" ", gap) + right
+	if strWidth(left) >= centerCol {
+		left = truncate(left, centerCol-1)
+	}
+	center = truncate(center, maxCol-centerCol)
+	if center == "" {
+		return joinFooter(left, right, width)
+	}
+	line := left + strings.Repeat(" ", centerCol-strWidth(left)) + center
+	pad := width - strWidth(line) - rw
+	if pad < 1 {
+		pad = 1
+	}
+	return line + strings.Repeat(" ", pad) + right
 }
 
 func (a *App) viewFooter() string {
@@ -1370,7 +1375,11 @@ func (a *App) viewFooter() string {
 	if a.searchActive {
 		left := styleAccent.Render("/ 搜索: ") + a.searchInput.View()
 		right := styleDim.Render(i18n.S("⏎ 全历史  esc 清除", "⏎ history  esc clear"))
-		return joinFooterCenter(left, a.viewTips(), right, a.width)
+		center := ""
+		if a.tipVisible && !a.tipsBlocked() {
+			center = a.viewTips()
+		}
+		return joinFooterAt(left, center, right, a.width, a.width/2-20)
 	}
 	var msg string
 	if a.toast != "" {
@@ -1393,8 +1402,15 @@ func (a *App) viewFooter() string {
 	if msg != "" {
 		left += sep + msg
 	}
-	return joinFooterCenter(left, a.viewTips(), styleDim.Render(a.contextHints()), a.width)
+	center := ""
+	if a.tipVisible && !a.tipsBlocked() {
+		center = a.viewTips()
+	}
+	return joinFooterAt(left, center, styleDim.Render(a.contextHints()), a.width, a.width/2-20)
 }
+
+type tipShowMsg struct{ gen int }
+type tipHideMsg struct{ gen int }
 
 // tips 是底部轮换展示的使用技巧。
 var tips = [][2]string{
@@ -1412,6 +1428,32 @@ var tips = [][2]string{
 	{"按 : 透传任意 git 命令", "press : to run any raw git command"},
 	{"右键项目可新建 worktree", "right-click a project to create a worktree"},
 	{"文件区右键可复制路径或在文件管理器中打开", "right-click a file to copy its path or reveal it"},
+}
+
+func (a *App) tipsBlocked() bool {
+	return a.toast != "" || a.busy || a.modal != nil || a.filter != "" || a.searchActive || a.searchResults != nil
+}
+
+var (
+	tipInitialMin = 10 * time.Second
+	tipInitialMax = 30 * time.Second
+	tipRetryMax   = 10 * time.Second
+	tipShowFor    = 5 * time.Second
+)
+
+func randomTipDelay(min, max time.Duration) time.Duration {
+	if max <= min {
+		return min
+	}
+	return min + time.Duration(rand.Int63n(int64(max-min)+1))
+}
+
+func tipShowCmd(gen int, delay time.Duration) tea.Cmd {
+	return tea.Tick(delay, func(time.Time) tea.Msg { return tipShowMsg{gen: gen} })
+}
+
+func tipHideCmd(gen int, delay time.Duration) tea.Cmd {
+	return tea.Tick(delay, func(time.Time) tea.Msg { return tipHideMsg{gen: gen} })
 }
 
 func (a *App) viewTips() string {

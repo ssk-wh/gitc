@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/rand"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -39,6 +40,13 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if a.toast != "" && (a.toast != oldToast || a.toastGen != oldGen) {
 		cmd = tea.Batch(cmd, toastExpireCmd(a.toastGen))
 	}
+	if a.tipVisible && a.tipsBlocked() {
+		a.tipVisible = false
+		if !a.tipDone {
+			a.tipGen++
+			cmd = tea.Batch(cmd, tipShowCmd(a.tipGen, randomTipDelay(0, tipRetryMax)))
+		}
+	}
 	return model, cmd
 }
 
@@ -49,6 +57,23 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.gen == a.toastGen {
 			a.toast = ""
 			a.toastErr = false
+		}
+		return a, nil
+	case tipShowMsg:
+		if m.gen != a.tipGen || a.tipDone || a.tipVisible {
+			return a, nil
+		}
+		if a.tipsBlocked() {
+			a.tipGen++
+			return a, tipShowCmd(a.tipGen, randomTipDelay(0, tipRetryMax))
+		}
+		a.tipIndex = rand.Intn(len(tips))
+		a.tipVisible = true
+		return a, tipHideCmd(a.tipGen, tipShowFor)
+	case tipHideMsg:
+		if m.gen == a.tipGen && a.tipVisible {
+			a.tipVisible = false
+			a.tipDone = true
 		}
 		return a, nil
 	case tea.WindowSizeMsg:
@@ -119,11 +144,6 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, next
 		}
 		a.autoTicks++
-		a.tipTicks++
-		if a.tipTicks%5 == 0 {
-			a.tipIndex++
-			a.invalidateView()
-		}
 		cmds := []tea.Cmd{a.autoRefreshCmd(), next}
 		if a.autoTicks%5 == 0 {
 			cmds = append(cmds, a.loadWorktreesCmd())

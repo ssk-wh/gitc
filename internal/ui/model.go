@@ -288,7 +288,9 @@ type App struct {
 	opStatus   map[int]int
 	opProgress []string
 	tipIndex   int
-	tipTicks   int
+	tipVisible bool
+	tipDone    bool
+	tipGen     int
 	taskName   string
 	spinner    int
 	ticking    bool
@@ -464,6 +466,9 @@ func (a *App) Msgs() <-chan tea.Msg { return a.msgs }
 // Init 启动首屏加载。
 func (a *App) Init() tea.Cmd {
 	cmds := []tea.Cmd{a.refreshCmd(true), a.reloadLogCmd(), a.checkUpdateCmd(), a.loadProjectBranchesCmd(), a.loadWorktreesCmd(), autoRefreshTickCmd()}
+	if !a.tipDone {
+		cmds = append(cmds, tipShowCmd(a.tipGen, randomTipDelay(tipInitialMin, tipInitialMax)))
+	}
 	if a.toast != "" {
 		cmds = append(cmds, toastExpireCmd(a.toastGen))
 	}
