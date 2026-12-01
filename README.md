@@ -91,7 +91,7 @@ lazygit 风格工作台：每个区域一个完整边框，左上角中文标题
 | `f` / `F` | fetch / fetch --prune |
 | `p` / `P` | pull / push（无上游时引导设置） |
 | `z` / `Z` | stash / 跳到 stash 分组 |
-| `v` | 选择提交视图的分支（或点击 COMMITS 标题） |
+| `v` | 选择提交视图的分支（或右键 COMMITS 标题） |
 | `b` 或鼠标右键 | 上下文菜单：分支/分组/提交/文件/未提交改动/命令历史 |
 | `C` / `V` / `X` | cherry-pick / revert / reset（soft/mixed/hard） |
 | `t` / `y` | 打标签 / 复制 sha 与提交信息（系统剪贴板） |

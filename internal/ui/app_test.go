@@ -1501,15 +1501,15 @@ func TestHeaderRightClickMenus(t *testing.T) {
 	if !strings.Contains(a.modal.title, "分支") {
 		t.Errorf("BRANCHES 标题菜单 = %q", a.modal.title)
 	}
-	// 提交区右键标题/边框不再弹菜单（避免误触），左键点标题才打开分支筛选
+	// 提交区标题统一使用右键打开分支筛选，左键不弹菜单。
 	a.modal = nil
-	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonRight, X: l.leftW + 5, Y: 0})
-	if a.modal != nil {
-		t.Errorf("COMMITS 标题右键不应弹菜单，实际 %q", a.modal.title)
-	}
 	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: l.leftW + 5, Y: 0})
+	if a.modal != nil {
+		t.Errorf("COMMITS 标题左键不应弹菜单，实际 %q", a.modal.title)
+	}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonRight, X: l.leftW + 5, Y: 0})
 	if a.modal == nil || !strings.Contains(a.modal.title, "分支的提交") {
-		t.Errorf("COMMITS 标题左键应打开分支筛选")
+		t.Errorf("COMMITS 标题右键应打开分支筛选")
 	}
 	click(l.leftW+5, l.rightTopH+2+l.drawerH)
 	if !strings.Contains(a.modal.title, "命令历史") {

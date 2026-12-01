@@ -1726,7 +1726,7 @@ func helpRows() [][2]string {
 		{"Tab / ←→", i18n.S("按顺序切换 7 个区域", "cycle 7 panes")},
 		{"Alt+方向键", i18n.S("按空间位置切换区域（左3/右4）", "spatial focus across panes")},
 		{"space / d / D", i18n.S("工作区文件区：暂存 / 丢弃所选 / 全部丢弃", "worktree files: stage / discard selected / discard all")},
-		{"v / 点击 COMMITS 标题", i18n.S("选择要显示的分支（提交视图筛选）", "filter commits by branch")},
+		{"v / 右键 COMMITS 标题", i18n.S("选择要显示的分支（提交视图筛选）", "filter commits by branch")},
 		{"右键标题", i18n.S("对整块生效：分支/改动/提交/文件/内容标题各有整体菜单", "right-click titles for overall actions")},
 		{"Enter", i18n.S("分支检出 / 提交详情 / 文件聚焦内容区", "checkout / commit details / focus content")},
 		{"Space", i18n.S("文件区暂存/取消暂存；未提交伪行打开菜单", "stage/unstage file; menu on uncommitted row")},
