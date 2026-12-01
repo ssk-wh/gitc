@@ -1,5 +1,7 @@
-param([switch]$SkipTests)
+﻿param([switch]$SkipTests)
 # 构建 gitc（Windows）
+chcp.com 65001 > $null
+$OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'
 # 未在 PATH 中时回退查找常见 Go 安装位置
 if (-not (Get-Command go -ErrorAction SilentlyContinue)) {
