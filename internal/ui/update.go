@@ -2002,7 +2002,7 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if m.Action == tea.MouseActionMotion {
 		hint := updateHintText(a.latestVersion)
 		inside := a.updateAvailable && !a.searchActive && a.updateBadgeW > 0 &&
-			m.Y == a.height-2 && m.X >= a.updateBadgeX && m.X < a.updateBadgeX+a.updateBadgeW && m.X < a.width
+			m.Y == a.height-1 && m.X >= a.updateBadgeX && m.X < a.updateBadgeX+a.updateBadgeW && m.X < a.width
 		if inside {
 			a.setToast(hint, false)
 			a.updateHintOn = true

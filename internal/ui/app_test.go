@@ -2081,7 +2081,7 @@ func TestUpdateBadgeHover(t *testing.T) {
 	if a.updateBadgeW == 0 {
 		t.Fatal("新版本徽标未渲染")
 	}
-	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: a.updateBadgeX + 1, Y: a.height - 2})
+	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: a.updateBadgeX + 1, Y: a.height - 1})
 	if !strings.Contains(a.toast, "gitc --update") {
 		t.Fatalf("悬停提示 = %q", a.toast)
 	}

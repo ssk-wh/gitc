@@ -1334,12 +1334,43 @@ func joinFooter(left, right string, width int) string {
 }
 
 // viewFooter 渲染底部：左侧版本/提示，右侧按键说明。
+// joinFooterCenter 把中间提示放在左右两段之间的剩余空间并居中。
+func joinFooterCenter(left, center, right string, width int) string {
+	rw := strWidth(right)
+	if rw >= width {
+		return truncate(right, width)
+	}
+	avail := width - rw - 1
+	if strWidth(left) > avail {
+		if avail < 1 {
+			return truncate(right, width)
+		}
+		left = truncate(left, avail)
+	}
+	gap := width - strWidth(left) - rw
+	cw := strWidth(center)
+	if gap >= cw+2 {
+		leftPad := (gap - cw) / 2
+		return left + strings.Repeat(" ", leftPad) + center + strings.Repeat(" ", gap-cw-leftPad) + right
+	}
+	if gap >= 4 {
+		center = truncate(center, gap-2)
+		cw = strWidth(center)
+		leftPad := (gap - cw) / 2
+		return left + strings.Repeat(" ", leftPad) + center + strings.Repeat(" ", gap-cw-leftPad) + right
+	}
+	if gap < 1 {
+		gap = 1
+	}
+	return left + strings.Repeat(" ", gap) + right
+}
+
 func (a *App) viewFooter() string {
 	// 搜索：行内输入框在左，提示在右
 	if a.searchActive {
 		left := styleAccent.Render("/ 搜索: ") + a.searchInput.View()
 		right := styleDim.Render(i18n.S("⏎ 全历史  esc 清除", "⏎ history  esc clear"))
-		return joinFooter(left, right, a.width)
+		return joinFooterCenter(left, a.viewTips(), right, a.width)
 	}
 	var msg string
 	if a.toast != "" {
@@ -1362,7 +1393,7 @@ func (a *App) viewFooter() string {
 	if msg != "" {
 		left += sep + msg
 	}
-	return joinFooter(left, styleDim.Render(a.contextHints()), a.width)
+	return joinFooterCenter(left, a.viewTips(), styleDim.Render(a.contextHints()), a.width)
 }
 
 // tips 是底部轮换展示的使用技巧。
