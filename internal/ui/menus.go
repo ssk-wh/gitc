@@ -586,6 +586,7 @@ func (a *App) tagPrompt(c *git.Commit) {
 		})
 	})
 	if a.modal != nil && a.modal.kind == modalText {
+		a.modal.hint = i18n.S("备注可留空", "message is optional")
 		a.modal.text.ShowLineNumbers = false
 		a.modal.text.SetHeight(2)
 		a.modal.text.SetPromptFunc(8, func(line int) string {
@@ -1002,15 +1003,28 @@ func (a *App) projectByPath(path string) *projectEntry {
 func (a *App) newWorktreePrompt(p projectEntry) {
 	base := filepath.Join(filepath.Dir(p.Path), p.Name+"-wt")
 	branchName := "wt/" + strings.ReplaceAll(p.Name, " ", "-")
+	iw := a.width - 8
+	if iw > 120 {
+		iw = 120
+	}
+	if iw < 24 {
+		iw = 24
+	}
+	iw -= 6
+	if iw < 12 {
+		iw = 12
+	}
 	pathInput := newTextInput("")
 	pathInput.Prompt = "路  径："
 	pathInput.PromptStyle = styleAccent
+	pathInput.Width = iw
 	pathInput.SetValue(base)
 	pathInput.CursorEnd()
 	pathInput.Focus()
 	branchInput := newTextInput("")
 	branchInput.Prompt = "分支名："
 	branchInput.PromptStyle = styleAccent
+	branchInput.Width = iw
 	branchInput.SetValue(branchName)
 	branchInput.CursorEnd()
 	branchInput.Blur()

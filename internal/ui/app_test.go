@@ -3917,3 +3917,17 @@ func TestTipsLeftPositionFixed(t *testing.T) {
 		t.Fatalf("tips 左起点不固定: %d, %d", i1, i2)
 	}
 }
+
+// TestWorktreeLongPathVisible 长路径在宽终端下应完整显示。
+func TestWorktreeLongPathVisible(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
+	p := projectEntry{Name: "demo", Path: cleanProjectPath(t.TempDir())}
+	a.newWorktreePrompt(p)
+	long := "C:/very/long/path/to/a/worktree/that/should/fit/in/the/dialog/demo-wt"
+	a.modal.input.SetValue(long)
+	v := ansi.Strip(a.View())
+	if !strings.Contains(v, long) {
+		t.Fatalf("worktree 长路径未完整显示:\n%s", v)
+	}
+}

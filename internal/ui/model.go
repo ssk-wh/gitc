@@ -72,6 +72,7 @@ type modal struct {
 	body    string
 	command string
 	danger  bool
+	hint    string
 
 	input     textinput.Model
 	input2    textinput.Model

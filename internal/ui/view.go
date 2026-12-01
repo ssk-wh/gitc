@@ -1901,8 +1901,13 @@ func (a *App) viewModalOverlay(base string) string {
 func (a *App) modalBoxLines() []string {
 	m := a.modal
 	w := a.width - 8
-	if w > 64 {
-		w = 64
+	limit := 64
+	if m.kind == modalWorktree {
+		// worktree 路径通常较长，弹窗按终端宽度展开，避免只能看到一部分路径。
+		limit = 120
+	}
+	if w > limit {
+		w = limit
 	}
 	if w < 24 {
 		w = 24
@@ -1999,7 +2004,12 @@ func (a *App) modalBoxLines() []string {
 		body.WriteString("\n\n" + styleDim.Render(i18n.S("Tab 切换  Ctrl+S 创建  Esc 取消", "Tab next  Ctrl+S create  Esc cancel")))
 	case modalText:
 		body.WriteString(m.text.View())
-		body.WriteString("\n" + styleDim.Render(i18n.S("Ctrl+S 提交  esc 取消", "Ctrl+S submit  esc cancel")))
+		body.WriteString("\n")
+		if m.hint != "" {
+			body.WriteString(styleDim.Render(truncate(m.hint, w-4)))
+			body.WriteString("\n")
+		}
+		body.WriteString(styleDim.Render(i18n.S("Ctrl+S 提交  esc 取消", "Ctrl+S submit  esc cancel")))
 	}
 	box := styleBox
 	if m.danger {
