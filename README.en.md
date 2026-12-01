@@ -1,0 +1,165 @@
+# gitc — a terminal Git workspace
+
+[简体中文](README.md) · [**English**](README.en.md)
+
+[![Release](https://img.shields.io/github/v/release/ssk-wh/gitc?display_name=tag&sort=semver)](https://github.com/ssk-wh/gitc/releases)
+[![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-4B5563)](#)
+[![Single binary](https://img.shields.io/badge/single%20binary-no%20runtime-2EA043)](#)
+
+`gitc` is an interactive Git client for the terminal. Run `gitc` inside any repository and you get a full-screen workspace: projects, branches and commit details on the left; commit graph, diffs and command history on the right. It is fully usable with the keyboard or the mouse, and destructive actions always ask for confirmation.
+
+## Why gitc
+
+- **Fast**: a single Go binary with streaming history loading. First frame in a 10k-commit repository takes under 50ms.
+- **Practical**: floating context menus, hover/click support, persistent branch colors, clear markers for today's commits, HEAD and worktree state.
+- **Focused**: command history only records actions you initiated. Every slow Git call runs asynchronously, so the UI never blocks.
+- **Portable**: Windows / macOS / Linux. The only runtime dependency is the system `git` (>= 2.23) — no Node, Python or database.
+
+## Preview
+
+![gitc main workspace](docs/images/gitc-main.png)
+
+Context menus, inline search, commit details and copy feedback:
+
+![gitc demo](docs/images/gitc-demo.gif)
+
+## Highlights
+
+- **Branch overview**: local/remote branches, tags and stashes in separate sections; current branch, upstream and sync state are always visible.
+- **Commit graph**: topological ordering with a multi-lane graph; branches get 20 colors ordered by latest commit time.
+- **Projects and worktrees**: manage multiple projects in one workspace. Worktrees appear in a tree and can be switched, created, locked, pruned or revealed in the file manager.
+- **Working tree**: staged, unstaged and untracked files in a tree; stage, unstage or discard a file, directory or everything, or add a path to `.gitignore`.
+- **Commit actions**: details, checkout, branch creation, tags, cherry-pick, revert, reset, stash, push/pull/fetch.
+- **Multi-select squash**: `Ctrl`-select consecutive commits and squash them; the editor collects the full messages of all selected commits.
+- **Raw Git passthrough**: press `:` and run any Git command with a fixed `git ` prefix.
+- **Command log**: `L` shows the original command plus its output for every operation, with running/success/error state.
+- **Search**: `/` filters inline; `Enter` searches the full history.
+- **Themes**: seven built-in themes, semantic color overrides, draggable and persisted pane dividers.
+- **Safe and tidy**: secrets are redacted, destructive operations require confirmation, and external changes refresh automatically.
+
+## Installation
+
+### One command (recommended)
+
+Linux / macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/ssk-wh/gitc/master/install.sh | bash
+```
+
+Windows (PowerShell):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/ssk-wh/gitc/master/install.ps1 | iex"
+```
+
+The installer downloads the matching binary from GitHub Releases, verifies its SHA256, and adds it to PATH. Use `GITC_VERSION` to pin a version and `GITC_MIRROR` to use a mirror.
+
+### Other options
+
+```bash
+go install github.com/ssk-wh/gitc@latest   # requires Go 1.27+
+```
+
+Or build locally:
+
+```powershell
+build/build.ps1     # Windows; runs go vet / go test first, use -SkipTests to skip
+```
+
+```bash
+build/build.sh      # macOS / Linux; runs go vet / go test first, use SKIP_TESTS=1 to skip
+```
+
+Pushing a `v*` tag runs `go vet` and `go test` in GitHub Actions before building Windows / macOS / Linux (amd64 + arm64) and publishing the release.
+
+## Quick start
+
+```bash
+cd /path/to/repo
+gitc
+
+gitc -C /path/to/repo  # open a specific repository
+gitc --lang en         # English UI
+gitc --lang zh         # Chinese UI (the default follows the system language)
+gitc --theme ocean     # default / light / ocean / forest / fire / rose / high-contrast
+gitc --update          # detect and install the latest release (may need sudo in /usr/bin)
+gitc --check           # headless repository summary for CI/scripts
+gitc --version
+```
+
+## Workspace
+
+A lazygit-style workspace: every pane has a full border, its title is shown in the top-right corner, the row count appears as `x of y`, and the focused pane uses a green border.
+
+- Left column: projects, branches, commit details. Right column: commits, working files, content, command log.
+- The project pane supports multiple projects; additions are persisted in the repository's `.gitc-workspace`.
+- The footer notification area shows operation results, command progress and tips. One tip is shown per launch.
+- Commit rows show branch/remote/HEAD/tag badges; matching local and remote branches collapse to `master|origin`.
+- Commit detail pages support scrolling; right double-click returns to the workspace.
+- External Git changes are checked every 3 seconds; worktrees refresh about every 15 seconds.
+- New versions are checked at startup and surfaced as an update badge in the footer.
+
+## Keybindings
+
+| Key | Action |
+|-----|--------|
+| `↑/↓` | Select/scroll in the current pane |
+| `PgUp/PgDn`, `Ctrl+U/D` | Page up/down; full-page scroll in content |
+| `Home/End`, `g/G` | First/last |
+| `Tab` / `Shift+Tab` / `←` `→` | Cycle panes: projects → branches → commit info → commits → files → content → command log |
+| `Alt+arrow` | Spatial pane focus |
+| `Enter` | Checkout branch / commit details / focus content |
+| `Space` | Working files: stage or unstage; directory: expand/collapse |
+| `c` / `A` | Commit / amend (`Ctrl+S` submits the message) |
+| `a` / `u` | Stage all / unstage all |
+| `D` | Working files: discard all changes (confirmation required) |
+| `f` / `F` | fetch / fetch --prune |
+| `p` / `P` | pull / push (prompts to set upstream when missing) |
+| `z` / `Z` | stash / jump to the stash section |
+| `v` | Filter commits by branch (or right-click the COMMITS title) |
+| `b` or right-click | Context menu for branches/sections/commits/files/working changes/command history |
+| `C` / `V` / `X` | cherry-pick / revert / reset (soft/mixed/hard) |
+| `t` / `y` | Tag / copy sha and message |
+| `m` / `B` | Branches: merge into current / rebase current onto selected |
+| `d` / `r` / `n` | Branches: delete / rename / create; working files: discard |
+| `o` | Stash: pop |
+| `-` / `+` | Collapse / expand the current section |
+| `M` | Continue or abort an in-progress merge/rebase |
+| `/` | Inline search; `Enter` searches full history |
+| `:` | Raw Git args |
+| `T` | Cycle themes |
+| `F5` / `R` / `L` / `?` | Refresh / command log / help |
+| Right double-click | Return from commit/file diff detail |
+| `q` / `Ctrl+C` | Quit |
+
+## Design notes
+
+- **Streaming**: a single `git log` process streams commits in topological order. The first 200 rows render immediately; the rest arrive and lay out incrementally.
+- **Branch coloring**: colors are assigned by latest branch commit; matching local/remote branches share a color. A multi-source BFS propagates the nearest branch color to each commit.
+- **Async and cancellable**: mutations run in goroutines with a mutex to avoid `index.lock` contention; `Esc` cancels the current operation.
+- **Safety**: branch deletion, discards, `reset --hard` and stash drops require confirmation; control characters are stripped; credentials in logs and errors are redacted.
+- **Performance**: only visible rows are rendered; graph layout is O(n·lane); 50k commits lay out in about 20ms, with frames under 1ms.
+- **Configuration**: `os.UserConfigDir()/gitc/config.json` stores the theme, semantic colors and pane sizes.
+
+## Development
+
+```bash
+go test ./...            # unit + integration tests against real temporary repositories
+go vet ./...
+CGO_ENABLED=1 go test -race ./...   # race detector (requires gcc, e.g. WinLibs/MSYS2)
+go test -bench . -benchmem ./internal/graph
+```
+
+Packages: `internal/git` (Git access), `internal/graph` (graph layout), `internal/ui` (Bubble Tea UI), `internal/config`, `internal/clipboard`, `internal/sanitize`, `internal/i18n`, `internal/update`, `internal/workspace`.
+
+## Feedback & contributing
+
+- Issues: [GitHub Issues](https://github.com/ssk-wh/gitc/issues)
+- Releases: [GitHub Releases](https://github.com/ssk-wh/gitc/releases)
+- Issues, pull requests and usage ideas are welcome. Please run `go vet ./...` and `go test ./...` before submitting.
+
+---
+
+If gitc is useful to you, a Star would be appreciated ⭐.

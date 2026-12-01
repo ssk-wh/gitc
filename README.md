@@ -1,20 +1,46 @@
 # gitc — 终端里的 Git 工作台
 
-`gitc` 是一款终端交互式 Git 客户端：在仓库目录执行 `gitc`，即进入全屏工作台——左上项目区与分支、左下提交信息，右侧提交图、文件 diff 与命令历史。键鼠皆可操作，危险操作二次确认。
+[**简体中文**](README.md) · [English](README.en.md)
+
+[![Release](https://img.shields.io/github/v/release/ssk-wh/gitc?display_name=tag&sort=semver)](https://github.com/ssk-wh/gitc/releases)
+[![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
+[![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-4B5563)](#)
+[![Single binary](https://img.shields.io/badge/single%20binary-no%20runtime-2EA043)](#)
+
+`gitc` 是一款终端交互式 Git 客户端：在仓库目录执行 `gitc`，即进入全屏工作台。左侧管理项目、分支与提交信息，右侧查看提交图、文件差异和命令历史；键盘和鼠标都能操作，危险操作会二次确认。
+
+## 为什么是 gitc
 
 - **快**：Go 单二进制，流式加载提交历史；1 万提交仓库首帧 < 50ms。
-- **好用**：右键菜单浮在当前界面之上（支持 hover/点击）；分支/当天提交/HEAD 有明显标记；命令历史只记录你主动触发的操作；内置多套主题并支持自定义语义色。
-- **跨平台**：Windows / macOS / Linux，仅依赖系统 `git`（>= 2.23）。
+- **好用**：右键菜单浮在当前界面之上，hover/点击都顺手；分支持久着色、当天提交、HEAD 和工作树状态一眼可见。
+- **专注**：命令历史只记录你主动触发的操作；所有耗时 Git 调用异步执行，界面不阻塞。
+- **跨平台**：Windows / macOS / Linux，只依赖系统 `git`（>= 2.23），不需要 Node、Python 或数据库。
 
 ## 界面预览
 
 ![gitc 主界面](docs/images/gitc-main.png)
 
-提交右键菜单、行内搜索、提交详情、复制提示：
+提交右键菜单、行内搜索、提交详情与复制提示：
 
 ![gitc 交互演示](docs/images/gitc-demo.gif)
 
-## 安装（一条命令，自动配置 PATH）
+## 功能亮点
+
+- **分支概览**：本地/远程分支、tag、stash 分区展示；当前分支、上游与同步状态清晰可见。
+- **提交图**：拓扑排序 + 多 lane 图布局，分支按最近提交时间分配 20 种颜色。
+- **项目与 worktree**：一个工作区管理多个项目；每个项目的 worktree 以树形列出，可切换、新建、锁定、prune 或在文件管理器中打开。
+- **文件工作区**：未提交变更按文件树展示，支持暂存、取消暂存、丢弃单个/目录/全部改动，以及加入 `.gitignore`。
+- **提交操作**：详情、检出、创建分支、打 tag、cherry-pick、revert、reset、stash、push/pull/fetch。
+- **多选合并**：`Ctrl` 多选连续提交后可 squash，并自动汇总所有选中提交的完整信息。
+- **命令透传**：按 `:` 固定带 `git ` 前缀输入任意 Git 命令。
+- **命令日志**：`L` 查看每次操作的原始命令和输出；成功/失败/执行中状态一目了然。
+- **历史搜索**：`/` 行内实时过滤，`Enter` 搜索完整历史。
+- **主题**：内置 7 套主题，支持自定义语义色；布局分隔线可拖动并持久化。
+- **安全与整洁**：敏感信息脱敏；破坏性操作必须确认；外部变更自动刷新。
+
+## 安装
+
+### 一条命令安装（推荐）
 
 Linux / macOS：
 
@@ -28,57 +54,58 @@ Windows（PowerShell）：
 powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/ssk-wh/gitc/master/install.ps1 | iex"
 ```
 
-脚本会从 GitHub Releases 下载最新版本对应平台的二进制，校验 SHA256，安装到 `~/.local/bin`（Windows 为 `%LOCALAPPDATA%` 下的 gitc 目录）并写入 PATH。可用 `GITC_VERSION` 指定版本、`GITC_MIRROR` 指定镜像。
+安装脚本会从 GitHub Releases 下载对应平台二进制，校验 SHA256，并写入 PATH。可用 `GITC_VERSION` 指定版本、`GITC_MIRROR` 指定镜像。
 
-其他方式：
+### 其他方式
 
 ```bash
-go install github.com/ssk-wh/gitc@latest   # 需要 Go 1.22+
+go install github.com/ssk-wh/gitc@latest   # 需要 Go 1.27+
 ```
 
 或本地构建：
 
 ```powershell
-build/build.ps1     # Windows
-build/build.sh      # macOS / Linux
+build/build.ps1     # Windows；默认先跑 go vet / go test，可加 -SkipTests
 ```
 
-每次推送 `v*` tag 时，GitHub Actions 会自动构建 Windows / macOS / Linux（amd64 + arm64）并发布到 Releases。
+```bash
+build/build.sh      # macOS / Linux；默认先跑 go vet / go test，可 SKIP_TESTS=1
+```
 
-## 使用
+每次推送 `v*` tag，GitHub Actions 会先运行 `go vet` / `go test`，再构建 Windows / macOS / Linux（amd64 + arm64）并发布到 Releases。
+
+## 快速开始
 
 ```bash
-cd 任意git仓库
-gitc                # 进入交互工作台
-gitc -C /path/repo  # 指定仓库
-gitc --lang zh      # 中文界面（默认跟随 LANG / 系统语言）
-gitc --theme ocean  # 主题：default / light / ocean / forest / fire / rose / high-contrast
-gitc --update       # 检测最新 Release 并自动下载安装（/usr/bin 下需 sudo）
-gitc --check        # headless：输出仓库摘要后退出（CI/脚本）
+cd /path/to/repo
+gitc
+
+gitc -C /path/to/repo  # 指定仓库
+gitc --lang zh         # 中文界面（默认跟随系统语言）
+gitc --lang en         # English UI
+gitc --theme ocean     # default / light / ocean / forest / fire / rose / high-contrast
+gitc --update          # 检测最新 Release 并自动更新（安装到系统目录时可能需要 sudo）
+gitc --check           # headless：输出仓库摘要后退出，适合 CI/脚本
 gitc --version
 ```
 
-## 界面
+## 界面说明
 
-lazygit 风格工作台：每个区域一个完整边框，左上角中文标题、右下角显示 `x of y` 计数，焦点区域边框为绿色。
+lazygit 风格工作台：每个区域有完整边框，右上角显示标题，右下角显示 `x of y` 计数，焦点区域边框为绿色。
 
-- 左栏三块：项目、分支、提交信息；右侧四块：提交、工作区文件、内容、命令日志（无操作记录时隐藏）。工作区改动在提交列表首行“未提交变更”，进入文件区即可暂存/丢弃。
-- 多项目：左上角独立“项目”区域按“项目名 + 当前分支”两列对齐显示，点击或回车切换；右键该区域标题可“添加项目…”，调用系统目录选择框（不可用时回退内置选择器）。添加/移除项目会写入当前仓库的 `.gitc-workspace`，下次打开优先读取；切回已打开过的项目会先渲染缓存，再后台刷新校验。项目存在多个 worktree 时默认展开子列表，可选中 worktree 查看其未提交改动，右键可新建/移除/锁定 worktree、在文件管理器中打开；项目右键可 prune 失效记录、移除项目（移除当前项目会自动切到剩余项目）。
-- 分支右键可“对比与当前分支”（独有提交 + 差异统计）、设置/取消上游；提交右键可复制短 sha，提交详情与信息区显示父提交。
-- 顶部不再有全局 header；底部左侧显示版本（Release 构建）与操作提示，右侧贴右显示快捷键说明，宽度不足时左侧自动省略。
-- 提交选中行整行背景高亮；提交按作者日期倒序，时间格式 `17 Nov 2026 17:15`（当天带 `•`）。
-- 提交信息头部固定为 `Commit / Author / Date / Parent` 两列对齐，下面显示引用、标题与正文。
-- 外部 git 变化（tag/分支/提交）每 3 秒自动检测并刷新；worktree 列表约 15 秒刷新。
-- 启动自动检查新版本：有新版本时底部出现黄色 `⬆ vX.Y.Z` 徽标，鼠标悬停提示运行 `gitc --update` 升级。
-- 帮助页（`?`）包含 GitHub 源码、Releases 与 Issues 地址。
-- 提交行同时显示分支与 tag 徽标：tag 黄色，分支按最近提交时间分配 20 种颜色。
-- 可滚动区域右侧边框显示 lazygit 风格滚动条；悬停分隔线显示拖动手柄，分隔线位于区域间空白并可拖动持久化。
+- 左侧：项目、分支、提交信息；右侧：提交、工作区文件、内容、命令日志。
+- 顶部项目区支持多项目切换；添加项目会持久化到当前仓库的 `.gitc-workspace`。
+- 底部通知区显示操作结果、命令进度和 TIP；TIP 每次启动随机展示一次。
+- 提交行支持分支/远程/HEAD/tag 徽标；同名本地和远程分支合并为 `master|origin`。
+- 提交详情页支持滚动、右键双击返回。
+- 外部 Git 变化每 3 秒检查一次；worktree 列表约 15 秒刷新一次。
+- 启动后自动检查新版本，底部显示可升级徽标。
 
 ## 键位
 
 | 键 | 行为 |
 |----|------|
-| `↑/↓` | 当前区选择/滚动（统一使用方向键） |
+| `↑/↓` | 当前区选择/滚动 |
 | `PgUp/PgDn`、`Ctrl+U/D` | 翻页；内容区整页滚动 |
 | `Home/End`、`g/G` | 首尾 |
 | `Tab` / `Shift+Tab` / `←` `→` | 七区循环：项目 → 分支 → 提交信息 → 提交 → 文件 → 内容 → 命令历史 |
@@ -91,10 +118,10 @@ lazygit 风格工作台：每个区域一个完整边框，左上角中文标题
 | `f` / `F` | fetch / fetch --prune |
 | `p` / `P` | pull / push（无上游时引导设置） |
 | `z` / `Z` | stash / 跳到 stash 分组 |
-| `v` | 选择提交视图的分支（或点击 COMMITS 标题） |
+| `v` | 选择提交视图的分支（或右键 COMMITS 标题） |
 | `b` 或鼠标右键 | 上下文菜单：分支/分组/提交/文件/未提交改动/命令历史 |
 | `C` / `V` / `X` | cherry-pick / revert / reset（soft/mixed/hard） |
-| `t` / `y` | 打标签 / 复制 sha 与提交信息（系统剪贴板） |
+| `t` / `y` | 打标签 / 复制 sha 与提交信息 |
 | `m` / `B` | 分支区：合并到当前 / 当前 rebase 到所选 |
 | `d` / `r` / `n` | 分支区：删除 / 重命名 / 新建；工作区文件区：丢弃所选 |
 | `o` | 分支区 stash：pop |
@@ -102,18 +129,19 @@ lazygit 风格工作台：每个区域一个完整边框，左上角中文标题
 | `M` | 冲突态 continue / abort |
 | `/` | 行内搜索：实时过滤 hash/提交信息，`Enter` 搜全部历史 |
 | `:` | 透传任意 git 参数 |
-| `T` | 切换主题（default / light / ocean / forest / fire / rose / high-contrast） |
+| `T` | 切换主题 |
 | `F5` / `R` / `L` / `?` | 刷新 / 命令输出日志 / 帮助 |
+| 右键双击 | 从提交/文件 diff 详情页返回 |
 | `q` / `Ctrl+C` | 退出 |
 
 ## 设计要点
 
 - **流式加载**：单个 `git log` 进程按拓扑序流式读取；首批 200 条立即出图，后台续传并增量布局。
-- **分支着色**：按分支最近提交时间依次分配 20 种颜色，本地与远端同名分支同色；多源 BFS 为提交继承最近分支颜色，合并连接线同色。
-- **异步与取消**：变更操作在 goroutine 中执行，互斥避免 index.lock 冲突；Esc 整组终止子进程。
-- **安全**：删除分支、丢弃改动、reset --hard、stash drop、全部丢弃等必须二次确认；外部文本剥离控制字符。
-- **性能**：仅渲染可视行；图布局 O(n·lane) 增量算法；5 万提交约 20ms，单帧 < 1ms。
-- **配置**：`os.UserConfigDir()/gitc/config.json` 保存分支区宽度、各分隔线尺寸、主题与自定义语义色（`theme` / `colors`）。
+- **分支着色**：按分支最近提交时间分配颜色，本地与远端同名分支同色；多源 BFS 为提交继承最近分支颜色。
+- **异步与取消**：变更操作在 goroutine 中执行，互斥避免 `index.lock` 冲突；`Esc` 可取消进行中的操作。
+- **安全**：删除分支、丢弃改动、`reset --hard`、stash drop 等必须确认；外部文本剥离控制字符；日志和错误中的凭据自动脱敏。
+- **性能**：只渲染可视行；图布局 O(n·lane) 增量算法；5 万提交约 20ms，单帧 < 1ms。
+- **配置**：`os.UserConfigDir()/gitc/config.json` 保存主题、语义色、分栏尺寸。
 
 ## 开发
 
@@ -124,4 +152,14 @@ CGO_ENABLED=1 go test -race ./...   # 竞态检测（需要 gcc，如 WinLibs/MS
 go test -bench . -benchmem ./internal/graph
 ```
 
-目录：`internal/git`（git 访问层）、`internal/graph`（图布局）、`internal/ui`（Bubble Tea 界面）、`internal/config`、`internal/clipboard`、`internal/sanitize`、`internal/i18n`。
+目录：`internal/git`（Git 访问层）、`internal/graph`（图布局）、`internal/ui`（Bubble Tea 界面）、`internal/config`、`internal/clipboard`、`internal/sanitize`、`internal/i18n`、`internal/update`、`internal/workspace`。
+
+## 反馈与贡献
+
+- 问题反馈：[GitHub Issues](https://github.com/ssk-wh/gitc/issues)
+- 发布版本：[GitHub Releases](https://github.com/ssk-wh/gitc/releases)
+- 欢迎提交 Issue、PR 或使用建议；提交前请先运行 `go vet ./...` 和 `go test ./...`。
+
+---
+
+如果 gitc 对你有帮助，欢迎点一个 Star ⭐。

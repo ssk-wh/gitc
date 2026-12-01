@@ -14,6 +14,13 @@ mkdir -p "$out"
 cd "$root"
 export CGO_ENABLED=0
 
+if [ "${SKIP_TESTS:-0}" != "1" ]; then
+  echo "运行 go vet ./..."
+  go vet ./...
+  echo "运行 go test ./..."
+  go test ./...
+fi
+
 build() {
   local goos="$1" goarch="$2" name="gitc"
   [ "$goos" = "windows" ] && name="gitc.exe"
