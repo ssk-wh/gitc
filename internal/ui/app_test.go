@@ -3949,3 +3949,22 @@ func TestDetailMouseBackExits(t *testing.T) {
 		t.Fatal("鼠标后退键应关闭详情")
 	}
 }
+
+// TestTagListUsesVersionOrder tag 列表按版本号从新到旧排序。
+func TestTagListUsesVersionOrder(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.refs = []git.Ref{
+		{Name: "v1.2.7", Kind: git.RefTag, Target: "aaaaaaaaaaaa1111"},
+		{Name: "v1.2.8", Kind: git.RefTag, Target: "bbbbbbbbbbbb2222"},
+	}
+	a.rebuildSidebar()
+	var tags []string
+	for _, it := range a.sideItems {
+		if it.kind == sideTag {
+			tags = append(tags, it.ref.Name)
+		}
+	}
+	if len(tags) < 2 || tags[0] != "v1.2.8" || tags[1] != "v1.2.7" {
+		t.Fatalf("tag 顺序 = %v，期望 v1.2.8 在 v1.2.7 前", tags)
+	}
+}

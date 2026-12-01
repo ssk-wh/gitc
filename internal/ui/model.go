@@ -666,6 +666,62 @@ func (a *App) rememberSelection() {
 	}
 }
 
+// sortTags 按版本号从新到旧排序 tag；非版本 tag 按名称倒序。
+func sortTags(tags []git.Ref) {
+	sort.SliceStable(tags, func(i, j int) bool {
+		vi, oki := parseTagVersion(tags[i].Name)
+		vj, okj := parseTagVersion(tags[j].Name)
+		if oki && okj {
+			for k := 0; k < len(vi) || k < len(vj); k++ {
+				var a, b int
+				if k < len(vi) {
+					a = vi[k]
+				}
+				if k < len(vj) {
+					b = vj[k]
+				}
+				if a != b {
+					return a > b
+				}
+			}
+			return tags[i].Name > tags[j].Name
+		}
+		if oki != okj {
+			return oki
+		}
+		return tags[i].Name > tags[j].Name
+	})
+}
+
+func parseTagVersion(name string) ([]int, bool) {
+	s := strings.TrimSpace(name)
+	if len(s) > 0 && (s[0] == 'v' || s[0] == 'V') {
+		s = s[1:]
+	}
+	if i := strings.IndexAny(s, "-+"); i >= 0 {
+		s = s[:i]
+	}
+	parts := strings.Split(s, ".")
+	if len(parts) == 0 {
+		return nil, false
+	}
+	out := make([]int, 0, len(parts))
+	for _, p := range parts {
+		if p == "" {
+			return nil, false
+		}
+		n := 0
+		for _, r := range p {
+			if r < '0' || r > '9' {
+				return nil, false
+			}
+			n = n*10 + int(r-'0')
+		}
+		out = append(out, n)
+	}
+	return out, true
+}
+
 // rebuildSidebar 重新构建侧栏并保持选中项稳定。
 func (a *App) rebuildSidebar() {
 	key := a.sideSelKey
@@ -716,7 +772,7 @@ func (a *App) rebuildSidebar() {
 			tags = append(tags, ref)
 		}
 	}
-	sortRefs(tags)
+	sortTags(tags)
 	for _, ref := range tags {
 		add(sideItem{kind: sideTag, label: "  " + sanitize.Line(ref.Name), key: "t:" + ref.Name, section: "tags", ref: ref})
 	}
@@ -1736,7 +1792,7 @@ func (a *App) refBadges(hash string) []refBadge {
 	}
 	sort.SliceStable(locals, func(i, j int) bool { return locals[i].Name < locals[j].Name })
 	sort.SliceStable(remotes, func(i, j int) bool { return remotes[i].Name < remotes[j].Name })
-	sort.SliceStable(tags, func(i, j int) bool { return tags[i].Name < tags[j].Name })
+	sortTags(tags)
 	merged := make([]bool, len(remotes))
 	remoteParts := make([][]string, len(locals))
 	for ri, r := range remotes {
