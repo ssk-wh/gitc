@@ -3938,3 +3938,14 @@ func TestDetailRightDoubleClickReleaseOnly(t *testing.T) {
 		t.Fatal("release 双击应关闭详情")
 	}
 }
+
+// TestDetailMouseBackExits 鼠标侧键后退退出 diff 详情。
+func TestDetailMouseBackExits(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.overlay = overlayDetail
+	a.detail.lines = []string{"diff"}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonBackward, X: 2, Y: 2})
+	if a.overlay != overlayNone {
+		t.Fatal("鼠标后退键应关闭详情")
+	}
+}

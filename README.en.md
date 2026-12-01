@@ -131,7 +131,7 @@ A lazygit-style workspace: every pane has a full border, its title is shown in t
 | `:` | Raw Git args |
 | `T` | Cycle themes |
 | `F5` / `R` / `L` / `?` | Refresh / command log / help |
-| Right double-click | Return from commit/file diff detail |
+| Right double-click / mouse back | Return from commit/file diff detail |
 | `q` / `Ctrl+C` | Quit |
 
 ## Design notes

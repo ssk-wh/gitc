@@ -2025,6 +2025,10 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	if a.overlay != overlayNone {
+		if a.overlay == overlayDetail && m.Button == tea.MouseButtonBackward && (m.Action == tea.MouseActionPress || m.Action == tea.MouseActionRelease) {
+			a.closeDetail()
+			return a, nil
+		}
 		if a.overlay == overlayDetail && m.Button == tea.MouseButtonRight {
 			// 有些终端只上报 release；成对 press/release 只按一次点击计数。
 			switch m.Action {
