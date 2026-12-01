@@ -308,6 +308,7 @@ type App struct {
 
 	toast    string
 	toastErr bool
+	toastTip bool
 	toastGen int
 	toastTTL time.Duration
 	selHash  string
@@ -1812,6 +1813,7 @@ func (a *App) logLine(s string) {
 func (a *App) setToast(s string, isErr bool) {
 	a.toast = sanitize.Secrets(sanitize.Line(s))
 	a.toastErr = isErr
+	a.toastTip = false
 	a.toastGen++
 	a.toastTTL = 2 * time.Second
 }

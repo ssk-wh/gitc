@@ -3861,8 +3861,12 @@ func TestTipNotification(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.tipIndex = 0
 	a.setTipToast(a.tipText())
-	if !strings.Contains(ansi.Strip(a.viewFooter()), "TIP") {
+	footer := ansi.Strip(a.viewFooter())
+	if !strings.Contains(footer, "TIP") {
 		t.Fatal("通知区缺少 TIP")
+	}
+	if strings.Contains(footer, "✔ TIP") {
+		t.Fatalf("TIP 前不应有对勾: %q", footer)
 	}
 	if a.toastTTL != 10*time.Second {
 		t.Fatalf("TIP 显示时长 = %v，期望 10s", a.toastTTL)

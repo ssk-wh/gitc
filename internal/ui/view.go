@@ -1343,9 +1343,12 @@ func (a *App) viewFooter() string {
 	}
 	var msg string
 	if a.toast != "" {
-		if a.toastErr {
+		switch {
+		case a.toastTip:
+			msg = styleAccent.Render(truncate(a.toast, a.width/2))
+		case a.toastErr:
 			msg = styleBad.Render("✘ " + truncate(a.toast, a.width/2))
-		} else {
+		default:
 			msg = styleGood.Render("✔ " + truncate(a.toast, a.width/2))
 		}
 	} else if a.filter != "" {
@@ -1417,6 +1420,7 @@ func (a *App) tipText() string {
 func (a *App) setTipToast(s string) {
 	a.toast = sanitize.Secrets(sanitize.Line(s))
 	a.toastErr = false
+	a.toastTip = true
 	a.toastGen++
 	a.toastTTL = 10 * time.Second
 }

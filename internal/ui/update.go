@@ -50,6 +50,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.gen == a.toastGen {
 			a.toast = ""
 			a.toastErr = false
+			a.toastTip = false
 		}
 		return a, nil
 	case tipShowMsg:
