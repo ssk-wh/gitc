@@ -1381,11 +1381,13 @@ var tips = [][2]string{
 	{"z 储藏改动，Z 跳到储藏分组", "z stashes changes; Z jumps to stashes"},
 	{"v 筛选提交显示的分支", "v filters commits by branch"},
 	{"? 查看完整帮助", "? opens full help"},
+	{"右键双击 详情页返回", "right double-click closes commit/file detail"},
 	{"gitc --update 更新到最新版本", "gitc --update upgrades to the latest release"},
 	{"支持添加多个项目，自动保存为工作区", "add multiple projects; the workspace is saved automatically"},
 	{"按 : 透传任意 git 命令", "press : to run any raw git command"},
 	{"右键项目可新建 worktree", "right-click a project to create a worktree"},
 	{"文件区右键可复制路径或在文件管理器中打开", "right-click a file to copy its path or reveal it"},
+	{"提交/文件 diff 页右键双击返回", "right double-click closes commit/file diff"},
 }
 
 func (a *App) tipsBlocked() bool {
@@ -1580,7 +1582,7 @@ func (a *App) viewDetailOverlay() string {
 		b.WriteString(colorizeDiffLine(ln, a.width))
 		b.WriteByte('\n')
 	}
-	b.WriteString(styleDim.Render(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  esc back")))
+	b.WriteString(styleDim.Render(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  右键双击 返回  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  right double-click back  esc back")))
 	return a.withOverlayScrollbar(b.String(), len(lines), off, viewH)
 }
 
@@ -1726,7 +1728,7 @@ func helpRows() [][2]string {
 		{"Tab / ←→", i18n.S("按顺序切换 7 个区域", "cycle 7 panes")},
 		{"Alt+方向键", i18n.S("按空间位置切换区域（左3/右4）", "spatial focus across panes")},
 		{"space / d / D", i18n.S("工作区文件区：暂存 / 丢弃所选 / 全部丢弃", "worktree files: stage / discard selected / discard all")},
-		{"v / 点击 COMMITS 标题", i18n.S("选择要显示的分支（提交视图筛选）", "filter commits by branch")},
+		{"v / 右键 COMMITS 标题", i18n.S("选择要显示的分支（提交视图筛选）", "filter commits by branch")},
 		{"右键标题", i18n.S("对整块生效：分支/改动/提交/文件/内容标题各有整体菜单", "right-click titles for overall actions")},
 		{"Enter", i18n.S("分支检出 / 提交详情 / 文件聚焦内容区", "checkout / commit details / focus content")},
 		{"Space", i18n.S("文件区暂存/取消暂存；未提交伪行打开菜单", "stage/unstage file; menu on uncommitted row")},
@@ -1749,6 +1751,7 @@ func helpRows() [][2]string {
 		{"T", i18n.S("切换主题（default/light/ocean/forest/fire/rose/high-contrast）", "cycle theme")},
 		{"F5 / R / L / ?", i18n.S("刷新 / 命令日志 / 帮助", "refresh / command log / help")},
 		{"右键项目 / worktree", i18n.S("添加项目 / 切换 / 新建 / 锁定 / prune 失效记录 / 文件管理器打开", "add/switch project / new / lock / prune / reveal in file manager")},
+		{"右键双击", i18n.S("提交/文件 diff 详情页返回", "return from commit/file diff detail")},
 		{"q / Ctrl+C", i18n.S("退出", "quit")},
 	}
 }

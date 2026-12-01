@@ -2025,6 +2025,12 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	if a.overlay != overlayNone {
+		if a.overlay == overlayDetail && m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonRight {
+			if a.isDoubleClick("overlay:detail") {
+				a.closeDetail()
+			}
+			return a, nil
+		}
 		switch m.Button {
 		case tea.MouseButtonWheelUp:
 			a.detail.offset -= 3
@@ -2445,7 +2451,7 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 	case PaneCommits:
 		if row < 0 {
 			// 只有左键点击标题栏才打开分支筛选；点边框/右键不弹菜单
-			if b, ok := a.paneBoxOf(PaneCommits); !right && ok && m.Y == b.y {
+			if b, ok := a.paneBoxOf(PaneCommits); right && ok && m.Y == b.y {
 				a.modalAnchorX, a.modalAnchorY = m.X, m.Y
 				a.openBranchFilterMenu()
 			}

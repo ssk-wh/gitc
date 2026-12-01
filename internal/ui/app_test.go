@@ -1501,15 +1501,15 @@ func TestHeaderRightClickMenus(t *testing.T) {
 	if !strings.Contains(a.modal.title, "分支") {
 		t.Errorf("BRANCHES 标题菜单 = %q", a.modal.title)
 	}
-	// 提交区右键标题/边框不再弹菜单（避免误触），左键点标题才打开分支筛选
+	// 提交区标题统一使用右键打开分支筛选，左键不弹菜单。
 	a.modal = nil
-	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonRight, X: l.leftW + 5, Y: 0})
-	if a.modal != nil {
-		t.Errorf("COMMITS 标题右键不应弹菜单，实际 %q", a.modal.title)
-	}
 	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: l.leftW + 5, Y: 0})
+	if a.modal != nil {
+		t.Errorf("COMMITS 标题左键不应弹菜单，实际 %q", a.modal.title)
+	}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonRight, X: l.leftW + 5, Y: 0})
 	if a.modal == nil || !strings.Contains(a.modal.title, "分支的提交") {
-		t.Errorf("COMMITS 标题左键应打开分支筛选")
+		t.Errorf("COMMITS 标题右键应打开分支筛选")
 	}
 	click(l.leftW+5, l.rightTopH+2+l.drawerH)
 	if !strings.Contains(a.modal.title, "命令历史") {
@@ -3906,5 +3906,20 @@ func TestTipsSchedule(t *testing.T) {
 	a.Update(tipShowMsg{gen: gen})
 	if a.toast != before {
 		t.Fatalf("本次启动 TIP 不应重复显示: %q -> %q", before, a.toast)
+	}
+}
+
+// TestDetailRightDoubleClickExits 详情页右键双击返回。
+func TestDetailRightDoubleClickExits(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.overlay = overlayDetail
+	a.detail.lines = []string{"diff"}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonRight, X: 2, Y: 2})
+	if a.overlay != overlayDetail {
+		t.Fatal("第一次右键不应关闭详情")
+	}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonRight, X: 2, Y: 2})
+	if a.overlay != overlayNone {
+		t.Fatal("右键双击应关闭详情")
 	}
 }
