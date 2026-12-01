@@ -1901,8 +1901,13 @@ func (a *App) viewModalOverlay(base string) string {
 func (a *App) modalBoxLines() []string {
 	m := a.modal
 	w := a.width - 8
-	if w > 64 {
-		w = 64
+	limit := 64
+	if m.kind == modalWorktree {
+		// worktree 路径通常较长，弹窗按终端宽度展开，避免只能看到一部分路径。
+		limit = 120
+	}
+	if w > limit {
+		w = limit
 	}
 	if w < 24 {
 		w = 24
