@@ -65,14 +65,14 @@ go install github.com/ssk-wh/gitc@latest   # requires Go 1.27+
 Or build locally:
 
 ```powershell
-build/build.ps1     # Windows; runs go vet / go test first, use -SkipTests to skip
+build/build.ps1     # Windows
 ```
 
 ```bash
-build/build.sh      # macOS / Linux; runs go vet / go test first, use SKIP_TESTS=1 to skip
+build/build.sh      # macOS / Linux
 ```
 
-Pushing a `v*` tag runs `go vet` and `go test` in GitHub Actions before building Windows / macOS / Linux (amd64 + arm64) and publishing the release.
+Pushing a `v*` tag runs a dedicated test job (`go vet` / `go test`) in GitHub Actions before building Windows / macOS / Linux (amd64 + arm64) and publishing the release.
 
 ## Quick start
 

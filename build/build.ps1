@@ -1,5 +1,4 @@
-﻿param([switch]$SkipTests)
-# 构建 gitc（Windows）
+﻿# 构建 gitc（Windows）
 chcp.com 65001 > $null
 $OutputEncoding = [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
 $ErrorActionPreference = 'Stop'
@@ -18,14 +17,6 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $env:CGO_ENABLED = '0'
 Push-Location $root
 try {
-    if (-not $SkipTests) {
-        Write-Host '运行 go vet ./...'
-        go vet ./...
-        if ($LASTEXITCODE -ne 0) { throw 'go vet 失败' }
-        Write-Host '运行 go test ./...'
-        go test ./...
-        if ($LASTEXITCODE -ne 0) { throw 'go test 失败' }
-    }
     go build -trimpath -ldflags '-s -w' -o (Join-Path $out 'gitc.exe') .
     $size = (Get-Item (Join-Path $out 'gitc.exe')).Length / 1MB
     Write-Host ("构建完成: {0} ({1:N1} MB)" -f (Join-Path $out 'gitc.exe'), $size)

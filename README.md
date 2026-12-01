@@ -65,14 +65,14 @@ go install github.com/ssk-wh/gitc@latest   # 需要 Go 1.27+
 或本地构建：
 
 ```powershell
-build/build.ps1     # Windows；默认先跑 go vet / go test，可加 -SkipTests
+build/build.ps1     # Windows
 ```
 
 ```bash
-build/build.sh      # macOS / Linux；默认先跑 go vet / go test，可 SKIP_TESTS=1
+build/build.sh      # macOS / Linux
 ```
 
-每次推送 `v*` tag，GitHub Actions 会先运行 `go vet` / `go test`，再构建 Windows / macOS / Linux（amd64 + arm64）并发布到 Releases。
+每次推送 `v*` tag，GitHub Actions 的独立 test job 会先运行 `go vet` / `go test`，再构建 Windows / macOS / Linux（amd64 + arm64）并发布到 Releases。
 
 ## 快速开始
 
