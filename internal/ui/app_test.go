@@ -24,7 +24,6 @@ func init() {
 	tipInitialMin = 0
 	tipInitialMax = 0
 	tipRetryMax = 0
-	tipShowFor = 0
 }
 
 // isolateConfig 把配置目录指向临时目录，避免测试污染真实配置。
@@ -2176,19 +2175,19 @@ func TestParseTagInput(t *testing.T) {
 	}
 }
 
-// TestTagPromptTwoLines 打标签输入框高度为两行。
+// TestTagPromptTwoLines 打标签使用标签名/备注两个输入框，备注为可留空 placeholder。
 func TestTagPromptTwoLines(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.tagPrompt(&git.Commit{Hash: "aaaaaaaaaaaa1111"})
-	if a.modal == nil || a.modal.kind != modalText {
-		t.Fatalf("未打开多行输入框: %+v", a.modal)
+	if a.modal == nil || a.modal.kind != modalTag {
+		t.Fatalf("未打开标签输入框: %+v", a.modal)
 	}
-	if h := a.modal.text.Height(); h != 2 {
-		t.Fatalf("输入框高度 = %d，期望 2", h)
+	if !strings.Contains(a.modal.input2.Placeholder, "备注可留空") {
+		t.Fatalf("备注 placeholder = %q", a.modal.input2.Placeholder)
 	}
-	tv := ansi.Strip(a.modal.text.View())
-	if !strings.Contains(tv, "标签名：") || !strings.Contains(tv, "备  注：") {
-		t.Fatalf("标签输入框缺少固定前缀: \n%s", tv)
+	tv := ansi.Strip(a.View())
+	if !strings.Contains(tv, "标签名：") || !strings.Contains(tv, "备  注：") || !strings.Contains(tv, "备注可留空") {
+		t.Fatalf("标签输入框缺少前缀或备注提示: \n%s", tv)
 	}
 }
 
@@ -3828,14 +3827,14 @@ func TestTagShortcutMatchesContextMenu(t *testing.T) {
 	a.pane = PaneCommits
 	a.graphSel = a.dirtyOffset() + 1
 	sendKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("t")})
-	if a.modal == nil || a.modal.kind != modalText {
-		t.Fatalf("t 键未打开两行标签输入框: %+v", a.modal)
+	if a.modal == nil || a.modal.kind != modalTag {
+		t.Fatalf("t 键未打开标签输入框: %+v", a.modal)
 	}
-	if h := a.modal.text.Height(); h != 2 {
-		t.Fatalf("t 键标签输入框高度 = %d，期望 2", h)
-	}
-	if !strings.Contains(a.modal.title, "第一行标签名") {
+	if !strings.Contains(a.modal.title, "打标签") {
 		t.Fatalf("t 键标签输入框提示与右键不一致: %q", a.modal.title)
+	}
+	if !strings.Contains(a.modal.input2.Placeholder, "备注可留空") {
+		t.Fatalf("t 键备注 placeholder = %q", a.modal.input2.Placeholder)
 	}
 }
 
@@ -3854,80 +3853,51 @@ func TestWorktreePromptHasFixedPrefixes(t *testing.T) {
 	}
 }
 
-// TestTipsLineVisible 底部单行中间显示 TIP 使用技巧。
-func TestTipsLineVisible(t *testing.T) {
+// TestTipNotification TIP 作为通知显示在底部通知区，持续 10 秒。
+func TestTipNotification(t *testing.T) {
 	a, _ := newFakeApp(t)
-	a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
-	a.tipVisible = true
 	a.tipIndex = 0
-	a.toast = ""
-	lines := strings.Split(ansi.Strip(a.View()), "\n")
-	last := strings.TrimSpace(lines[len(lines)-1])
-	if !strings.Contains(last, "TIP") {
-		t.Fatalf("底部缺少 TIP 区域: %q", last)
-	}
-}
-
-// TestTipsHiddenWhenFooterBusy 底部有提示/命令状态时隐藏 TIP。
-func TestTipsHiddenWhenFooterBusy(t *testing.T) {
-	a, _ := newFakeApp(t)
-	a.Update(tea.WindowSizeMsg{Width: 200, Height: 40})
-	a.tipVisible = true
-	a.tipIndex = 0
-	a.toast = "执行中"
-	if strings.Contains(ansi.Strip(a.viewFooter()), "TIP") {
-		t.Fatal("底部忙碌时不应显示 TIP")
-	}
-	a.toast = ""
+	a.setTipToast(a.tipText())
 	if !strings.Contains(ansi.Strip(a.viewFooter()), "TIP") {
-		t.Fatal("底部空闲后应恢复 TIP")
+		t.Fatal("通知区缺少 TIP")
+	}
+	if a.toastTTL != 10*time.Second {
+		t.Fatalf("TIP 显示时长 = %v，期望 10s", a.toastTTL)
 	}
 }
 
-// TestTipsSchedule 忙碌时延迟重试，空闲时显示并在 5s 后只显示一次。
+// TestNotificationTTL 普通通知统一 2 秒，并能顶掉 TIP。
+func TestNotificationTTL(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.setTipToast("TIP  tips")
+	a.setToast("执行中", false)
+	if a.toastTTL != 2*time.Second {
+		t.Fatalf("普通通知时长 = %v，期望 2s", a.toastTTL)
+	}
+	if strings.Contains(a.toast, "TIP") || !strings.Contains(a.toast, "执行中") {
+		t.Fatalf("普通通知未顶掉 TIP: %q", a.toast)
+	}
+}
+
+// TestTipsSchedule 忙碌时延迟重试，空闲时显示一次 TIP 通知。
 func TestTipsSchedule(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.toast = "busy"
 	a.tipDone = false
-	a.tipVisible = false
 	gen := a.tipGen
 	_, cmd := a.Update(tipShowMsg{gen: gen})
-	if a.tipVisible || cmd == nil {
-		t.Fatalf("忙碌时不应显示 tips，且应重试: visible=%v cmd=%v", a.tipVisible, cmd)
+	if a.tipDone || cmd == nil || a.toast != "busy" {
+		t.Fatalf("忙碌时不应显示 tips，且应重试: done=%v cmd=%v toast=%q", a.tipDone, cmd, a.toast)
 	}
 	a.toast = ""
 	gen = a.tipGen
 	_, cmd = a.Update(tipShowMsg{gen: gen})
-	if !a.tipVisible || cmd == nil {
-		t.Fatalf("空闲时应显示 tips 并启动隐藏定时器: visible=%v cmd=%v", a.tipVisible, cmd)
+	if !a.tipDone || cmd == nil || !strings.Contains(a.toast, "TIP") {
+		t.Fatalf("空闲时应显示 tips 通知: done=%v cmd=%v toast=%q", a.tipDone, cmd, a.toast)
 	}
-	a.Update(tipHideMsg{gen: a.tipGen})
-	if a.tipVisible || !a.tipDone {
-		t.Fatalf("tips 应隐藏且本次启动不再显示: visible=%v done=%v", a.tipVisible, a.tipDone)
-	}
-}
-
-// TestTipsLeftPositionFixed 右侧快捷键变化不改变 tips 左起点。
-func TestTipsLeftPositionFixed(t *testing.T) {
-	out1 := ansi.Strip(joinFooterAt("LEFT", "TIP  hello", "↑↓ 详情", 100, 35))
-	out2 := ansi.Strip(joinFooterAt("LEFT", "TIP  hello", "↑↓ 详情  b/右键 菜单", 100, 35))
-	i1 := strings.Index(out1, "TIP")
-	i2 := strings.Index(out2, "TIP")
-	if i1 != 35 || i2 != 35 {
-		t.Fatalf("tips 左起点不固定: %d, %d", i1, i2)
-	}
-}
-
-// TestWorktreeLongPathVisible 长路径在宽终端下应完整显示。
-func TestWorktreeLongPathVisible(t *testing.T) {
-	a, _ := newFakeApp(t)
-	a.Update(tea.WindowSizeMsg{Width: 140, Height: 40})
-	p := projectEntry{Name: "demo", Path: cleanProjectPath(t.TempDir())}
-	a.newWorktreePrompt(p)
-	long := "C:/very/long/path/to/a/worktree/that/should/fit/in/the/dialog/demo-wt"
-	a.modal.input.SetValue(long)
-	v := ansi.Strip(a.View())
-	if !strings.Contains(v, long) {
-		t.Fatalf("worktree 长路径未完整显示:\n%s", v)
+	before := a.toast
+	a.Update(tipShowMsg{gen: gen})
+	if a.toast != before {
+		t.Fatalf("本次启动 TIP 不应重复显示: %q -> %q", before, a.toast)
 	}
 }

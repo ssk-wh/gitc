@@ -110,8 +110,6 @@ func (a *App) baseView() string {
 	b.WriteString(styleDim.Render(strings.Repeat("─", a.width)))
 	b.WriteByte('\n')
 	b.WriteString(a.viewFooter())
-	b.WriteByte('\n')
-	b.WriteString(a.viewTips())
 	return b.String()
 }
 
@@ -1336,50 +1334,12 @@ func joinFooter(left, right string, width int) string {
 }
 
 // viewFooter 渲染底部：左侧版本/提示，右侧按键说明。
-// joinFooterAt 将中间提示固定在 centerCol 起始列，不受右侧按键说明长度影响。
-func joinFooterAt(left, center, right string, width, centerCol int) string {
-	rw := strWidth(right)
-	if rw >= width {
-		return truncate(right, width)
-	}
-	if center == "" {
-		return joinFooter(left, right, width)
-	}
-	maxCol := width - rw - 2
-	if maxCol < 1 {
-		return joinFooter(left, right, width)
-	}
-	if centerCol < 1 {
-		centerCol = 1
-	}
-	if centerCol > maxCol {
-		centerCol = maxCol
-	}
-	if strWidth(left) >= centerCol {
-		left = truncate(left, centerCol-1)
-	}
-	center = truncate(center, maxCol-centerCol)
-	if center == "" {
-		return joinFooter(left, right, width)
-	}
-	line := left + strings.Repeat(" ", centerCol-strWidth(left)) + center
-	pad := width - strWidth(line) - rw
-	if pad < 1 {
-		pad = 1
-	}
-	return line + strings.Repeat(" ", pad) + right
-}
-
 func (a *App) viewFooter() string {
 	// 搜索：行内输入框在左，提示在右
 	if a.searchActive {
 		left := styleAccent.Render("/ 搜索: ") + a.searchInput.View()
 		right := styleDim.Render(i18n.S("⏎ 全历史  esc 清除", "⏎ history  esc clear"))
-		center := ""
-		if a.tipVisible && !a.tipsBlocked() {
-			center = a.viewTips()
-		}
-		return joinFooterAt(left, center, right, a.width, a.width/2-20)
+		return joinFooter(left, right, a.width)
 	}
 	var msg string
 	if a.toast != "" {
@@ -1402,15 +1362,10 @@ func (a *App) viewFooter() string {
 	if msg != "" {
 		left += sep + msg
 	}
-	center := ""
-	if a.tipVisible && !a.tipsBlocked() {
-		center = a.viewTips()
-	}
-	return joinFooterAt(left, center, styleDim.Render(a.contextHints()), a.width, a.width/2-20)
+	return joinFooter(left, styleDim.Render(a.contextHints()), a.width)
 }
 
 type tipShowMsg struct{ gen int }
-type tipHideMsg struct{ gen int }
 
 // tips 是底部轮换展示的使用技巧。
 var tips = [][2]string{
@@ -1438,7 +1393,6 @@ var (
 	tipInitialMin = 10 * time.Second
 	tipInitialMax = 30 * time.Second
 	tipRetryMax   = 10 * time.Second
-	tipShowFor    = 5 * time.Second
 )
 
 func randomTipDelay(min, max time.Duration) time.Duration {
@@ -1452,17 +1406,19 @@ func tipShowCmd(gen int, delay time.Duration) tea.Cmd {
 	return tea.Tick(delay, func(time.Time) tea.Msg { return tipShowMsg{gen: gen} })
 }
 
-func tipHideCmd(gen int, delay time.Duration) tea.Cmd {
-	return tea.Tick(delay, func(time.Time) tea.Msg { return tipHideMsg{gen: gen} })
-}
-
-func (a *App) viewTips() string {
-	if a.width <= 0 || len(tips) == 0 {
+func (a *App) tipText() string {
+	if len(tips) == 0 {
 		return ""
 	}
 	t := tips[a.tipIndex%len(tips)]
-	line := " " + styleAccent.Render("TIP") + "  " + styleDim.Render(i18n.S(t[0], t[1]))
-	return truncate(line, a.width)
+	return "TIP  " + i18n.S(t[0], t[1])
+}
+
+func (a *App) setTipToast(s string) {
+	a.toast = sanitize.Secrets(sanitize.Line(s))
+	a.toastErr = false
+	a.toastGen++
+	a.toastTTL = 10 * time.Second
 }
 
 func (a *App) contextHints() string {
@@ -1991,7 +1947,7 @@ func (a *App) modalBoxLines() []string {
 	case modalInput:
 		body.WriteString(m.input.View())
 		body.WriteString("\n\n" + styleDim.Render(i18n.S("⏎ 确认  esc 取消", "⏎ confirm  esc cancel")))
-	case modalWorktree:
+	case modalWorktree, modalTag:
 		iw := w - 6
 		if iw < 12 {
 			iw = 12
@@ -2004,12 +1960,7 @@ func (a *App) modalBoxLines() []string {
 		body.WriteString("\n\n" + styleDim.Render(i18n.S("Tab 切换  Ctrl+S 创建  Esc 取消", "Tab next  Ctrl+S create  Esc cancel")))
 	case modalText:
 		body.WriteString(m.text.View())
-		body.WriteString("\n")
-		if m.hint != "" {
-			body.WriteString(styleDim.Render(truncate(m.hint, w-4)))
-			body.WriteString("\n")
-		}
-		body.WriteString(styleDim.Render(i18n.S("Ctrl+S 提交  esc 取消", "Ctrl+S submit  esc cancel")))
+		body.WriteString("\n" + styleDim.Render(i18n.S("Ctrl+S 提交  esc 取消", "Ctrl+S submit  esc cancel")))
 	}
 	box := styleBox
 	if m.danger {

@@ -29,8 +29,8 @@ type progressMsg struct {
 // toastExpireMsg 在提示显示 1 秒后触发；只清除对应世代的消息。
 type toastExpireMsg struct{ gen int }
 
-func toastExpireCmd(gen int) tea.Cmd {
-	return tea.Tick(time.Second, func(time.Time) tea.Msg { return toastExpireMsg{gen: gen} })
+func toastExpireCmd(gen int, ttl time.Duration) tea.Cmd {
+	return tea.Tick(ttl, func(time.Time) tea.Msg { return toastExpireMsg{gen: gen} })
 }
 
 // Update 包装 update，在提示变化时追加自动消失定时器。
@@ -38,14 +38,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	oldToast, oldGen := a.toast, a.toastGen
 	model, cmd := a.update(msg)
 	if a.toast != "" && (a.toast != oldToast || a.toastGen != oldGen) {
-		cmd = tea.Batch(cmd, toastExpireCmd(a.toastGen))
-	}
-	if a.tipVisible && a.tipsBlocked() {
-		a.tipVisible = false
-		if !a.tipDone {
-			a.tipGen++
-			cmd = tea.Batch(cmd, tipShowCmd(a.tipGen, randomTipDelay(0, tipRetryMax)))
-		}
+		cmd = tea.Batch(cmd, toastExpireCmd(a.toastGen, a.toastTTL))
 	}
 	return model, cmd
 }
@@ -60,7 +53,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 	case tipShowMsg:
-		if m.gen != a.tipGen || a.tipDone || a.tipVisible {
+		if m.gen != a.tipGen || a.tipDone {
 			return a, nil
 		}
 		if a.tipsBlocked() {
@@ -68,13 +61,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return a, tipShowCmd(a.tipGen, randomTipDelay(0, tipRetryMax))
 		}
 		a.tipIndex = rand.Intn(len(tips))
-		a.tipVisible = true
-		return a, tipHideCmd(a.tipGen, tipShowFor)
-	case tipHideMsg:
-		if m.gen == a.tipGen && a.tipVisible {
-			a.tipVisible = false
-			a.tipDone = true
-		}
+		a.tipDone = true
+		a.setTipToast(a.tipText())
 		return a, nil
 	case tea.WindowSizeMsg:
 		a.width, a.height = m.Width, m.Height
@@ -1735,7 +1723,7 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		var cmd tea.Cmd
 		m.text, cmd = m.text.Update(k)
 		return a, cmd
-	case modalWorktree:
+	case modalWorktree, modalTag:
 		switch k.String() {
 		case "esc":
 			a.modal = nil

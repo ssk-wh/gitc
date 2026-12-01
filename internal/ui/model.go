@@ -54,6 +54,7 @@ const (
 	modalInput
 	modalText
 	modalWorktree
+	modalTag
 	modalChoice
 	modalDirPicker
 )
@@ -72,7 +73,6 @@ type modal struct {
 	body    string
 	command string
 	danger  bool
-	hint    string
 
 	input     textinput.Model
 	input2    textinput.Model
@@ -289,7 +289,6 @@ type App struct {
 	opStatus   map[int]int
 	opProgress []string
 	tipIndex   int
-	tipVisible bool
 	tipDone    bool
 	tipGen     int
 	taskName   string
@@ -310,6 +309,7 @@ type App struct {
 	toast    string
 	toastErr bool
 	toastGen int
+	toastTTL time.Duration
 	selHash  string
 	quit     bool
 
@@ -471,7 +471,7 @@ func (a *App) Init() tea.Cmd {
 		cmds = append(cmds, tipShowCmd(a.tipGen, randomTipDelay(tipInitialMin, tipInitialMax)))
 	}
 	if a.toast != "" {
-		cmds = append(cmds, toastExpireCmd(a.toastGen))
+		cmds = append(cmds, toastExpireCmd(a.toastGen, a.toastTTL))
 	}
 	return tea.Batch(cmds...)
 }
@@ -1813,6 +1813,7 @@ func (a *App) setToast(s string, isErr bool) {
 	a.toast = sanitize.Secrets(sanitize.Line(s))
 	a.toastErr = isErr
 	a.toastGen++
+	a.toastTTL = 2 * time.Second
 }
 
 // textInput 创建单行输入框。

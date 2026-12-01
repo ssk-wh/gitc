@@ -575,30 +575,29 @@ func parseTagInput(v string) (name, msg string) {
 }
 
 func (a *App) tagPrompt(c *git.Commit) {
-	a.promptText(i18n.S("打标签：第一行标签名，第二行备注（Ctrl+S 创建）", "tag: name on line 1, message on line 2 (Ctrl+S creates)"), "v1.0", "", func(a *App, v string) tea.Cmd {
-		name, msg := parseTagInput(v)
-		if name == "" {
-			a.setToast(i18n.S("标签名不能为空", "tag name required"), true)
-			return nil
-		}
-		return a.runOp("tag "+name, func(ctx context.Context) (string, error) {
-			return a.svc.CreateTag(ctx, name, c.Hash, msg)
-		})
-	})
-	if a.modal != nil && a.modal.kind == modalText {
-		a.modal.hint = i18n.S("备注可留空", "message is optional")
-		a.modal.text.ShowLineNumbers = false
-		a.modal.text.SetHeight(2)
-		a.modal.text.SetPromptFunc(8, func(line int) string {
-			switch line {
-			case 0:
-				return "标签名："
-			case 1:
-				return "备  注："
-			default:
-				return "        "
+	nameInput := newTextInput("")
+	nameInput.Prompt = "标签名："
+	nameInput.PromptStyle = styleAccent
+	nameInput.Focus()
+	noteInput := newTextInput(i18n.S("备注可留空", "optional note"))
+	noteInput.Prompt = "备  注："
+	noteInput.PromptStyle = styleAccent
+	noteInput.Blur()
+	a.modal = &modal{
+		kind:   modalTag,
+		title:  i18n.S("打标签（Ctrl+S 创建）", "tag (Ctrl+S creates)"),
+		input:  nameInput,
+		input2: noteInput,
+		onSubmit2: func(a *App, name, msg string) tea.Cmd {
+			name = strings.TrimSpace(name)
+			if name == "" {
+				a.setToast(i18n.S("标签名不能为空", "tag name required"), true)
+				return nil
 			}
-		})
+			return a.runOp("tag "+name, func(ctx context.Context) (string, error) {
+				return a.svc.CreateTag(ctx, name, c.Hash, strings.TrimSpace(msg))
+			})
+		},
 	}
 }
 
