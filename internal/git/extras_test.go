@@ -335,8 +335,9 @@ func TestRemoteBranchIdentityUsesLongestRemoteName(t *testing.T) {
 	remoteB := filepath.Join(tempDir(t), "team-origin.git")
 	runGit(t, dir, "init", "--bare", remoteA)
 	runGit(t, dir, "init", "--bare", remoteB)
-	runGit(t, dir, "remote", "add", "team", remoteA)
+	// Git 要求先添加较长的多级 remote，再添加其前缀 remote。
 	runGit(t, dir, "remote", "add", "team/origin", remoteB)
+	runGit(t, dir, "remote", "add", "team", remoteA)
 	runGit(t, dir, "push", "team", "main:refs/heads/origin/main")
 	runGit(t, dir, "push", "team/origin", "main:refs/heads/main")
 	runGit(t, dir, "push", "team/origin", "main:refs/heads/feature")
