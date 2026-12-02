@@ -36,7 +36,11 @@ func TestDumpRealFrames(t *testing.T) {
 	a.Update(tea.WindowSizeMsg{Width: 160, Height: 45})
 	pump(t, a, a.Init())
 	// 截图展示版本号；放在 Init 之后，避免测试触发联网更新检查
-	SetVersion("v1.0.3")
+	ver := os.Getenv("GITC_DEMO_VERSION")
+	if ver == "" {
+		ver = "v1.2.7"
+	}
+	SetVersion(ver)
 	defer SetVersion("")
 	frame := func(name string) {
 		t.Helper()
@@ -66,8 +70,8 @@ func TestDumpRealFrames(t *testing.T) {
 	// 行内搜索：逐字输入，每步一帧
 	pump(t, a, sendKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")}))
 	frame("03-search-empty")
-	for i, r := range []rune("发布") {
-		pump(t, a, sendRunes(a, string(r)))
+	for i, step := range []string{"work", "tree"} {
+		pump(t, a, sendRunes(a, step))
 		frame(fmt.Sprintf("04-search-%d", i+1))
 	}
 	pump(t, a, sendKey(a, tea.KeyMsg{Type: tea.KeyEsc}))
