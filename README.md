@@ -1,6 +1,6 @@
 # gitc — 终端里的 Git 工作台
 
-[**简体中文**](README.md) · [English](README.en.md)
+[**简体中文**](README.md) · [English](README.en.md) · [官网](https://ssk-wh.github.io/gitc/zh/)
 
 [![Release](https://img.shields.io/github/v/release/ssk-wh/gitc?display_name=tag&sort=semver)](https://github.com/ssk-wh/gitc/releases)
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
