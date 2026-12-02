@@ -3949,3 +3949,68 @@ func TestDetailMouseBackExits(t *testing.T) {
 		t.Fatal("鼠标后退键应关闭详情")
 	}
 }
+
+// confirmButtonXY 返回确认弹窗中指定按钮的点击坐标。
+func confirmButtonXY(a *App, label string) (int, int) {
+	lines := a.modalBoxLines()
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	for i, l := range lines {
+		if col, ok := displayColumn(ansi.Strip(l), label); ok {
+			return x0 + col + 1, y0 + i
+		}
+	}
+	return -1, -1
+}
+
+func TestConfirmModalMouseClick(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	confirmed := false
+	a.confirm("推送标签 v1.0.0", "将推送到远端", "git push origin v1.0.0", false, func(*App) tea.Cmd {
+		confirmed = true
+		return nil
+	})
+	x, y := confirmButtonXY(a, i18n.S("[ 确认 ]", "[ confirm ]"))
+	if x < 0 {
+		t.Fatalf("未找到确认按钮: %s", plainView(a))
+	}
+	a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if !confirmed {
+		t.Fatal("点击确认按钮未执行动作")
+	}
+	if a.modal != nil {
+		t.Fatal("确认后弹窗未关闭")
+	}
+}
+
+func TestConfirmModalMouseCancelAndHover(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	confirmed := false
+	a.confirm("删除标签 v1", "确认删除？", "", true, func(*App) tea.Cmd {
+		confirmed = true
+		return nil
+	})
+	x, y := confirmButtonXY(a, i18n.S("[ 取消 ]", "[ cancel ]"))
+	if x < 0 {
+		t.Fatalf("未找到取消按钮: %s", plainView(a))
+	}
+	a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionMotion})
+	if a.modalHover != 2 {
+		t.Fatalf("取消按钮 hover = %d, want 2", a.modalHover)
+	}
+	a.Update(tea.MouseMsg{X: x, Y: y, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if confirmed {
+		t.Fatal("点击取消不应执行确认动作")
+	}
+	if a.modal != nil {
+		t.Fatal("取消后弹窗未关闭")
+	}
+}

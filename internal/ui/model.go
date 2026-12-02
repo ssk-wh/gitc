@@ -282,6 +282,7 @@ type App struct {
 	modalChoiceStart int
 	modal            *modal
 	modalPress       *modal
+	modalHover       int // 确认弹窗按钮 hover：0 无，1 确认，2 取消
 
 	busy       bool
 	opID       int

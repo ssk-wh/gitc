@@ -154,6 +154,24 @@ func newLogStream(svc git.Service, max int, ref, scope string) *logStream {
 	return s
 }
 
+// promptGitCommand 打开任意 git 命令输入框（: 或 COMMITS 标题菜单）。
+func (a *App) promptGitCommand() {
+	a.prompt(i18n.S("git 命令（如 git pull）", "git command (e.g. git pull)"), "", "", func(a *App, v string) tea.Cmd {
+		args := git.SplitArgs(v)
+		if len(args) == 0 {
+			return nil
+		}
+		return a.runOp("git "+v, func(ctx context.Context) (string, error) {
+			return a.svc.RunGitArgs(ctx, args)
+		})
+	})
+	if a.modal != nil && a.modal.kind == modalInput {
+		a.modal.input.Prompt = "git "
+		a.modal.input.PromptStyle = styleAccent
+		a.modal.input.Placeholder = "pull"
+	}
+}
+
 // openBranchFilterMenu 打开分支筛选下拉（COMMITS 标题/键 v）。
 func (a *App) openBranchFilterMenu() {
 	tip := map[string]time.Time{}
@@ -175,6 +193,14 @@ func (a *App) openBranchFilterMenu() {
 		return refs[i].Name < refs[j].Name
 	})
 	choices := []choice{
+		{label: i18n.S("搜索提交…（/）", "search commits… (/)"), desc: i18n.S("按 hash 或提交信息过滤", "filter by hash or message"), action: func(a *App) tea.Cmd {
+			a.openSearchInline()
+			return nil
+		}},
+		{label: i18n.S("运行 git 命令…（:）", "run git command… (:)"), desc: i18n.S("透传任意 git 参数", "pass through any git arguments"), action: func(a *App) tea.Cmd {
+			a.promptGitCommand()
+			return nil
+		}},
 		{label: i18n.S("全部引用（all）", "all refs"), desc: i18n.S("显示所有分支/远端的提交", "commits from every ref"), action: func(a *App) tea.Cmd {
 			return a.setBranchFilter("", "", i18n.S("全部引用", "all"))
 		}},

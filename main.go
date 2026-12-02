@@ -83,7 +83,7 @@ func main() {
 		cfg.Theme = *theme
 	}
 	app.SetConfig(cfg)
-	p := tea.NewProgram(app, tea.WithAltScreen(), tea.WithMouseCellMotion())
+	p := tea.NewProgram(app, tea.WithAltScreen(), tea.WithMouseAllMotion())
 	go func() {
 		for m := range app.Msgs() {
 			p.Send(m)

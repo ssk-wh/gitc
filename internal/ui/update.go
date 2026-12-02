@@ -12,6 +12,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ssk-wh/gitc/internal/git"
 	"github.com/ssk-wh/gitc/internal/graph"
@@ -651,20 +652,7 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.openSearchInline()
 		return a, nil
 	case ":":
-		a.prompt(i18n.S("git 命令（如 git pull）", "git command (e.g. git pull)"), "", "", func(a *App, v string) tea.Cmd {
-			args := git.SplitArgs(v)
-			if len(args) == 0 {
-				return nil
-			}
-			return a.runOp("git "+v, func(ctx context.Context) (string, error) {
-				return a.svc.RunGitArgs(ctx, args)
-			})
-		})
-		if a.modal != nil && a.modal.kind == modalInput {
-			a.modal.input.Prompt = "git "
-			a.modal.input.PromptStyle = styleAccent
-			a.modal.input.Placeholder = "pull"
-		}
+		a.promptGitCommand()
 		return a, nil
 	case "f":
 		return a, a.fetch(false)
@@ -2009,6 +1997,10 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 		}
+		if a.modal.kind != modalChoice && m.Action == tea.MouseActionMotion {
+			a.modalHover = a.modalButtonAt(m.X, m.Y)
+			return a, nil
+		}
 		if m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft {
 			return a, a.modalClick(m)
 		}
@@ -2025,6 +2017,12 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	if a.overlay != overlayNone {
+		// 帮助与命令输出：左键点击任意处返回，滚轮继续可滚动。
+		if (a.overlay == overlayHelp || a.overlay == overlayLog) &&
+			m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft {
+			a.overlay = overlayNone
+			return a, nil
+		}
 		if a.overlay == overlayDetail && m.Button == tea.MouseButtonBackward && (m.Action == tea.MouseActionPress || m.Action == tea.MouseActionRelease) {
 			a.closeDetail()
 			return a, nil
@@ -2099,6 +2097,46 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				a.hoverDiv = 3
 			default:
 				a.hoverDiv = 0
+			}
+			// 列表 hover：鼠标划过即选中（提交行会同步预览文件/diff）。
+			if p, row, ok := a.hitTest(m.X, m.Y); ok && row >= 0 {
+				switch p {
+				case PaneCommits:
+					idx := a.graphOff + row
+					if idx >= 0 && idx < a.totalRows() && idx != a.graphSel {
+						a.graphSel = idx
+						a.clearCommitSelection()
+						a.clampSelection()
+						return a, a.loadFilesForSelection()
+					}
+				case PaneProjects:
+					idx := a.projectOff + row
+					if rows := a.projectRows(); idx >= 0 && idx < len(rows) && idx != a.projectSel {
+						a.projectSel = idx
+						a.ensureProjectVisible()
+					}
+				case PaneBranches:
+					idx := a.sideOff + row
+					lines := a.sidebarLines()
+					if idx >= 0 && idx < len(lines) && lines[idx].itemIdx >= 0 {
+						if it := a.sideItems[lines[idx].itemIdx]; it.key != a.sideSelKey {
+							a.sideSel = lines[idx].itemIdx
+							a.sideSelKey = it.key
+						}
+					}
+				case PaneFiles:
+					idx := a.fileOff + row
+					if idx >= 0 && idx < len(a.fileRows) && idx != a.fileSel {
+						a.fileSel = idx
+						a.ensureFileVisible()
+					}
+				case PaneChanges:
+					idx := a.changeOff + row
+					if idx >= 0 && idx < len(a.changesRows) && idx != a.changeSel {
+						a.changeSel = idx
+						a.ensureChangeVisible()
+					}
+				}
 			}
 			return a, nil
 		case tea.MouseActionRelease:
@@ -2338,10 +2376,108 @@ func (a *App) choiceIndexAt(x, y int) (int, bool) {
 	return idx, true
 }
 
-// modalClick 处理模态菜单的鼠标点击。
-func (a *App) modalClick(m tea.MouseMsg) tea.Cmd {
-	if a.modal == nil || a.modal.kind != modalChoice {
+// modalButtonAt 返回坐标命中的弹窗按钮：1 确认，2 取消，0 未命中。
+func (a *App) modalButtonAt(x, y int) int {
+	if a.modal == nil || a.modal.kind == modalChoice {
+		return 0
+	}
+	okLabel := a.modalOKLabel()
+	if okLabel == "" {
+		return 0
+	}
+	lines := a.modalBoxLines()
+	if len(lines) == 0 {
+		return 0
+	}
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	rel := y - y0
+	if rel < 1 || rel >= len(lines)-1 {
+		return 0
+	}
+	col := x - x0
+	if col < 0 || col >= boxW {
+		return 0
+	}
+	plain := ansi.Strip(lines[rel])
+	for _, b := range []struct {
+		label string
+		id    int
+	}{
+		{okLabel, 1},
+		{i18n.S("[ 取消 ]", "[ cancel ]"), 2},
+	} {
+		start, ok := displayColumn(plain, b.label)
+		if ok && col >= start && col < start+strWidth(b.label) {
+			return b.id
+		}
+	}
+	return 0
+}
+
+// displayColumn 返回子串在已去 ANSI 的行中的显示列。
+func displayColumn(s, sub string) (int, bool) {
+	i := strings.Index(s, sub)
+	if i < 0 {
+		return 0, false
+	}
+	return strWidth(s[:i]), true
+}
+
+// modalButtonClick 处理弹窗确认/取消按钮点击。
+func (a *App) modalButtonClick(m tea.MouseMsg) tea.Cmd {
+	id := a.modalButtonAt(m.X, m.Y)
+	if id == 0 {
 		return nil
+	}
+	modal := a.modal
+	a.modal = nil
+	a.modalHover = 0
+	if modal == nil {
+		return nil
+	}
+	if id == 2 {
+		if modal.onCancel != nil {
+			return modal.onCancel(a)
+		}
+		return nil
+	}
+	switch modal.kind {
+	case modalConfirm:
+		if modal.onConfirm != nil {
+			return modal.onConfirm(a)
+		}
+	case modalInput:
+		if modal.onSubmit != nil {
+			return modal.onSubmit(a, modal.input.Value())
+		}
+	case modalText:
+		if modal.onSubmit != nil {
+			return modal.onSubmit(a, modal.text.Value())
+		}
+	case modalWorktree, modalTag:
+		if modal.onSubmit2 != nil {
+			return modal.onSubmit2(a, strings.TrimSpace(modal.input.Value()), strings.TrimSpace(modal.input2.Value()))
+		}
+	case modalDirPicker:
+		return a.chooseProjectDir(modal.dir)
+	}
+	return nil
+}
+
+// modalClick 处理模态弹窗的鼠标点击。
+func (a *App) modalClick(m tea.MouseMsg) tea.Cmd {
+	if a.modal == nil {
+		return nil
+	}
+	if a.modal.kind != modalChoice {
+		return a.modalButtonClick(m)
 	}
 	idx, ok := a.choiceIndexAt(m.X, m.Y)
 	if !ok {
