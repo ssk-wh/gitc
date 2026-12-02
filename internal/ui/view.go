@@ -1919,7 +1919,11 @@ func (a *App) modalBoxLines() []string {
 		w = 24
 	}
 	var body strings.Builder
-	body.WriteString(styleTitle.Render(m.title))
+	title := m.title
+	if m.kind == modalWorktree || m.kind == modalTag {
+		title += i18n.S("（Tab 切换）", " (Tab switch)")
+	}
+	body.WriteString(styleTitle.Render(title))
 	body.WriteString("\n\n")
 	switch m.kind {
 	case modalConfirm:
@@ -2010,7 +2014,6 @@ func (a *App) modalBoxLines() []string {
 		body.WriteString("\n")
 		body.WriteString(m.input2.View())
 		body.WriteString("\n\n" + a.modalButtonLine(a.modalOKLabel()))
-		body.WriteString("\n" + styleDim.Render(i18n.S("Tab 切换输入框", "Tab switches fields")))
 	case modalText:
 		body.WriteString(m.text.View())
 		body.WriteString("\n" + a.modalButtonLine(a.modalOKLabel()))
