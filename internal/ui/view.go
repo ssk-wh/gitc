@@ -1893,7 +1893,15 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString(styleBad.Render(i18n.S("此操作不可撤销", "this cannot be undone")))
 			body.WriteString("\n")
 		}
-		body.WriteString("\n" + styleAccent.Render(i18n.S("y 确认    n/esc 取消", "y confirm    n/esc cancel")))
+		body.WriteString("\n")
+		okStyle := styleAccent
+		if m.danger {
+			okStyle = styleBad
+		}
+		body.WriteString(okStyle.Render(i18n.S("[ 确认 ]", "[ confirm ]")))
+		body.WriteString("   ")
+		body.WriteString(styleDim.Render(i18n.S("[ 取消 ]", "[ cancel ]")))
+		body.WriteString("\n" + styleDim.Render(i18n.S("y 确认 · n/esc 取消", "y confirm · n/esc cancel")))
 	case modalDirPicker:
 		body.WriteString(styleAccent.Render(truncate(m.dir, w-4)))
 		body.WriteString(string(rune(10)) + string(rune(10)))

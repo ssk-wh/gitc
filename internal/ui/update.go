@@ -2338,9 +2338,15 @@ func (a *App) choiceIndexAt(x, y int) (int, bool) {
 	return idx, true
 }
 
-// modalClick 处理模态菜单的鼠标点击。
+// modalClick 处理模态弹窗的鼠标点击。
 func (a *App) modalClick(m tea.MouseMsg) tea.Cmd {
-	if a.modal == nil || a.modal.kind != modalChoice {
+	if a.modal == nil {
+		return nil
+	}
+	if a.modal.kind == modalConfirm {
+		return a.confirmModalClick(m)
+	}
+	if a.modal.kind != modalChoice {
 		return nil
 	}
 	idx, ok := a.choiceIndexAt(m.X, m.Y)
