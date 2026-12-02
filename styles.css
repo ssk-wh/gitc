@@ -1,18 +1,18 @@
 /* gitc — terminal-native editorial landing page */
 :root {
-  --bg: #f3f5f0;
+  --bg: #f5f8fd;
   --surface: #ffffff;
-  --surface-2: #e7ece4;
-  --ink: #142019;
-  --muted: #5e6d61;
-  --line: #d4ddd1;
-  --accent: #b6542d;
-  --accent-ink: #fff8f2;
-  --mint: #2d7352;
-  --amber: #9e6516;
-  --code-bg: #101811;
-  --code-ink: #d9e8da;
-  --shadow: 0 24px 70px rgba(23, 40, 28, 0.14);
+  --surface-2: #e9eef8;
+  --ink: #272343;
+  --muted: #5f6c7b;
+  --line: #d8e1ef;
+  --accent: #0969da;
+  --accent-ink: #ffffff;
+  --mint: #1a7f37;
+  --amber: #9a6700;
+  --code-bg: #0f1524;
+  --code-ink: #dce9f5;
+  --shadow: 0 24px 70px rgba(21, 40, 70, 0.14);
   --font-body: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Space Grotesk", var(--font-body);
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
@@ -21,19 +21,19 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #0b100d;
-    --surface: #111a14;
-    --surface-2: #17241b;
-    --ink: #edf3ec;
-    --muted: #98aa9b;
-    --line: #27372c;
-    --accent: #ec9a64;
-    --accent-ink: #211208;
-    --mint: #8bd9ad;
-    --amber: #f0bd68;
-    --code-bg: #070c08;
-    --code-ink: #d8ead9;
-    --shadow: 0 28px 90px rgba(0, 0, 0, 0.45);
+    --bg: #0f1524;
+    --surface: #151d31;
+    --surface-2: #1a2438;
+    --ink: #f2f7ff;
+    --muted: #a3b5c7;
+    --line: #27344d;
+    --accent: #3da9fc;
+    --accent-ink: #04101f;
+    --mint: #2cb67d;
+    --amber: #ffd803;
+    --code-bg: #0a101d;
+    --code-ink: #dce9f5;
+    --shadow: 0 28px 90px rgba(0, 0, 0, 0.5);
     color-scheme: dark;
   }
 }
@@ -213,7 +213,7 @@ p { color: var(--muted); }
 .terminal {
   position: relative;
   z-index: 1;
-  border: 1px solid color-mix(in srgb, var(--mint) 34%, var(--line));
+  border: 1px solid color-mix(in srgb, var(--accent) 34%, var(--line));
   border-radius: 12px;
   overflow: hidden;
   background: var(--code-bg);
@@ -226,14 +226,14 @@ p { color: var(--muted); }
   gap: 7px;
   height: 38px;
   padding: 0 14px;
-  background: #0d150f;
-  border-bottom: 1px solid #253328;
+  background: #0c1424;
+  border-bottom: 1px solid #22314b;
 }
-.terminal-bar i { width: 8px; height: 8px; border-radius: 50%; background: #415146; display: block; }
-.terminal-bar i:first-child { background: #c76a43; }
-.terminal-bar i:nth-child(2) { background: #b6944f; }
-.terminal-bar i:nth-child(3) { background: #4e8a61; }
-.terminal-bar span { margin-left: 8px; color: #7e9584; font-family: var(--font-mono); font-size: 0.68rem; }
+.terminal-bar i { width: 8px; height: 8px; border-radius: 50%; background: #3b4c6b; display: block; }
+.terminal-bar i:first-child { background: #ef4565; }
+.terminal-bar i:nth-child(2) { background: #ffd803; }
+.terminal-bar i:nth-child(3) { background: #2cb67d; }
+.terminal-bar span { margin-left: 8px; color: #8fa4bf; font-family: var(--font-mono); font-size: 0.68rem; }
 .terminal img { width: 100%; height: auto; opacity: 0.94; }
 
 .proof {
@@ -295,10 +295,10 @@ p { color: var(--muted); }
 }
 .code code { max-width: 100%; min-width: 0; overflow-x: auto; white-space: nowrap; font-family: var(--font-mono); font-size: 0.72rem; scrollbar-width: thin; }
 .copy {
-  margin-left: auto; flex: none; border: 1px solid #354638; background: transparent;
-  color: #9db4a4; border-radius: 5px; padding: 4px 7px; font-family: var(--font-mono); font-size: 0.64rem; cursor: pointer;
+  margin-left: auto; flex: none; border: 1px solid #2b3a55; background: transparent;
+  color: #9fb3cc; border-radius: 5px; padding: 4px 7px; font-family: var(--font-mono); font-size: 0.64rem; cursor: pointer;
 }
-.copy:hover { color: #e7f2e8; border-color: #78927e; }
+.copy:hover { color: #eaf3ff; border-color: #6f88a8; }
 .panel {
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
   padding: clamp(22px, 3vw, 32px); box-shadow: var(--shadow);
