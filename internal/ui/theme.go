@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -294,4 +295,40 @@ func applyTheme(t Theme) {
 	styleBoxBad = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBad).Padding(1, 2)
 	styleSep = lipgloss.NewStyle().Foreground(colorDim)
 	styleRowSel = lipgloss.NewStyle().Background(colorSelect).Foreground(lipgloss.Color("#0b1020")).Bold(true)
+	styleRowHover = lipgloss.NewStyle().Background(lipgloss.AdaptiveColor{
+		Light: hoverColor(t.Fg.Light, "#ffffff", 0.28),
+		Dark:  hoverColor(t.Fg.Dark, "#0f1524", 0.28),
+	})
+}
+
+// rgb 是解析后的颜色分量。
+type rgb struct{ r, g, b uint8 }
+
+// parseHex 解析 #rrggbb 颜色。
+func parseHex(s string) (rgb, bool) {
+	if len(s) != 7 || s[0] != '#' {
+		return rgb{}, false
+	}
+	v, err := strconv.ParseUint(s[1:], 16, 32)
+	if err != nil {
+		return rgb{}, false
+	}
+	return rgb{uint8(v >> 16), uint8(v >> 8), uint8(v)}, true
+}
+
+// hoverColor 把文本色的反色按透明度叠到背景上（终端不支持 alpha，输出近似不透明色）。
+func hoverColor(fgHex, bgHex string, alpha float64) string {
+	fg, ok := parseHex(fgHex)
+	if !ok {
+		return bgHex
+	}
+	bg, ok := parseHex(bgHex)
+	if !ok {
+		return bgHex
+	}
+	inv := rgb{255 - fg.r, 255 - fg.g, 255 - fg.b}
+	mix := func(a, b uint8) uint8 {
+		return uint8(float64(a)*(1-alpha) + float64(b)*alpha)
+	}
+	return fmt.Sprintf("#%02x%02x%02x", mix(bg.r, inv.r), mix(bg.g, inv.g), mix(bg.b, inv.b))
 }

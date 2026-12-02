@@ -234,6 +234,8 @@ type App struct {
 	pane       Pane
 	graphSel   int
 	graphOff   int
+	hoverRow   int // 提交列表鼠标悬停行；-1 表示无
+
 	sideSel    int
 	sideOff    int
 	sideItems  []sideItem
@@ -445,6 +447,7 @@ func New(svc git.Service) *App {
 		commitColor:      map[string]int{},
 		branchColor:      map[string]int{},
 		commitAnchor:     -1,
+		hoverRow:         -1,
 		projectBranch:    map[string]string{},
 		projectCache:     map[string]*projectCache{},
 		worktrees:        map[string][]git.Worktree{},

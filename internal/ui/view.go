@@ -1116,6 +1116,9 @@ func (a *App) renderRow(row int, layout *graph.Layout, vc []git.Commit, width in
 		if selected {
 			return styleRowSel.Render(padRight(ansi.Strip(line), width))
 		}
+		if row == a.hoverRow {
+			return styleRowHover.Render(padRight(ansi.Strip(line), width))
+		}
 		return line
 	}
 	idx := row - off
@@ -1267,6 +1270,9 @@ func (a *App) renderRow(row int, layout *graph.Layout, vc []git.Commit, width in
 	}
 	if selected || a.rowInCommitSelection(row) {
 		return styleRowSel.Render(padRight(ansi.Strip(line), width))
+	}
+	if row == a.hoverRow {
+		return styleRowHover.Render(padRight(ansi.Strip(line), width))
 	}
 	return line
 }
@@ -1867,20 +1873,22 @@ func (a *App) modalOKLabel() string {
 		return ""
 	}
 	switch a.modal.kind {
+	case modalInput:
+		return i18n.S("[ 确认 ⏎ ]", "[ confirm ⏎ ]")
 	case modalText:
-		return i18n.S("[ 提交 ]", "[ submit ]")
+		return i18n.S("[ 提交 Ctrl+S ]", "[ submit Ctrl+S ]")
 	case modalWorktree, modalTag:
-		return i18n.S("[ 创建 ]", "[ create ]")
+		return i18n.S("[ 创建 Ctrl+S ]", "[ create Ctrl+S ]")
 	case modalDirPicker:
-		return i18n.S("[ 使用当前目录 ]", "[ use this directory ]")
+		return i18n.S("[ 使用当前目录 s ]", "[ use this directory s ]")
 	default:
-		return i18n.S("[ 确认 ]", "[ confirm ]")
+		return i18n.S("[ 确认 y ]", "[ confirm y ]")
 	}
 }
 
 // modalButtonLine 渲染确认/取消按钮行；hover 时使用主题选中背景。
 func (a *App) modalButtonLine(okLabel string) string {
-	noLabel := i18n.S("[ 取消 ]", "[ cancel ]")
+	noLabel := i18n.S("[ 取消 Esc ]", "[ cancel Esc ]")
 	okStyle := styleAccent
 	if a.modal != nil && a.modal.danger {
 		okStyle = styleBad
@@ -1928,8 +1936,7 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString("\n")
 		}
 		body.WriteString("\n")
-		body.WriteString(a.modalButtonLine(i18n.S("[ 确认 ]", "[ confirm ]")))
-		body.WriteString("\n" + styleDim.Render(i18n.S("y 确认 · n/esc 取消", "y confirm · n/esc cancel")))
+		body.WriteString(a.modalButtonLine(a.modalOKLabel()))
 	case modalDirPicker:
 		body.WriteString(styleAccent.Render(truncate(m.dir, w-4)))
 		body.WriteString(string(rune(10)) + string(rune(10)))
@@ -1972,7 +1979,7 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString(string(rune(10)))
 		}
 		body.WriteString(string(rune(10)) + a.modalButtonLine(a.modalOKLabel()))
-		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入/选择  ← 上级  s 选当前  esc 取消", "↑↓ select  ⏎ enter/choose  ← up  s choose here  esc cancel")))
+		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入  ← 上级", "↑↓ select  ⏎ enter  ← up")))
 	case modalChoice:
 		for i, c := range m.choices {
 			marker := "  "
@@ -1992,7 +1999,6 @@ func (a *App) modalBoxLines() []string {
 	case modalInput:
 		body.WriteString(m.input.View())
 		body.WriteString("\n\n" + a.modalButtonLine(a.modalOKLabel()))
-		body.WriteString("\n" + styleDim.Render(i18n.S("⏎ 确认  esc 取消", "⏎ confirm  esc cancel")))
 	case modalWorktree, modalTag:
 		iw := w - 6
 		if iw < 12 {
@@ -2004,11 +2010,10 @@ func (a *App) modalBoxLines() []string {
 		body.WriteString("\n")
 		body.WriteString(m.input2.View())
 		body.WriteString("\n\n" + a.modalButtonLine(a.modalOKLabel()))
-		body.WriteString("\n" + styleDim.Render(i18n.S("Tab 切换  Ctrl+S 创建  Esc 取消", "Tab next  Ctrl+S create  Esc cancel")))
+		body.WriteString("\n" + styleDim.Render(i18n.S("Tab 切换输入框", "Tab switches fields")))
 	case modalText:
 		body.WriteString(m.text.View())
 		body.WriteString("\n" + a.modalButtonLine(a.modalOKLabel()))
-		body.WriteString("\n" + styleDim.Render(i18n.S("Ctrl+S 提交  esc 取消", "Ctrl+S submit  esc cancel")))
 	}
 	box := styleBox
 	if m.danger {

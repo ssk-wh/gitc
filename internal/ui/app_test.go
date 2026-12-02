@@ -3977,7 +3977,7 @@ func TestConfirmModalMouseClick(t *testing.T) {
 		confirmed = true
 		return nil
 	})
-	x, y := confirmButtonXY(a, i18n.S("[ 确认 ]", "[ confirm ]"))
+	x, y := confirmButtonXY(a, i18n.S("[ 确认 y ]", "[ confirm y ]"))
 	if x < 0 {
 		t.Fatalf("未找到确认按钮: %s", plainView(a))
 	}
@@ -3998,7 +3998,7 @@ func TestConfirmModalMouseCancelAndHover(t *testing.T) {
 		confirmed = true
 		return nil
 	})
-	x, y := confirmButtonXY(a, i18n.S("[ 取消 ]", "[ cancel ]"))
+	x, y := confirmButtonXY(a, i18n.S("[ 取消 Esc ]", "[ cancel Esc ]"))
 	if x < 0 {
 		t.Fatalf("未找到取消按钮: %s", plainView(a))
 	}
@@ -4012,5 +4012,34 @@ func TestConfirmModalMouseCancelAndHover(t *testing.T) {
 	}
 	if a.modal != nil {
 		t.Fatal("取消后弹窗未关闭")
+	}
+}
+
+func TestCommitHoverDoesNotChangeSelection(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.pane = PaneCommits
+	a.graphSel = 1
+	var box paneBox
+	found := false
+	for _, b := range a.paneBoxes() {
+		if b.pane == PaneCommits {
+			box, found = b, true
+			break
+		}
+	}
+	if !found {
+		t.Fatal("缺少提交区")
+	}
+	a.Update(tea.MouseMsg{X: box.x + 5, Y: box.y + 1 + 3, Action: tea.MouseActionMotion})
+	if a.graphSel != 1 {
+		t.Fatalf("hover 改变了选中提交: %d", a.graphSel)
+	}
+	if a.hoverRow != a.graphOff+3 {
+		t.Fatalf("hoverRow = %d, want %d", a.hoverRow, a.graphOff+3)
+	}
+	a.Update(tea.MouseMsg{X: box.x + 5, Y: box.y + box.h + 3, Action: tea.MouseActionMotion})
+	if a.hoverRow != -1 {
+		t.Fatalf("离开列表后 hoverRow = %d", a.hoverRow)
 	}
 }

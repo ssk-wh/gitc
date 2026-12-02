@@ -2098,16 +2098,14 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 			default:
 				a.hoverDiv = 0
 			}
-			// 列表 hover：鼠标划过即选中（提交行会同步预览文件/diff）。
+			// 列表 hover：提交列表只做视觉高亮，不改变当前选中。
+			a.hoverRow = -1
 			if p, row, ok := a.hitTest(m.X, m.Y); ok && row >= 0 {
 				switch p {
 				case PaneCommits:
 					idx := a.graphOff + row
-					if idx >= 0 && idx < a.totalRows() && idx != a.graphSel {
-						a.graphSel = idx
-						a.clearCommitSelection()
-						a.clampSelection()
-						return a, a.loadFilesForSelection()
+					if idx >= 0 && idx < a.totalRows() {
+						a.hoverRow = idx
 					}
 				case PaneProjects:
 					idx := a.projectOff + row
@@ -2411,7 +2409,7 @@ func (a *App) modalButtonAt(x, y int) int {
 		id    int
 	}{
 		{okLabel, 1},
-		{i18n.S("[ 取消 ]", "[ cancel ]"), 2},
+		{i18n.S("[ 取消 Esc ]", "[ cancel Esc ]"), 2},
 	} {
 		start, ok := displayColumn(plain, b.label)
 		if ok && col >= start && col < start+strWidth(b.label) {
