@@ -219,22 +219,30 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
   }
 
-  // 首屏命令行：逐字输入 gitc，再循环删除重打
+  // 首屏命令行：gitc → 删除 → gitc -C repo → 删除，循环
   const typeEl = document.getElementById("heroType");
   if (typeEl) {
-    const text = "gitc";
+    const phrases = ["gitc", "gitc -C repo"];
     const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) {
-      typeEl.textContent = text;
+      typeEl.textContent = phrases[0];
     } else {
-      let i = 0;
-      let dir = 1;
+      let idx = 0;
+      let chars = 0;
+      let deleting = false;
       const step = () => {
-        i += dir;
-        typeEl.textContent = text.slice(0, i);
-        let wait = dir > 0 ? 140 : 70;
-        if (i >= text.length) { dir = -1; wait = 3600; }
-        else if (i <= 0) { dir = 1; wait = 700; }
+        const text = phrases[idx];
+        chars += deleting ? -1 : 1;
+        typeEl.textContent = text.slice(0, chars);
+        let wait = deleting ? 55 : 120;
+        if (!deleting && chars >= text.length) {
+          deleting = true;
+          wait = 1500;
+        } else if (deleting && chars <= 0) {
+          deleting = false;
+          idx = (idx + 1) % phrases.length;
+          wait = 550;
+        }
         setTimeout(step, wait);
       };
       setTimeout(step, 600);
