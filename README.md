@@ -56,8 +56,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercont
 
 安装脚本会从 GitHub Releases 下载对应平台二进制，校验 SHA256，并写入 PATH。可用 `GITC_VERSION` 指定版本、`GITC_MIRROR` 指定镜像。
 
-Linux 下安装脚本还会写入桌面启动器与图标（`~/.local/share/applications/gitc.desktop`、`~/.local/share/icons/hicolor/scalable/apps/gitc.svg`），安装后可直接从应用菜单打开 gitc。
-
 ### 其他方式
 
 ```bash
