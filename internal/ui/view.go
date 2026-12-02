@@ -1696,6 +1696,7 @@ func helpBrandLines() []string {
 		"  "+styleDim.Render(i18n.S("流式加载 · 键鼠操作 · 跨平台", "streaming · mouse & keyboard · cross-platform")),
 		"",
 		"  "+styleTitle.Render(i18n.S("项目信息", "Project")),
+		"  "+styleAccent.Render(padRight(i18n.S("官网", "Website"), 9))+i18n.S("https://ssk-wh.github.io/gitc/", "https://ssk-wh.github.io/gitc/en/"),
 		"  "+styleAccent.Render(padRight("GitHub", 9))+"https://github.com/ssk-wh/gitc",
 		"  "+styleAccent.Render(padRight(i18n.S("发布页", "Releases"), 9))+"https://github.com/ssk-wh/gitc/releases",
 		"  "+styleAccent.Render(padRight(i18n.S("问题反馈", "Issues"), 9))+"https://github.com/ssk-wh/gitc/issues",
