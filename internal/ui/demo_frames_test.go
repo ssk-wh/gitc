@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -57,15 +58,26 @@ func TestDumpRealFrames(t *testing.T) {
 		a.selHash = c.Hash
 		pump(t, a, a.loadFilesForSelection())
 	}
-	frame("01-main")
+	// 填充命令历史，让静态主图能看到右下角命令日志区。
+	if len(a.commands) == 0 {
+		now := time.Now()
+		a.commands = []commandEntry{
+			{at: now.Add(-4 * time.Minute), line: "git status --porcelain=v2 --branch", status: 1},
+			{at: now.Add(-3 * time.Minute), line: "git log --graph --date=iso --format=%h %s", status: 1},
+			{at: now.Add(-2 * time.Minute), line: "git diff --stat HEAD", status: 1},
+			{at: now.Add(-1 * time.Minute), line: "git fetch --prune", status: 1},
+		}
+		a.invalidateView()
+	}
 
-	// 提交右键菜单
+	// 静态主图：提交右键菜单与命令日志区同时可见。
 	if a.selectedCommit() != nil {
 		a.modalAnchorX, a.modalAnchorY = 58, 8
 		_ = a.openContextMenu()
-		frame("02-menu")
-		a.modal = nil
 	}
+	frame("01-main")
+	a.modal = nil
+	frame("02-workspace")
 
 	// 行内搜索：逐字输入，每步一帧
 	pump(t, a, sendKey(a, tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")}))
