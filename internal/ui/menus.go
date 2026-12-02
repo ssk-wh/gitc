@@ -431,7 +431,7 @@ func (a *App) commitMenuChoices(c *git.Commit) []choice {
 		{label: i18n.S("复制短 sha", "copy short sha"), action: func(a *App) tea.Cmd {
 			return a.copyToClipboard(shortSHA(c.Hash))
 		}},
-		{label: i18n.S("复制提交信息", "copy message"), action: func(a *App) tea.Cmd {
+		{label: i18n.S("复制提交标题", "copy title"), action: func(a *App) tea.Cmd {
 			return a.copyToClipboard(c.Subject)
 		}},
 	}...)
@@ -1192,7 +1192,7 @@ func (a *App) openInfoHeaderMenu() {
 		subject := c.Subject
 		sha := c.Hash
 		choices = append(choices,
-			choice{label: i18n.S("复制提交信息", "copy message"), action: func(a *App) tea.Cmd {
+			choice{label: i18n.S("复制提交标题", "copy title"), action: func(a *App) tea.Cmd {
 				return a.copyToClipboard(subject)
 			}},
 			choice{label: i18n.S("复制完整 sha", "copy sha"), action: func(a *App) tea.Cmd {
