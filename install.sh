@@ -42,109 +42,6 @@ latest_tag() {
   printf '%s' "$rel" | grep -o '"tag_name"[[:space:]]*:[[:space:]]*"[^"]*"' | head -1 | sed 's/.*"\([^"]*\)"$/\1/'
 }
 
-install_desktop_entry() {
-  # Linux 桌面启动器：应用图标 + .desktop 文件（macOS 不适用）
-  [ "$os" = linux ] || return 0
-  local data="${XDG_DATA_HOME:-$HOME/.local/share}"
-  local icon_dir="$data/icons/hicolor/scalable/apps"
-  local app_dir="$data/applications"
-  mkdir -p "$icon_dir" "$app_dir"
-  cat > "$icon_dir/gitc.svg" <<'GITC_ICON_SVG'
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <rect width="256" height="256" rx="56" fill="#0b100d"/>
-  <rect x="2" y="2" width="252" height="252" rx="54" fill="none" stroke="#22322a" stroke-width="4"/>
-  <g shape-rendering="crispEdges">
-    <rect x="14" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="24" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="34" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="44" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="54" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="64" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="14" y="114" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="24" y="114" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="14" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="24" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="44" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="54" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="64" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="14" y="134" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="24" y="134" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="54" y="134" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="64" y="134" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="14" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="24" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="34" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="44" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="54" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="64" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="84" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="94" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="84" y="114" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="94" y="114" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="84" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="94" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="84" y="134" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="94" y="134" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="84" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="94" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="114" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="124" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="134" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="144" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="154" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="164" y="104" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="134" y="114" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="144" y="114" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="134" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="144" y="124" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="134" y="134" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="144" y="134" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="134" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="144" y="144" width="8" height="8" rx="1" fill="#edf3ec"/>
-    <rect x="184" y="104" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="194" y="104" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="204" y="104" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="214" y="104" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="224" y="104" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="234" y="104" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="184" y="114" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="194" y="114" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="184" y="124" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="194" y="124" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="184" y="134" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="194" y="134" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="184" y="144" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="194" y="144" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="204" y="144" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="214" y="144" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="224" y="144" width="8" height="8" rx="1" fill="#ec9a64"/>
-    <rect x="234" y="144" width="8" height="8" rx="1" fill="#ec9a64"/>
-  </g>
-</svg>
-GITC_ICON_SVG
-  cat > "$app_dir/gitc.desktop" <<GITC_DESKTOP
-[Desktop Entry]
-Type=Application
-Version=1.0
-Name=gitc
-GenericName=Git Workspace
-GenericName[zh_CN]=Git 工作台
-Comment=Fast terminal Git workspace
-Comment[zh_CN]=终端里的 Git 工作台
-Exec="$BIN_DIR/gitc"
-TryExec=$BIN_DIR/gitc
-Icon=gitc
-Terminal=true
-Categories=Development;RevisionControl;
-Keywords=git;repository;commit;branch;terminal;
-StartupNotify=false
-GITC_DESKTOP
-  chmod 0644 "$app_dir/gitc.desktop" "$icon_dir/gitc.svg"
-  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$app_dir" >/dev/null 2>&1 || true
-  command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q "$data/icons/hicolor" >/dev/null 2>&1 || true
-  say "已安装桌面图标与启动器: $app_dir/gitc.desktop"
-}
-
 install_binary() {
   mkdir -p "$BIN_DIR"
   install -m 0755 "$1" "$BIN_DIR/gitc"
@@ -165,7 +62,6 @@ install_binary() {
   fi
   say "已安装: $BIN_DIR/gitc"
   "$BIN_DIR/gitc" --version || true
-  install_desktop_entry
 }
 
 tag="${GITC_VERSION:-}"
