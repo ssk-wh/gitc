@@ -131,6 +131,9 @@ func Run(ctx context.Context, opts Options) error {
 	tmp.Close()
 	defer os.Remove(tmpName)
 	if err := downloadFile(ctx, opts, url, tmpName); err != nil {
+		if strings.Contains(err.Error(), "HTTP 404") {
+			return fmt.Errorf("下载失败: 该版本的安装包可能尚未上传完成（HTTP 404），请稍后重试，或在 https://github.com/%s/releases/tag/%s 查看", opts.Repo, tag)
+		}
 		return fmt.Errorf("下载失败: %w", err)
 	}
 
