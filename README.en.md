@@ -56,6 +56,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercont
 
 The installer downloads the matching binary from GitHub Releases, verifies its SHA256, and adds it to PATH. Use `GITC_VERSION` to pin a version and `GITC_MIRROR` to use a mirror.
 
+On Linux the installer also adds a desktop launcher and icon (`~/.local/share/applications/gitc.desktop`, `~/.local/share/icons/hicolor/scalable/apps/gitc.svg`), so gitc can be opened from the application menu.
+
 ### Other options
 
 ```bash
