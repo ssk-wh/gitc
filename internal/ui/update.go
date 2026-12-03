@@ -561,9 +561,9 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			a.detail.offset += a.pageSize()
 		case "pgup":
 			a.detail.offset -= a.pageSize()
-		case "g":
+		case "g", "home":
 			a.detail.offset = 0
-		case "G":
+		case "G", "end":
 			a.detail.offset = 1 << 30
 		}
 		a.clampOverlayScroll()
@@ -584,9 +584,9 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			a.detail.offset += a.height / 2
 		case "ctrl+u":
 			a.detail.offset -= a.height / 2
-		case "g":
+		case "g", "home":
 			a.detail.offset = 0
-		case "G":
+		case "G", "end":
 			a.detail.offset = 1 << 30
 		}
 		a.clampOverlayScroll()

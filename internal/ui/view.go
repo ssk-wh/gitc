@@ -1588,7 +1588,8 @@ func (a *App) viewDetailOverlay() string {
 		b.WriteString(colorizeDiffLine(ln, a.width))
 		b.WriteByte('\n')
 	}
-	b.WriteString(styleDim.Render(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  右键双击/鼠标侧键 返回  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  right double-click/mouse back  esc back")))
+	hint := truncate(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Home/End 首尾  右键双击/鼠标侧键 返回  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  Home/End first/last  right double-click/mouse back  esc back"), a.width)
+	b.WriteString(styleDim.Render(padRight(hint, a.width)))
 	return a.withOverlayScrollbar(b.String(), len(lines), off, viewH)
 }
 
@@ -1820,7 +1821,8 @@ func (a *App) viewLog() string {
 		}
 		b.WriteByte('\n')
 	}
-	b.WriteString(styleDim.Render(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  esc back")))
+	hint := truncate(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  Home/End first/last  esc back"), a.width)
+	b.WriteString(styleDim.Render(padRight(hint, a.width)))
 	return a.withOverlayScrollbar(b.String(), len(a.logs), off, viewH)
 }
 
