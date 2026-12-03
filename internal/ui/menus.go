@@ -674,6 +674,9 @@ func indexByte(s string, b byte) int {
 // uncommittedMenuChoices 是「未提交变更」伪行的右键菜单。
 func (a *App) uncommittedMenuChoices() []choice {
 	return []choice{
+		{label: i18n.S("提交…（c）", "commit… (c)"), action: func(a *App) tea.Cmd {
+			return a.commitPrompt(false)
+		}},
 		{label: i18n.S("全部暂存（git add -A）", "stage all (git add -A)"), action: func(a *App) tea.Cmd {
 			return a.runOp("add -A", func(ctx context.Context) (string, error) {
 				return a.svc.StageAll(ctx)
