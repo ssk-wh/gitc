@@ -640,3 +640,26 @@ func TestIgnoreCanceledContextDoesNotWrite(t *testing.T) {
 		t.Fatalf("取消后仍写入了 .gitignore: %v", err)
 	}
 }
+
+func TestStatusExpandsUntrackedDirectory(t *testing.T) {
+	_, dir := newTestRepo(t)
+	commitFile(t, dir, "tracked.txt", "v1\n", "初始")
+	r := mustRepo(t, dir)
+	ctx := context.Background()
+
+	writeFile(t, dir, "newdir/a.txt", "a\n")
+	writeFile(t, dir, "newdir/sub/b.txt", "b\n")
+	st, err := r.Status(ctx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]bool{}
+	for _, f := range st.Untracked {
+		got[f.Path] = true
+	}
+	for _, want := range []string{"newdir/a.txt", "newdir/sub/b.txt"} {
+		if !got[want] {
+			t.Fatalf("未跟踪目录未展开为文件: %v", got)
+		}
+	}
+}
