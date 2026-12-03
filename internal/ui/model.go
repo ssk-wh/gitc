@@ -231,10 +231,10 @@ type App struct {
 	state      git.RepoState
 	refreshErr string // 上次自动刷新失败的信息，用于避免每 3 秒重复提示
 
-	pane       Pane
-	graphSel   int
-	graphOff   int
-	hoverRow   int // 提交列表鼠标悬停行；-1 表示无
+	pane     Pane
+	graphSel int
+	graphOff int
+	hoverRow int // 提交列表鼠标悬停行；-1 表示无
 
 	sideSel    int
 	sideOff    int
@@ -1777,6 +1777,9 @@ func (a *App) refBadges(hash string) []refBadge {
 	return out
 }
 
+// maxLogLines 是命令日志保留的最大行数，避免超长输出无限占用内存。
+const maxLogLines = 5000
+
 // logResult 追加一组带标题的命令输出，空行作为组间分隔。
 func (a *App) logResult(name string, commands []commandEntry, out string, err error) {
 	if len(commands) == 0 {
@@ -1786,8 +1789,8 @@ func (a *App) logResult(name string, commands []commandEntry, out string, err er
 		line := cmd.at.Format("15:04:05") + "  " + sanitize.Secrets(sanitize.Text(cmd.line))
 		a.logs = append(a.logs, ""+line)
 	}
-	if len(a.logs) > 500 {
-		a.logs = a.logs[len(a.logs)-500:]
+	if len(a.logs) > maxLogLines {
+		a.logs = a.logs[len(a.logs)-maxLogLines:]
 	}
 	if strings.TrimSpace(out) != "" {
 		a.logLine(out)
@@ -1796,8 +1799,8 @@ func (a *App) logResult(name string, commands []commandEntry, out string, err er
 		a.logLine(err.Error())
 	}
 	a.logs = append(a.logs, "")
-	if len(a.logs) > 500 {
-		a.logs = a.logs[len(a.logs)-500:]
+	if len(a.logs) > maxLogLines {
+		a.logs = a.logs[len(a.logs)-maxLogLines:]
 	}
 }
 
@@ -1809,8 +1812,8 @@ func (a *App) logLine(s string) {
 		}
 		a.logs = append(a.logs, sanitize.Secrets(sanitize.Text(line)))
 	}
-	if len(a.logs) > 500 {
-		a.logs = a.logs[len(a.logs)-500:]
+	if len(a.logs) > maxLogLines {
+		a.logs = a.logs[len(a.logs)-maxLogLines:]
 	}
 }
 
