@@ -453,3 +453,16 @@ func TestCommitInfoShowsTags(t *testing.T) {
 		t.Errorf("提交信息应显示 tag: %q", joined)
 	}
 }
+
+func TestHoverRowWithEmojiWidthSafe(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	a.commits[0].Subject = "fix(text): VS16 选择符参与 emoji 判定，恢复彩色 emoji 宽度测试 ❤️👍🏽"
+	a.hoverRow = a.dirtyOffset()
+	v := plainView(a)
+	for i, line := range strings.Split(v, string(rune(10))) {
+		if w := strWidth(line); w > a.width {
+			t.Errorf("第 %d 行宽 %d > %d: %q", i, w, a.width, line)
+		}
+	}
+}
