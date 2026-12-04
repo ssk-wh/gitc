@@ -48,7 +48,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch m := msg.(type) {
 	case toastExpireMsg:
-		if m.gen == a.toastGen {
+		if m.gen == a.toastGen && !a.toastPersistent {
 			a.toast = ""
 			a.toastErr = false
 			a.toastTip = false
@@ -422,6 +422,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.err == nil && m.newer && m.tag != "" {
 			a.latestVersion = m.tag
 			a.updateAvailable = true
+			a.setPersistentToast(updateHintText(m.tag))
 		}
 		return a, nil
 
@@ -2074,10 +2075,12 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 		inside := a.updateAvailable && !a.searchActive && a.updateBadgeW > 0 &&
 			m.Y == a.height-1 && m.X >= a.updateBadgeX && m.X < a.updateBadgeX+a.updateBadgeW && m.X < a.width
 		if inside {
-			a.setToast(hint, false)
+			if !a.toastPersistent {
+				a.setToast(hint, false)
+			}
 			a.updateHintOn = true
 		} else if a.updateHintOn {
-			if a.toast == hint {
+			if !a.toastPersistent && a.toast == hint {
 				a.toast = ""
 			}
 			a.updateHintOn = false

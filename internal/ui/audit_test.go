@@ -507,3 +507,24 @@ func TestUpdateBadgeLeftBottom(t *testing.T) {
 		t.Fatalf("更新徽标位置 = %d，应在左下角", a.updateBadgeX)
 	}
 }
+
+// TestUpdateCheckShowsPersistentToast 检查到新版本时直接常驻显示通知，直到被下一条通知顶替。
+func TestUpdateCheckShowsPersistentToast(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.Update(updateCheckMsg{tag: "v9.9.9", newer: true})
+	if !a.updateAvailable || a.latestVersion != "v9.9.9" {
+		t.Fatalf("更新状态未设置")
+	}
+	if !a.toastPersistent || !strings.Contains(a.toast, "v9.9.9") || !strings.Contains(a.toast, "gitc --update") {
+		t.Fatalf("常驻通知 = %q persistent=%v", a.toast, a.toastPersistent)
+	}
+	a.Update(toastExpireMsg{gen: a.toastGen})
+	if a.toast == "" {
+		t.Fatal("常驻通知被过期消息清除")
+	}
+	a.setToast("完成", false)
+	if a.toast != "完成" || a.toastPersistent {
+		t.Fatalf("普通通知未顶替: %q persistent=%v", a.toast, a.toastPersistent)
+	}
+}

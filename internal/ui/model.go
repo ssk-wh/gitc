@@ -309,13 +309,14 @@ type App struct {
 	detailKey  string
 	stream     *logStream
 
-	toast    string
-	toastErr bool
-	toastTip bool
-	toastGen int
-	toastTTL time.Duration
-	selHash  string
-	quit     bool
+	toast           string
+	toastErr        bool
+	toastTip        bool
+	toastGen        int
+	toastTTL        time.Duration
+	toastPersistent bool
+	selHash         string
+	quit            bool
 
 	msgs     chan tea.Msg
 	opCancel context.CancelFunc
@@ -1824,6 +1825,17 @@ func (a *App) setToast(s string, isErr bool) {
 	a.toastTip = false
 	a.toastGen++
 	a.toastTTL = 2 * time.Second
+	a.toastPersistent = false
+}
+
+// setPersistentToast 显示常驻通知（如新版本提示），直到下一条普通通知顶替。
+func (a *App) setPersistentToast(s string) {
+	a.toast = sanitize.Secrets(sanitize.Line(s))
+	a.toastErr = false
+	a.toastTip = false
+	a.toastGen++
+	a.toastTTL = 0
+	a.toastPersistent = true
 }
 
 // textInput 创建单行输入框。
