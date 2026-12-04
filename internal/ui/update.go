@@ -67,8 +67,14 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.setTipToast(a.tipText())
 		return a, nil
 	case tea.WindowSizeMsg:
-		resized := a.width > 0 && (a.width != m.Width || a.height != m.Height)
-		a.width, a.height = m.Width, m.Height
+		// Windows Terminal 在最大化/指定行数时，resize 上报的高度可能比实际内容区多 1 行；
+		// 多输出一行会让终端滚动，旧帧残留表现为整屏文本重复。这里预留 1 行安全余量。
+		height := m.Height
+		if height > 1 {
+			height--
+		}
+		resized := a.width > 0 && (a.width != m.Width || a.height != height)
+		a.width, a.height = m.Width, height
 		a.clampSelection()
 		a.ensureSideVisible()
 		a.ensureFileVisible()

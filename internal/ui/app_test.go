@@ -1642,8 +1642,8 @@ func TestViewFillsEveryLine(t *testing.T) {
 	check := func(name string, view string) {
 		t.Helper()
 		lines := strings.Split(view, "\n")
-		if len(lines) != 16 {
-			t.Fatalf("%s: 行数 %d，期望 16", name, len(lines))
+		if len(lines) != 15 {
+			t.Fatalf("%s: 行数 %d，期望 15", name, len(lines))
 		}
 		for i, ln := range lines {
 			if w := strWidth(ln); w != 60 {
