@@ -337,7 +337,7 @@ func (a *App) viewHeader() string {
 	if a.updateAvailable && a.latestVersion != "" {
 		sep := styleDim.Render("  ·  ")
 		a.updateBadgeX = strWidth(strings.Join(parts, sep)) + strWidth(sep)
-		badge := styleWarn.Bold(true).Render("⬆ " + a.latestVersion)
+		badge := styleWarn.Bold(true).Render(i18n.S("⬆ 新版本 "+a.latestVersion, "⬆ update "+a.latestVersion))
 		a.updateBadgeW = strWidth(badge)
 		parts = append(parts, badge)
 	} else {

@@ -13,11 +13,13 @@ out="$root/dist"
 mkdir -p "$out"
 cd "$root"
 export CGO_ENABLED=0
+ver="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+[ -n "$ver" ] || ver="dev"
 
 build() {
   local goos="$1" goarch="$2" name="gitc"
   [ "$goos" = "windows" ] && name="gitc.exe"
-  GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags '-s -w' -o "$out/gitc-$goos-$goarch/$name" .
+  GOOS="$goos" GOARCH="$goarch" go build -trimpath -ldflags "-s -w -X main.version=$ver" -o "$out/gitc-$goos-$goarch/$name" .
   echo "构建完成: $out/gitc-$goos-$goarch/$name"
 }
 
@@ -28,6 +30,6 @@ if [ "${1:-}" = "all" ]; then
   build linux amd64
   build linux arm64
 else
-  go build -trimpath -ldflags '-s -w' -o "$out/gitc" .
+  go build -trimpath -ldflags "-s -w -X main.version=$ver" -o "$out/gitc" .
   echo "构建完成: $out/gitc"
 fi

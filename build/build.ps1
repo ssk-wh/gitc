@@ -17,7 +17,14 @@ New-Item -ItemType Directory -Force -Path $out | Out-Null
 $env:CGO_ENABLED = '0'
 Push-Location $root
 try {
-    go build -trimpath -ldflags '-s -w' -o (Join-Path $out 'gitc.exe') .
+    # 注入版本号，让本地构建也能在启动时检查更新
+    $ver = ''
+    if (Get-Command git -ErrorAction SilentlyContinue) {
+        $ver = (git describe --tags --abbrev=0 2>$null)
+    }
+    if (-not $ver) { $ver = 'dev' }
+    go build -trimpath -ldflags "-s -w -X main.version=$ver" -o (Join-Path $out 'gitc.exe') .
+    Write-Host "版本: $ver"
     $size = (Get-Item (Join-Path $out 'gitc.exe')).Length / 1MB
     Write-Host ("构建完成: {0} ({1:N1} MB)" -f (Join-Path $out 'gitc.exe'), $size)
 } finally {

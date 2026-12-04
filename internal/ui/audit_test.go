@@ -492,3 +492,18 @@ func TestWindowSizeReservesOneRow(t *testing.T) {
 		t.Fatalf("height = %d, want 1", a2.height)
 	}
 }
+
+// TestUpdateBadgeLeftBottom 有新版本时，左下角显示带版本的更新提示。
+func TestUpdateBadgeLeftBottom(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.updateAvailable = true
+	a.latestVersion = "v9.9.9"
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	v := plainView(a)
+	if !strings.Contains(v, "v9.9.9") || !strings.Contains(v, "⬆") {
+		t.Fatalf("左下角更新提示不完整: %s", v)
+	}
+	if a.updateBadgeX == 0 || a.updateBadgeX >= a.width/2 {
+		t.Fatalf("更新徽标位置 = %d，应在左下角", a.updateBadgeX)
+	}
+}
