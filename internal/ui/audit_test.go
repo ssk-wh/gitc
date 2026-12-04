@@ -466,3 +466,29 @@ func TestHoverRowWithEmojiWidthSafe(t *testing.T) {
 		}
 	}
 }
+
+// TestWindowSizeReservesOneRow 验证窗口高度预留 1 行，View 输出不超过终端实际内容区。
+func TestWindowSizeReservesOneRow(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	if a.height != 39 {
+		t.Fatalf("height = %d, want 39（预留 1 行）", a.height)
+	}
+	v := a.View()
+	lines := strings.Split(v, string(rune(10)))
+	if len(lines) != 39 {
+		t.Fatalf("渲染行数 = %d, want 39", len(lines))
+	}
+	for i, l := range lines {
+		if w := strWidth(l); w != 120 {
+			t.Fatalf("第 %d 行宽 %d, want 120", i, w)
+		}
+	}
+
+	// 极小高度不能减到 0。
+	a2, _ := newFakeApp(t)
+	a2.Update(tea.WindowSizeMsg{Width: 80, Height: 1})
+	if a2.height != 1 {
+		t.Fatalf("height = %d, want 1", a2.height)
+	}
+}
