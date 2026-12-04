@@ -1096,6 +1096,16 @@ func (a *App) viewGraph(width, height int) string {
 	return strings.Join(out, "\n")
 }
 
+// rowStyled 给整行套背景样式。截断到 width-1 再补齐，给终端宽字符
+// （emoji/VS16）预留 1 列余量，避免行超宽折行导致整屏滚动残影。
+func rowStyled(style lipgloss.Style, line string, width int) string {
+	plain := ansi.Strip(line)
+	if width > 1 {
+		plain = ansi.Truncate(plain, width-1, "")
+	}
+	return style.Render(padRight(plain, width))
+}
+
 // renderRow 渲染图区的一行。
 func (a *App) renderRow(row int, layout *graph.Layout, vc []git.Commit, width int) string {
 	selected := row == a.graphSel
@@ -1114,10 +1124,10 @@ func (a *App) renderRow(row int, layout *graph.Layout, vc []git.Commit, width in
 		line := marker + " " + style.Render(text)
 		line = padRight(truncate(line, width), width)
 		if selected {
-			return styleRowSel.Render(padRight(ansi.Strip(line), width))
+			return rowStyled(styleRowSel, line, width)
 		}
 		if row == a.hoverRow {
-			return styleRowHover.Render(padRight(ansi.Strip(line), width))
+			return rowStyled(styleRowHover, line, width)
 		}
 		return line
 	}
@@ -1269,10 +1279,10 @@ func (a *App) renderRow(row int, layout *graph.Layout, vc []git.Commit, width in
 		line = ansi.Truncate(line, width, "")
 	}
 	if selected || a.rowInCommitSelection(row) {
-		return styleRowSel.Render(padRight(ansi.Strip(line), width))
+		return rowStyled(styleRowSel, line, width)
 	}
 	if row == a.hoverRow {
-		return styleRowHover.Render(padRight(ansi.Strip(line), width))
+		return rowStyled(styleRowHover, line, width)
 	}
 	return line
 }

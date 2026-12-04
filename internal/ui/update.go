@@ -67,11 +67,16 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.setTipToast(a.tipText())
 		return a, nil
 	case tea.WindowSizeMsg:
+		resized := a.width > 0 && (a.width != m.Width || a.height != m.Height)
 		a.width, a.height = m.Width, m.Height
 		a.clampSelection()
 		a.ensureSideVisible()
 		a.ensureFileVisible()
 		a.ensureChangeVisible()
+		if resized {
+			// 尺寸变化后强制整屏重绘，避免终端保留旧帧造成残影/重复行。
+			return a, tea.ClearScreen
+		}
 		return a, nil
 
 	case tea.KeyMsg:
