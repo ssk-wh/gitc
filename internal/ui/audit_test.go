@@ -602,3 +602,46 @@ func TestCommandPaletteMouse(t *testing.T) {
 		t.Fatal("鼠标点击未执行全部暂存命令")
 	}
 }
+
+// TestCommandPaletteAliases 英文别名与拼音首字母也能搜到命令。
+func TestCommandPaletteAliases(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.openCommandPalette()
+	for _, r := range "push" {
+		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if cmds := a.filteredPalette(); len(cmds) == 0 {
+		t.Fatal("英文别名 push 未命中")
+	}
+	a.openCommandPalette()
+	for _, r := range "ts" {
+		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if cmds := a.filteredPalette(); len(cmds) == 0 {
+		t.Fatal("拼音 ts 未命中")
+	}
+}
+
+// TestCommandPaletteEntryInContextMenu 右键菜单包含命令面板入口。
+func TestCommandPaletteEntryInContextMenu(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.Untracked = []git.FileChange{{Path: "x.txt", Untracked: true}}
+	a.pane = PaneCommits
+	a.graphSel = 0
+	a.clampSelection()
+	_ = a.openContextMenu()
+	if a.modal == nil || a.modal.kind != modalChoice {
+		t.Fatal("右键菜单未打开")
+	}
+	found := false
+	for _, c := range a.modal.choices {
+		if strings.Contains(c.label, "命令面板") || strings.Contains(c.label, "command palette") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("右键菜单缺少命令面板入口: %+v", a.modal.choices)
+	}
+}
