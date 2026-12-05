@@ -632,6 +632,9 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.invalidateView()
 		a.clampSelection()
 		return a, nil
+	case "ctrl+p":
+		a.openCommandPalette()
+		return a, nil
 	case "?":
 		a.overlay = overlayHelp
 		a.detail.offset = 0
@@ -1638,6 +1641,43 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			}
 		}
 		return a, nil
+	case modalCommand:
+		switch k.String() {
+		case "esc":
+			a.modal = nil
+		case "up":
+			if m.sel > 0 {
+				m.sel--
+			}
+		case "down":
+			if cmds := a.filteredPalette(); m.sel < len(cmds)-1 {
+				m.sel++
+			}
+		case "pgup":
+			m.sel -= paletteVisibleRows(a.height)
+			if m.sel < 0 {
+				m.sel = 0
+			}
+		case "pgdown":
+			m.sel += paletteVisibleRows(a.height)
+			if cmds := a.filteredPalette(); m.sel >= len(cmds) {
+				m.sel = len(cmds) - 1
+			}
+			if m.sel < 0 {
+				m.sel = 0
+			}
+		case "enter":
+			cmds := a.filteredPalette()
+			if m.sel >= 0 && m.sel < len(cmds) {
+				return a, a.runPaletteCommand(cmds[m.sel])
+			}
+		default:
+			var cmd tea.Cmd
+			m.input, cmd = m.input.Update(k)
+			m.sel, m.listOff = 0, 0
+			return a, cmd
+		}
+		return a, nil
 	case modalDirPicker:
 		entries := 2 + len(m.dirs)
 		switch k.String() {
@@ -2008,6 +2048,35 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				}
 				return a, nil
 			}
+		}
+		if a.modal.kind == modalCommand {
+			switch {
+			case m.Action == tea.MouseActionMotion:
+				if idx, ok := a.paletteIndexAt(m.X, m.Y); ok {
+					a.modal.sel = idx
+				}
+				return a, nil
+			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft:
+				if idx, ok := a.paletteIndexAt(m.X, m.Y); ok {
+					cmds := a.filteredPalette()
+					if idx < len(cmds) {
+						return a, a.runPaletteCommand(cmds[idx])
+					}
+				}
+				a.modal = nil
+				return a, nil
+			case m.Button == tea.MouseButtonWheelUp:
+				if a.modal.sel > 0 {
+					a.modal.sel--
+				}
+				return a, nil
+			case m.Button == tea.MouseButtonWheelDown:
+				if cmds := a.filteredPalette(); a.modal.sel < len(cmds)-1 {
+					a.modal.sel++
+				}
+				return a, nil
+			}
+			return a, nil
 		}
 		if a.modal.kind != modalChoice && m.Action == tea.MouseActionMotion {
 			a.modalHover = a.modalButtonAt(m.X, m.Y)

@@ -1,0 +1,148 @@
+package ui
+
+import (
+	"context"
+	"strings"
+
+	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/ssk-wh/gitc/internal/i18n"
+)
+
+// paletteCommand 是命令面板中的一条命令。
+type paletteCommand struct {
+	label string
+	keys  string
+	run   func(*App) tea.Cmd
+}
+
+// paletteCommands 返回命令面板可执行的命令集合（按使用频率排序）。
+func (a *App) paletteCommands() []paletteCommand {
+	return []paletteCommand{
+		{i18n.S("提交", "commit"), "c", func(a *App) tea.Cmd { return a.commitPrompt(false) }},
+		{i18n.S("amend 提交", "amend commit"), "A", func(a *App) tea.Cmd { return a.commitPrompt(true) }},
+		{i18n.S("全部暂存", "stage all"), "a", func(a *App) tea.Cmd {
+			return a.runOp("add -A", func(ctx context.Context) (string, error) { return a.svc.StageAll(ctx) })
+		}},
+		{i18n.S("全部取消暂存", "unstage all"), "u", func(a *App) tea.Cmd {
+			return a.runOp("reset HEAD", func(ctx context.Context) (string, error) { return a.svc.UnstageAll(ctx) })
+		}},
+		{i18n.S("拉取", "pull"), "p", func(a *App) tea.Cmd { return a.pull() }},
+		{i18n.S("推送", "push"), "P", func(a *App) tea.Cmd { return a.push() }},
+		{i18n.S("抓取", "fetch"), "f", func(a *App) tea.Cmd { return a.fetch(false) }},
+		{i18n.S("抓取并清理远端分支", "fetch --prune"), "F", func(a *App) tea.Cmd { return a.fetch(true) }},
+		{i18n.S("stash 当前改动", "stash changes"), "z", func(a *App) tea.Cmd { return a.stashPrompt() }},
+		{i18n.S("新建分支", "new branch"), "n", func(a *App) tea.Cmd {
+			a.newBranchPrompt("")
+			return nil
+		}},
+		{i18n.S("搜索提交", "search commits"), "/", func(a *App) tea.Cmd {
+			a.openSearchInline()
+			return nil
+		}},
+		{i18n.S("运行 git 命令", "run git command"), ":", func(a *App) tea.Cmd {
+			a.promptGitCommand()
+			return nil
+		}},
+		{i18n.S("按分支筛选提交", "filter commits by branch"), "v", func(a *App) tea.Cmd {
+			a.anchorMenu()
+			a.openBranchFilterMenu()
+			return nil
+		}},
+		{i18n.S("切换主题", "switch theme"), "T", func(a *App) tea.Cmd {
+			a.cycleTheme()
+			return nil
+		}},
+		{i18n.S("刷新", "refresh"), "F5", func(a *App) tea.Cmd { return a.refreshCmd(false) }},
+		{i18n.S("查看命令日志", "command log"), "L", func(a *App) tea.Cmd {
+			a.openCommandOutput()
+			return nil
+		}},
+		{i18n.S("检查更新", "check for updates"), "", func(a *App) tea.Cmd { return a.checkUpdateCmd() }},
+		{i18n.S("帮助", "help"), "?", func(a *App) tea.Cmd {
+			a.overlay = overlayHelp
+			return nil
+		}},
+		{i18n.S("退出", "quit"), "q", func(a *App) tea.Cmd { return tea.Quit }},
+	}
+}
+
+// filteredPalette 按输入框内容过滤命令（匹配名称或快捷键，不区分大小写）。
+func (a *App) filteredPalette() []paletteCommand {
+	all := a.paletteCommands()
+	if a.modal == nil || a.modal.kind != modalCommand {
+		return all
+	}
+	q := strings.ToLower(strings.TrimSpace(a.modal.input.Value()))
+	if q == "" {
+		return all
+	}
+	out := make([]paletteCommand, 0, len(all))
+	for _, c := range all {
+		if strings.Contains(strings.ToLower(c.label), q) || strings.Contains(strings.ToLower(c.keys), q) {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// openCommandPalette 打开命令面板（Ctrl+P）。
+func (a *App) openCommandPalette() {
+	ti := newTextInput(i18n.S("输入命令关键词", "search commands"))
+	a.modal = &modal{kind: modalCommand, title: i18n.S("命令面板", "Command palette"), input: ti}
+}
+
+// runPaletteCommand 关闭面板并执行命令。
+func (a *App) runPaletteCommand(c paletteCommand) tea.Cmd {
+	a.modal = nil
+	if c.run != nil {
+		return c.run(a)
+	}
+	return nil
+}
+
+// paletteVisibleRows 是命令面板一次显示的列表行数。
+func paletteVisibleRows(height int) int {
+	rows := 10
+	if height-14 < rows {
+		rows = height - 14
+	}
+	if rows < 3 {
+		rows = 3
+	}
+	return rows
+}
+
+// paletteIndexAt 返回坐标对应的命令下标（用于鼠标点击/悬停）。
+func (a *App) paletteIndexAt(x, y int) (int, bool) {
+	if a.modal == nil || a.modal.kind != modalCommand {
+		return 0, false
+	}
+	lines := a.modalBoxLines()
+	if len(lines) == 0 {
+		return 0, false
+	}
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	// 内容区从边框内一行开始：标题、空行、输入框、空行，之后是列表。
+	rel := y - (y0 + 2)
+	if rel < 0 || x < x0 || x >= x0+boxW {
+		return 0, false
+	}
+	idx := rel - 4 + a.modal.listOff
+	cmds := a.filteredPalette()
+	if idx < 0 || idx >= len(cmds) {
+		return 0, false
+	}
+	// 只命中当前可见行。
+	if rel < 4 || rel >= 4+paletteVisibleRows(a.height) {
+		return 0, false
+	}
+	return idx, true
+}

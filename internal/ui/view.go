@@ -1767,6 +1767,7 @@ func helpRows() [][2]string {
 		{":", i18n.S("透传任意 git 参数", "raw git args")},
 		{"M", i18n.S("冲突态 continue / abort", "resolve merge/rebase: continue / abort")},
 		{"T", i18n.S("切换主题（default/light/ocean/forest/fire/rose/high-contrast）", "cycle theme")},
+		{"Ctrl+P", i18n.S("命令面板：搜索并执行所有操作", "command palette: search and run any action")},
 		{"F5 / R / L / ?", i18n.S("刷新 / 命令日志 / 帮助", "refresh / command log / help")},
 		{"右键项目 / worktree", i18n.S("添加项目 / 切换 / 新建 / 锁定 / prune 失效记录 / 文件管理器打开", "add/switch project / new / lock / prune / reveal in file manager")},
 		{"右键双击", i18n.S("提交/文件 diff 详情页返回", "return from commit/file diff detail")},
@@ -2029,6 +2030,45 @@ func (a *App) modalBoxLines() []string {
 	case modalText:
 		body.WriteString(m.text.View())
 		body.WriteString("\n" + a.modalButtonLine(a.modalOKLabel()))
+	case modalCommand:
+		body.WriteString(m.input.View())
+		body.WriteString("\n\n")
+		cmds := a.filteredPalette()
+		rows := paletteVisibleRows(a.height)
+		if m.sel >= len(cmds) {
+			m.sel = len(cmds) - 1
+		}
+		if m.sel < 0 {
+			m.sel = 0
+		}
+		if m.sel < m.listOff {
+			m.listOff = m.sel
+		}
+		if m.sel >= m.listOff+rows {
+			m.listOff = m.sel - rows + 1
+		}
+		if m.listOff < 0 {
+			m.listOff = 0
+		}
+		if len(cmds) == 0 {
+			body.WriteString(styleDim.Render(i18n.S("没有匹配的命令", "no matching command")))
+			body.WriteString("\n")
+		}
+		for i := m.listOff; i < m.listOff+rows && i < len(cmds); i++ {
+			marker := "  "
+			style := lipgloss.NewStyle().Foreground(colorFg)
+			if i == m.sel {
+				marker = "› "
+				style = styleSel
+			}
+			line := marker + cmds[i].label
+			if cmds[i].keys != "" {
+				line += "  " + cmds[i].keys
+			}
+			body.WriteString(style.Render(truncate(line, w-4)))
+			body.WriteString("\n")
+		}
+		body.WriteString("\n" + styleDim.Render(i18n.S("输入过滤 · ↑↓ 选择 · ⏎ 执行 · Esc 关闭", "type to filter · ↑↓ select · ⏎ run · esc close")))
 	}
 	box := styleBox
 	if m.danger {

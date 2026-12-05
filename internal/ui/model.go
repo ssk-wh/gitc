@@ -57,6 +57,7 @@ const (
 	modalTag
 	modalChoice
 	modalDirPicker
+	modalCommand
 )
 
 // choice 是选择菜单项。

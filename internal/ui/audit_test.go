@@ -528,3 +528,77 @@ func TestUpdateCheckShowsPersistentToast(t *testing.T) {
 		t.Fatalf("普通通知未顶替: %q persistent=%v", a.toast, a.toastPersistent)
 	}
 }
+
+// TestCommandPaletteOpenFilterRun 命令面板可打开、过滤、执行。
+func TestCommandPaletteOpenFilterRun(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.Update(tea.KeyMsg{Type: tea.KeyCtrlP})
+	if a.modal == nil || a.modal.kind != modalCommand {
+		t.Fatal("Ctrl+P 未打开命令面板")
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("?")})
+	cmds := a.filteredPalette()
+	if len(cmds) == 0 || cmds[0].keys != "?" {
+		t.Fatalf("过滤结果 = %+v", cmds)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if a.modal != nil {
+		t.Fatal("执行后面板未关闭")
+	}
+	if a.overlay != overlayHelp {
+		t.Fatalf("帮助命令未执行，overlay=%v", a.overlay)
+	}
+}
+
+// TestCommandPaletteNoMatchAndEsc 无匹配时提示为空列表，Esc 关闭。
+func TestCommandPaletteNoMatchAndEsc(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.openCommandPalette()
+	for _, r := range "zzzz" {
+		a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+	}
+	if len(a.filteredPalette()) != 0 {
+		t.Fatal("应无匹配命令")
+	}
+	_ = a.View()
+	a.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if a.modal != nil {
+		t.Fatal("Esc 未关闭面板")
+	}
+}
+
+// TestCommandPaletteMouse 鼠标点击命令项执行。
+func TestCommandPaletteMouse(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.openCommandPalette()
+	cmds := a.filteredPalette()
+	idx := -1
+	for i, c := range cmds {
+		if c.keys == "a" {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		t.Fatal("未找到全部暂存命令")
+	}
+	lines := a.modalBoxLines()
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	a.Update(tea.MouseMsg{X: x0 + 3, Y: y0 + 2 + 4 + idx, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if a.modal != nil {
+		t.Fatal("点击后命令面板未关闭")
+	}
+	if !a.busy {
+		t.Fatal("鼠标点击未执行全部暂存命令")
+	}
+}
