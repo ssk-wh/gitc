@@ -1194,6 +1194,7 @@ func (a *App) removeProject(p projectEntry) tea.Cmd {
 // —— 弹窗辅助 ——
 
 func (a *App) confirm(title, body, command string, danger bool, action func(*App) tea.Cmd) {
+	a.modalHover = 0
 	a.modal = &modal{
 		kind:      modalConfirm,
 		title:     title,
@@ -1205,6 +1206,7 @@ func (a *App) confirm(title, body, command string, danger bool, action func(*App
 }
 
 func (a *App) prompt(title, placeholder, initial string, onSubmit func(*App, string) tea.Cmd) {
+	a.modalHover = 0
 	ti := newTextInput(placeholder)
 	ti.SetValue(initial)
 	ti.CursorEnd()
@@ -1217,6 +1219,7 @@ func (a *App) prompt(title, placeholder, initial string, onSubmit func(*App, str
 }
 
 func (a *App) promptLive(title, placeholder string, onChange func(*App, string) tea.Cmd, onSubmit func(*App, string) tea.Cmd) {
+	a.modalHover = 0
 	ti := newTextInput(placeholder)
 	a.modal = &modal{
 		kind:     modalInput,
@@ -1228,6 +1231,7 @@ func (a *App) promptLive(title, placeholder string, onChange func(*App, string) 
 }
 
 func (a *App) promptText(title, placeholder, initial string, onSubmit func(*App, string) tea.Cmd) {
+	a.modalHover = 0
 	ta := newTextArea(placeholder)
 	ta.SetValue(initial)
 	ta.CursorEnd()

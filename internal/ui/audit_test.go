@@ -669,3 +669,32 @@ func TestCommandPaletteClickInsideKeepsOpen(t *testing.T) {
 		t.Fatal("点击面板外应关闭")
 	}
 }
+
+// TestCommandPaletteSmallTerminalLayout 面板不超出屏幕，鼠标命中与可见行一一对应。
+func TestCommandPaletteSmallTerminalLayout(t *testing.T) {
+	for _, h := range []int{11, 12, 13, 16, 20, 30} {
+		for _, w := range []int{24, 30, 40, 80, 120} {
+			a, _ := newFakeApp(t)
+			a.Update(tea.WindowSizeMsg{Width: w, Height: h})
+			a.openCommandPalette()
+			lines, x0, y0, boxW := a.paletteGeometry()
+			if len(lines) > a.height {
+				t.Errorf("%dx%d: 面板行数 %d > app 高度 %d", w, h, len(lines), a.height)
+			}
+			if boxW > a.width {
+				t.Errorf("%dx%d: 面板宽 %d > 终端宽 %d", w, h, boxW, w)
+			}
+			rows := paletteVisibleRows(a.height)
+			for i := 0; i < rows; i++ {
+				y := y0 + 2 + 4 + i
+				if y >= a.height {
+					break
+				}
+				idx, ok := a.paletteIndexAt(x0+3, y)
+				if !ok || idx != i {
+					t.Errorf("%dx%d: 第 %d 行命中 (%d,%v)，期望 %d", w, h, i, idx, ok, i)
+				}
+			}
+		}
+	}
+}

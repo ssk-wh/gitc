@@ -54,7 +54,10 @@ func (a *App) paletteCommands() []paletteCommand {
 			a.cycleTheme()
 			return nil
 		}},
-		{i18n.S("刷新", "refresh"), "F5", "refresh sx", func(a *App) tea.Cmd { return a.refreshCmd(false) }},
+		{i18n.S("刷新", "refresh"), "F5", "refresh sx", func(a *App) tea.Cmd {
+			a.setToast(i18n.S("刷新中…", "refreshing…"), false)
+			return tea.Batch(a.refreshCmd(false), a.reloadLogCmd())
+		}},
 		{i18n.S("查看命令日志", "command log"), "L", "log rz", func(a *App) tea.Cmd {
 			a.openCommandOutput()
 			return nil
@@ -110,7 +113,13 @@ func (a *App) paletteCommands() []paletteCommand {
 			a.newWorktreePrompt(*p)
 			return nil
 		}},
-		{i18n.S("检查更新", "check for updates"), "", "update check jcgx", func(a *App) tea.Cmd { return a.checkUpdateCmd() }},
+		{i18n.S("检查更新", "check for updates"), "", "update check jcgx", func(a *App) tea.Cmd {
+			if cmd := a.checkUpdateCmd(); cmd != nil {
+				return cmd
+			}
+			a.setToast(i18n.S("本地构建不支持检查更新", "update check needs a release build"), true)
+			return nil
+		}},
 		{i18n.S("帮助", "help"), "?", "help bz", func(a *App) tea.Cmd {
 			a.overlay = overlayHelp
 			return nil
@@ -142,6 +151,7 @@ func (a *App) filteredPalette() []paletteCommand {
 
 // openCommandPalette 打开命令面板（Ctrl+P）。
 func (a *App) openCommandPalette() {
+	a.modalHover = 0
 	ti := newTextInput(i18n.S("输入命令关键词", "search commands"))
 	a.modal = &modal{kind: modalCommand, title: i18n.S("命令面板", "Command palette"), input: ti}
 }
@@ -156,9 +166,14 @@ func (a *App) runPaletteCommand(c paletteCommand) tea.Cmd {
 }
 
 // paletteVisibleRows 是命令面板一次显示的列表行数。
-// 弹窗固定开销：边框 2 + 上下 padding 2 + 标题 1 + 空行 2 + 输入框 1 + 空行/提示 2 = 10 行。
+// 固定开销：边框 2 + 上下 padding 2 + 标题 1 + 空行 2 + 输入框 1 + 空行/提示 2 = 10 行；
+// 高度不足 11 行时隐藏底部提示行，开销降为 9 行。
 func paletteVisibleRows(height int) int {
-	rows := height - 10
+	overhead := 10
+	if height < 11 {
+		overhead = 9
+	}
+	rows := height - overhead
 	if rows < 1 {
 		rows = 1
 	}
@@ -168,24 +183,35 @@ func paletteVisibleRows(height int) int {
 	return rows
 }
 
-// paletteInside 判断坐标是否落在命令面板内（点击面板内空白不关闭面板）。
-func (a *App) paletteInside(x, y int) bool {
-	if a.modal == nil || a.modal.kind != modalCommand {
-		return false
-	}
-	lines := a.modalBoxLines()
-	if len(lines) == 0 {
-		return false
-	}
-	boxW := 0
+// paletteGeometry 返回命令面板的绘制几何（clamp 规则与 viewModalOverlay 一致）。
+func (a *App) paletteGeometry() (lines []string, x0, y0, boxW int) {
+	lines = a.modalBoxLines()
 	for _, l := range lines {
 		if w := strWidth(l); w > boxW {
 			boxW = w
 		}
 	}
-	x0 := (a.width - boxW) / 2
-	y0 := (a.height - len(lines)) / 2
-	return x >= x0 && x < x0+boxW && y >= y0 && y < y0+len(lines)
+	x0 = (a.width - boxW) / 2
+	y0 = (a.height - len(lines)) / 2
+	if x0 < 0 {
+		x0 = 0
+	}
+	if y0 < 0 {
+		y0 = 0
+	}
+	return
+}
+
+// paletteInside 判断坐标是否落在命令面板内（点击面板内空白不关闭面板）。
+func (a *App) paletteInside(x, y int) bool {
+	if a.modal == nil || a.modal.kind != modalCommand {
+		return false
+	}
+	lines, x0, y0, boxW := a.paletteGeometry()
+	if len(lines) == 0 {
+		return false
+	}
+	return x >= x0 && x < x0+boxW && y >= y0 && y < y0+len(lines) && y < a.height
 }
 
 // paletteIndexAt 返回坐标对应的命令下标（用于鼠标点击/悬停）。
@@ -193,21 +219,13 @@ func (a *App) paletteIndexAt(x, y int) (int, bool) {
 	if a.modal == nil || a.modal.kind != modalCommand {
 		return 0, false
 	}
-	lines := a.modalBoxLines()
+	lines, x0, y0, boxW := a.paletteGeometry()
 	if len(lines) == 0 {
 		return 0, false
 	}
-	boxW := 0
-	for _, l := range lines {
-		if w := strWidth(l); w > boxW {
-			boxW = w
-		}
-	}
-	x0 := (a.width - boxW) / 2
-	y0 := (a.height - len(lines)) / 2
 	// 内容区从边框内一行开始：标题、空行、输入框、空行，之后是列表。
 	rel := y - (y0 + 2)
-	if rel < 0 || x < x0 || x >= x0+boxW {
+	if rel < 0 || x < x0 || x >= x0+boxW || y >= a.height {
 		return 0, false
 	}
 	idx := rel - 4 + a.modal.listOff

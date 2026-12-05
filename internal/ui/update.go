@@ -1307,7 +1307,11 @@ func (a *App) commitActions(c *git.Commit) []choice {
 }
 
 func (a *App) newBranchPrompt(start string) {
-	a.prompt(i18n.S("新分支名（基于 "+shortSHA(start)+" 创建并检出）", "new branch name (from "+shortSHA(start)+")"), "feature/x", "", func(a *App, v string) tea.Cmd {
+	title := i18n.S("新分支名（创建并检出）", "new branch name (create and checkout)")
+	if start != "" {
+		title = i18n.S("新分支名（基于 "+shortSHA(start)+" 创建并检出）", "new branch name (from "+shortSHA(start)+")")
+	}
+	a.prompt(title, "feature/x", "", func(a *App, v string) tea.Cmd {
 		name := strings.TrimSpace(v)
 		if name == "" {
 			return nil
@@ -2063,6 +2067,7 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				}
 				return a, nil
 			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft:
+				a.modalPress = a.modal
 				if idx, ok := a.paletteIndexAt(m.X, m.Y); ok {
 					cmds := a.filteredPalette()
 					if idx < len(cmds) {

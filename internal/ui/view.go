@@ -1768,7 +1768,7 @@ func helpRows() [][2]string {
 		{":", i18n.S("透传任意 git 参数", "raw git args")},
 		{"M", i18n.S("冲突态 continue / abort", "resolve merge/rebase: continue / abort")},
 		{"T", i18n.S("切换主题（default/light/ocean/forest/fire/rose/high-contrast）", "cycle theme")},
-		{"Ctrl+P", i18n.S("命令面板：搜索并执行所有操作", "command palette: search and run any action")},
+		{"Ctrl+P", i18n.S("命令面板：搜索并执行常用操作", "command palette: search and run common actions")},
 		{"F5 / R / L / ?", i18n.S("刷新 / 命令日志 / 帮助", "refresh / command log / help")},
 		{"右键项目 / worktree", i18n.S("添加项目 / 切换 / 新建 / 锁定 / prune 失效记录 / 文件管理器打开", "add/switch project / new / lock / prune / reveal in file manager")},
 		{"右键双击", i18n.S("提交/文件 diff 详情页返回", "return from commit/file diff detail")},
@@ -1929,7 +1929,15 @@ func (a *App) modalBoxLines() []string {
 	if w > limit {
 		w = limit
 	}
-	if w < 24 {
+	if m.kind == modalCommand {
+		// 命令面板在窄终端下不超出屏幕，允许比其它弹窗更窄。
+		if w > a.width-2 {
+			w = a.width - 2
+		}
+		if w < 12 {
+			w = 12
+		}
+	} else if w < 24 {
 		w = 24
 	}
 	var body strings.Builder
@@ -2032,6 +2040,11 @@ func (a *App) modalBoxLines() []string {
 		body.WriteString(m.text.View())
 		body.WriteString("\n" + a.modalButtonLine(a.modalOKLabel()))
 	case modalCommand:
+		iw := w - 6
+		if iw < 10 {
+			iw = 10
+		}
+		m.input.Width = iw
 		body.WriteString(m.input.View())
 		body.WriteString("\n\n")
 		cmds := a.filteredPalette()
@@ -2069,7 +2082,9 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString(style.Render(truncate(line, w-4)))
 			body.WriteString("\n")
 		}
-		body.WriteString("\n" + styleDim.Render(i18n.S("输入过滤 · ↑↓ 选择 · ⏎ 执行 · Esc 关闭", "type to filter · ↑↓ select · ⏎ run · esc close")))
+		if a.height >= 11 {
+			body.WriteString("\n" + styleDim.Render(truncate(i18n.S("输入过滤 · ↑↓ 选择 · ⏎ 执行 · Esc 关闭", "type to filter · ↑↓ select · ⏎ run · esc close"), w-4)))
+		}
 	}
 	box := styleBox
 	if m.danger {
