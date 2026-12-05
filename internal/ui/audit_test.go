@@ -645,3 +645,27 @@ func TestCommandPaletteEntryInContextMenu(t *testing.T) {
 		t.Fatalf("右键菜单缺少命令面板入口: %+v", a.modal.choices)
 	}
 }
+
+// TestCommandPaletteClickInsideKeepsOpen 点击面板内（输入框/空白）不关闭，点击外部才关闭。
+func TestCommandPaletteClickInsideKeepsOpen(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.openCommandPalette()
+	lines := a.modalBoxLines()
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	a.Update(tea.MouseMsg{X: x0 + 3, Y: y0 + 2 + 2, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if a.modal == nil {
+		t.Fatal("点击面板内不应关闭")
+	}
+	a.Update(tea.MouseMsg{X: 0, Y: 0, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	if a.modal != nil {
+		t.Fatal("点击面板外应关闭")
+	}
+}

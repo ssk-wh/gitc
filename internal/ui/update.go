@@ -2069,7 +2069,10 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 						return a, a.runPaletteCommand(cmds[idx])
 					}
 				}
-				a.modal = nil
+				// 点击面板内空白（标题/输入框/提示）不关闭，只有点击面板外才关闭。
+				if !a.paletteInside(m.X, m.Y) {
+					a.modal = nil
+				}
 				return a, nil
 			case m.Button == tea.MouseButtonWheelUp:
 				if a.modal.sel > 0 {

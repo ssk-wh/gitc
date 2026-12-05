@@ -168,6 +168,26 @@ func paletteVisibleRows(height int) int {
 	return rows
 }
 
+// paletteInside 判断坐标是否落在命令面板内（点击面板内空白不关闭面板）。
+func (a *App) paletteInside(x, y int) bool {
+	if a.modal == nil || a.modal.kind != modalCommand {
+		return false
+	}
+	lines := a.modalBoxLines()
+	if len(lines) == 0 {
+		return false
+	}
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	return x >= x0 && x < x0+boxW && y >= y0 && y < y0+len(lines)
+}
+
 // paletteIndexAt 返回坐标对应的命令下标（用于鼠标点击/悬停）。
 func (a *App) paletteIndexAt(x, y int) (int, bool) {
 	if a.modal == nil || a.modal.kind != modalCommand {
