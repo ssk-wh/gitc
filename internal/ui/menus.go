@@ -14,6 +14,19 @@ import (
 )
 
 // openContextMenu 为当前面板的选中项弹出上下文菜单（键盘 b / 鼠标右键）。
+// choiceWithPalette 在右键菜单末尾追加“命令面板”入口（鼠标可达）。
+func (a *App) choiceWithPalette(title string, choices []choice) {
+	choices = append(choices, choice{
+		label: i18n.S("命令面板…", "command palette…"),
+		desc:  "Ctrl+P",
+		action: func(a *App) tea.Cmd {
+			a.openCommandPalette()
+			return nil
+		},
+	})
+	a.choose(title, choices)
+}
+
 func (a *App) openContextMenu() tea.Cmd {
 	switch a.pane {
 	case PaneProjects:
@@ -34,32 +47,32 @@ func (a *App) openContextMenu() tea.Cmd {
 			return nil
 		}
 		if it.kind == sideTag {
-			a.choose(a.branchMenuTitle(it), a.tagMenuChoices(it.ref))
+			a.choiceWithPalette(a.branchMenuTitle(it), a.tagMenuChoices(it.ref))
 			return nil
 		}
-		a.choose(a.branchMenuTitle(it), a.branchMenuChoices(it))
+		a.choiceWithPalette(a.branchMenuTitle(it), a.branchMenuChoices(it))
 	case PaneCommits:
 		if a.onDirtyRow() {
-			a.choose(i18n.S("未提交的改动", "uncommitted changes"), a.uncommittedMenuChoices())
+			a.choiceWithPalette(i18n.S("未提交的改动", "uncommitted changes"), a.uncommittedMenuChoices())
 			return nil
 		}
 		c := a.selectedCommit()
 		if c == nil {
 			return nil
 		}
-		a.choose(fmt.Sprintf(i18n.S("提交 %s", "commit %s"), c.Short), a.commitMenuChoices(c))
+		a.choiceWithPalette(fmt.Sprintf(i18n.S("提交 %s", "commit %s"), c.Short), a.commitMenuChoices(c))
 	case PaneChanges:
 		n := a.selectedChangeNode()
 		if n == nil {
-			a.choose(i18n.S("工作区改动（全部）", "working changes (all)"), a.uncommittedMenuChoices())
+			a.choiceWithPalette(i18n.S("工作区改动（全部）", "working changes (all)"), a.uncommittedMenuChoices())
 			return nil
 		}
 		if n.dir {
-			a.choose(fmt.Sprintf(i18n.S("目录 %s", "directory %s"), sanitize.Line(n.path)), a.dirMenuChoices(n, true))
+			a.choiceWithPalette(fmt.Sprintf(i18n.S("目录 %s", "directory %s"), sanitize.Line(n.path)), a.dirMenuChoices(n, true))
 			return nil
 		}
 		if f := a.selectedChangeEntry(); f != nil {
-			a.choose(fmt.Sprintf(i18n.S("文件 %s", "file %s"), sanitize.Line(f.path)), a.fileMenuChoices(*f, true))
+			a.choiceWithPalette(fmt.Sprintf(i18n.S("文件 %s", "file %s"), sanitize.Line(f.path)), a.fileMenuChoices(*f, true))
 		}
 		return nil
 	case PaneFiles:
@@ -69,10 +82,10 @@ func (a *App) openContextMenu() tea.Cmd {
 			return nil
 		}
 		if n.dir {
-			a.choose(fmt.Sprintf(i18n.S("目录 %s", "directory %s"), sanitize.Line(n.path)), a.dirMenuChoices(n, a.filesOwner == "work"))
+			a.choiceWithPalette(fmt.Sprintf(i18n.S("目录 %s", "directory %s"), sanitize.Line(n.path)), a.dirMenuChoices(n, a.filesOwner == "work"))
 			return nil
 		}
-		a.choose(fmt.Sprintf(i18n.S("文件 %s", "file %s"), sanitize.Line(n.path)), a.fileNodeMenuChoices(n, a.filesOwner == "work"))
+		a.choiceWithPalette(fmt.Sprintf(i18n.S("文件 %s", "file %s"), sanitize.Line(n.path)), a.fileNodeMenuChoices(n, a.filesOwner == "work"))
 	case PaneContent:
 		a.openContentHeaderMenu()
 	case PaneLog:

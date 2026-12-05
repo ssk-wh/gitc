@@ -112,6 +112,7 @@ A lazygit-style workspace: every pane has a full border, its title is shown in t
 | `Alt+arrow` | Spatial pane focus |
 | `Enter` | Checkout branch / commit details / focus content |
 | `Space` | Working files: stage or unstage; directory: expand/collapse |
+| `Ctrl+P` | Command palette: search and run any action |
 | `c` / `A` | Commit / amend (`Ctrl+S` submits the message) |
 | `a` / `u` | Stage all / unstage all |
 | `D` | Working files: discard all changes (confirmation required) |

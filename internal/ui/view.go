@@ -871,7 +871,7 @@ func (a *App) viewCommitsPanel(width, height int) string {
 			"",
 			styleWarn.Render(i18n.S("仓库还没有提交", "no commits yet")),
 			"",
-			styleDim.Render(i18n.S("按 a 暂存全部改动，再按 c 提交", "press a to stage, then c to commit")),
+			styleDim.Render(i18n.S("按 a 暂存全部改动，再按 c 提交；或 Ctrl+P 搜索命令", "press a to stage, then c to commit; or Ctrl+P for commands")),
 		)
 		for len(out) < height {
 			out = append(out, "")
@@ -1074,7 +1074,7 @@ func (a *App) viewGraph(width, height int) string {
 			"",
 			styleWarn.Render(i18n.S("仓库还没有提交", "no commits yet")),
 			"",
-			styleDim.Render(i18n.S("按 a 暂存全部改动，再按 c 提交", "press a to stage, then c to commit")),
+			styleDim.Render(i18n.S("按 a 暂存全部改动，再按 c 提交；或 Ctrl+P 搜索命令", "press a to stage, then c to commit; or Ctrl+P for commands")),
 		}
 		for len(lines) < height {
 			lines = append(lines, "")
@@ -1388,6 +1388,7 @@ type tipShowMsg struct{ gen int }
 
 // tips 是底部轮换展示的使用技巧。
 var tips = [][2]string{
+	{"Ctrl+P 打开命令面板，搜索并执行所有操作", "Ctrl+P opens the command palette to search and run any action"},
 	{"按 / 搜索提交，Enter 可搜全部历史", "press / to search; Enter searches full history"},
 	{"Ctrl 多选提交后右键可合并", "Ctrl-select commits, then right-click to squash"},
 	{"F5 刷新，L 查看命令输出", "F5 refreshes; L shows command output"},
@@ -2051,7 +2052,7 @@ func (a *App) modalBoxLines() []string {
 			m.listOff = 0
 		}
 		if len(cmds) == 0 {
-			body.WriteString(styleDim.Render(i18n.S("没有匹配的命令", "no matching command")))
+			body.WriteString(styleDim.Render(i18n.S("没有匹配的命令（可试英文或拼音）", "no matching command (try English or pinyin)")))
 			body.WriteString("\n")
 		}
 		for i := m.listOff; i < m.listOff+rows && i < len(cmds); i++ {

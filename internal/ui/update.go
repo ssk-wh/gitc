@@ -565,6 +565,9 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		switch k.String() {
 		case "esc", "?", "q", "L":
 			a.overlay = overlayNone
+		case "ctrl+p":
+			a.overlay = overlayNone
+			a.openCommandPalette()
 		case "down":
 			a.detail.offset++
 		case "up":
@@ -584,6 +587,9 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		switch k.String() {
 		case "esc", "q":
 			a.closeDetail()
+		case "ctrl+p":
+			a.closeDetail()
+			a.openCommandPalette()
 		case "down":
 			a.detail.offset++
 		case "up":

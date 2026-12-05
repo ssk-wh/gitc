@@ -13,57 +13,109 @@ import (
 type paletteCommand struct {
 	label string
 	keys  string
+	alias string // 额外可搜索词：英文别名 + 拼音首字母
 	run   func(*App) tea.Cmd
 }
 
 // paletteCommands 返回命令面板可执行的命令集合（按使用频率排序）。
 func (a *App) paletteCommands() []paletteCommand {
 	return []paletteCommand{
-		{i18n.S("提交", "commit"), "c", func(a *App) tea.Cmd { return a.commitPrompt(false) }},
-		{i18n.S("amend 提交", "amend commit"), "A", func(a *App) tea.Cmd { return a.commitPrompt(true) }},
-		{i18n.S("全部暂存", "stage all"), "a", func(a *App) tea.Cmd {
+		{i18n.S("提交", "commit"), "c", "commit submit tj", func(a *App) tea.Cmd { return a.commitPrompt(false) }},
+		{i18n.S("amend 提交", "amend commit"), "A", "amend commit xg tj", func(a *App) tea.Cmd { return a.commitPrompt(true) }},
+		{i18n.S("全部暂存", "stage all"), "a", "stage all add zc", func(a *App) tea.Cmd {
 			return a.runOp("add -A", func(ctx context.Context) (string, error) { return a.svc.StageAll(ctx) })
 		}},
-		{i18n.S("全部取消暂存", "unstage all"), "u", func(a *App) tea.Cmd {
+		{i18n.S("全部取消暂存", "unstage all"), "u", "unstage reset qxzc", func(a *App) tea.Cmd {
 			return a.runOp("reset HEAD", func(ctx context.Context) (string, error) { return a.svc.UnstageAll(ctx) })
 		}},
-		{i18n.S("拉取", "pull"), "p", func(a *App) tea.Cmd { return a.pull() }},
-		{i18n.S("推送", "push"), "P", func(a *App) tea.Cmd { return a.push() }},
-		{i18n.S("抓取", "fetch"), "f", func(a *App) tea.Cmd { return a.fetch(false) }},
-		{i18n.S("抓取并清理远端分支", "fetch --prune"), "F", func(a *App) tea.Cmd { return a.fetch(true) }},
-		{i18n.S("stash 当前改动", "stash changes"), "z", func(a *App) tea.Cmd { return a.stashPrompt() }},
-		{i18n.S("新建分支", "new branch"), "n", func(a *App) tea.Cmd {
+		{i18n.S("拉取", "pull"), "p", "pull lq", func(a *App) tea.Cmd { return a.pull() }},
+		{i18n.S("推送", "push"), "P", "push ts", func(a *App) tea.Cmd { return a.push() }},
+		{i18n.S("抓取", "fetch"), "f", "fetch zq", func(a *App) tea.Cmd { return a.fetch(false) }},
+		{i18n.S("抓取并清理远端分支", "fetch --prune"), "F", "fetch prune zqql", func(a *App) tea.Cmd { return a.fetch(true) }},
+		{i18n.S("stash 当前改动", "stash changes"), "z", "stash sc", func(a *App) tea.Cmd { return a.stashPrompt() }},
+		{i18n.S("新建分支", "new branch"), "n", "branch new fz", func(a *App) tea.Cmd {
 			a.newBranchPrompt("")
 			return nil
 		}},
-		{i18n.S("搜索提交", "search commits"), "/", func(a *App) tea.Cmd {
+		{i18n.S("搜索提交", "search commits"), "/", "search find ss", func(a *App) tea.Cmd {
 			a.openSearchInline()
 			return nil
 		}},
-		{i18n.S("运行 git 命令", "run git command"), ":", func(a *App) tea.Cmd {
+		{i18n.S("运行 git 命令", "run git command"), ":", "command run git ml", func(a *App) tea.Cmd {
 			a.promptGitCommand()
 			return nil
 		}},
-		{i18n.S("按分支筛选提交", "filter commits by branch"), "v", func(a *App) tea.Cmd {
+		{i18n.S("按分支筛选提交", "filter commits by branch"), "v", "filter branch fz", func(a *App) tea.Cmd {
 			a.anchorMenu()
 			a.openBranchFilterMenu()
 			return nil
 		}},
-		{i18n.S("切换主题", "switch theme"), "T", func(a *App) tea.Cmd {
+		{i18n.S("切换主题", "switch theme"), "T", "theme zt", func(a *App) tea.Cmd {
 			a.cycleTheme()
 			return nil
 		}},
-		{i18n.S("刷新", "refresh"), "F5", func(a *App) tea.Cmd { return a.refreshCmd(false) }},
-		{i18n.S("查看命令日志", "command log"), "L", func(a *App) tea.Cmd {
+		{i18n.S("刷新", "refresh"), "F5", "refresh sx", func(a *App) tea.Cmd { return a.refreshCmd(false) }},
+		{i18n.S("查看命令日志", "command log"), "L", "log rz", func(a *App) tea.Cmd {
 			a.openCommandOutput()
 			return nil
 		}},
-		{i18n.S("检查更新", "check for updates"), "", func(a *App) tea.Cmd { return a.checkUpdateCmd() }},
-		{i18n.S("帮助", "help"), "?", func(a *App) tea.Cmd {
+		{i18n.S("复制完整 sha", "copy full sha"), "y", "copy sha fy", func(a *App) tea.Cmd {
+			c := a.selectedCommit()
+			if c == nil {
+				a.setToast(i18n.S("请先在提交区选中一个提交", "select a commit first"), true)
+				return nil
+			}
+			return a.copyToClipboard(c.Hash)
+		}},
+		{i18n.S("复制短 sha", "copy short sha"), "", "copy short sha fy", func(a *App) tea.Cmd {
+			c := a.selectedCommit()
+			if c == nil {
+				a.setToast(i18n.S("请先在提交区选中一个提交", "select a commit first"), true)
+				return nil
+			}
+			return a.copyToClipboard(shortSHA(c.Hash))
+		}},
+		{i18n.S("复制提交标题", "copy commit title"), "", "copy title fy", func(a *App) tea.Cmd {
+			c := a.selectedCommit()
+			if c == nil {
+				a.setToast(i18n.S("请先在提交区选中一个提交", "select a commit first"), true)
+				return nil
+			}
+			return a.copyToClipboard(c.Subject)
+		}},
+		{i18n.S("打标签…", "create tag…"), "t", "tag create bq", func(a *App) tea.Cmd {
+			c := a.selectedCommit()
+			if c == nil {
+				a.setToast(i18n.S("请先在提交区选中一个提交", "select a commit first"), true)
+				return nil
+			}
+			a.tagPrompt(c)
+			return nil
+		}},
+		{i18n.S("丢弃全部改动（危险）", "discard all changes (dangerous)"), "D", "discard danger dq", func(a *App) tea.Cmd {
+			a.discardAllPrompt()
+			return nil
+		}},
+		{i18n.S("添加项目…", "add project…"), "", "project add tjxm", func(a *App) tea.Cmd { return a.pickProjectDirCmd() }},
+		{i18n.S("切换项目…", "switch project…"), "", "project switch qhxm", func(a *App) tea.Cmd {
+			a.openProjectPicker()
+			return nil
+		}},
+		{i18n.S("新建 worktree…", "new worktree…"), "", "worktree new xj", func(a *App) tea.Cmd {
+			p := a.projectByPath(a.currentProjectPath)
+			if p == nil {
+				a.setToast(i18n.S("请先选择一个项目", "select a project first"), true)
+				return nil
+			}
+			a.newWorktreePrompt(*p)
+			return nil
+		}},
+		{i18n.S("检查更新", "check for updates"), "", "update check jcgx", func(a *App) tea.Cmd { return a.checkUpdateCmd() }},
+		{i18n.S("帮助", "help"), "?", "help bz", func(a *App) tea.Cmd {
 			a.overlay = overlayHelp
 			return nil
 		}},
-		{i18n.S("退出", "quit"), "q", func(a *App) tea.Cmd { return tea.Quit }},
+		{i18n.S("退出", "quit"), "q", "quit exit tc", func(a *App) tea.Cmd { return tea.Quit }},
 	}
 }
 
@@ -79,7 +131,9 @@ func (a *App) filteredPalette() []paletteCommand {
 	}
 	out := make([]paletteCommand, 0, len(all))
 	for _, c := range all {
-		if strings.Contains(strings.ToLower(c.label), q) || strings.Contains(strings.ToLower(c.keys), q) {
+		if strings.Contains(strings.ToLower(c.label), q) ||
+			strings.Contains(strings.ToLower(c.keys), q) ||
+			strings.Contains(strings.ToLower(c.alias), q) {
 			out = append(out, c)
 		}
 	}
@@ -102,13 +156,14 @@ func (a *App) runPaletteCommand(c paletteCommand) tea.Cmd {
 }
 
 // paletteVisibleRows 是命令面板一次显示的列表行数。
+// 弹窗固定开销：边框 2 + 上下 padding 2 + 标题 1 + 空行 2 + 输入框 1 + 空行/提示 2 = 10 行。
 func paletteVisibleRows(height int) int {
-	rows := 10
-	if height-14 < rows {
-		rows = height - 14
+	rows := height - 10
+	if rows < 1 {
+		rows = 1
 	}
-	if rows < 3 {
-		rows = 3
+	if rows > 10 {
+		rows = 10
 	}
 	return rows
 }
