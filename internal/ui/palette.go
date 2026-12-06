@@ -17,6 +17,19 @@ type paletteCommand struct {
 	run   func(*App) tea.Cmd
 }
 
+// requiresCommit 表示该命令需要在提交区选中一个提交。
+func (c paletteCommand) requiresCommit() bool {
+	return c.keys == "y" || c.keys == "t" || strings.Contains(c.alias, "copy")
+}
+
+// disabled 表示当前上下文不满足执行条件。
+func (c paletteCommand) disabled(a *App) bool {
+	return c.requiresCommit() && a.selectedCommit() == nil
+}
+
+// isDanger 表示危险操作（红色显示）。
+func (c paletteCommand) isDanger() bool { return c.keys == "D" }
+
 // paletteCommands 返回命令面板可执行的命令集合（按使用频率排序）。
 func (a *App) paletteCommands() []paletteCommand {
 	return []paletteCommand{
@@ -50,8 +63,8 @@ func (a *App) paletteCommands() []paletteCommand {
 			a.openBranchFilterMenu()
 			return nil
 		}},
-		{i18n.S("切换主题", "switch theme"), "T", "theme zt", func(a *App) tea.Cmd {
-			a.cycleTheme()
+		{i18n.S("选择主题…", "choose theme…"), "T", "theme zt", func(a *App) tea.Cmd {
+			a.openThemePicker()
 			return nil
 		}},
 		{i18n.S("刷新", "refresh"), "F5", "refresh sx", func(a *App) tea.Cmd {
@@ -158,11 +171,36 @@ func (a *App) openCommandPalette() {
 
 // runPaletteCommand 关闭面板并执行命令。
 func (a *App) runPaletteCommand(c paletteCommand) tea.Cmd {
+	if c.disabled(a) {
+		a.modal = nil
+		a.setToast(i18n.S("该命令需要先在提交区选中一个提交", "select a commit first"), true)
+		return nil
+	}
 	a.modal = nil
 	if c.run != nil {
 		return c.run(a)
 	}
 	return nil
+}
+
+// openThemePicker 列出全部内置主题供选择。
+func (a *App) openThemePicker() {
+	choices := make([]choice, 0, len(ThemeOrder))
+	for _, name := range ThemeOrder {
+		n := name
+		label := n
+		if n == a.themeName {
+			label += i18n.S("（当前）", " (current)")
+		}
+		choices = append(choices, choice{label: label, action: func(a *App) tea.Cmd {
+			a.applyThemeSettings(n, a.themeColors)
+			a.cfg.Theme = n
+			a.saveConfig()
+			a.setToast("主题: "+n, false)
+			return nil
+		}})
+	}
+	a.choose(i18n.S("选择主题", "choose theme"), choices)
 }
 
 // paletteVisibleRows 是命令面板一次显示的列表行数。

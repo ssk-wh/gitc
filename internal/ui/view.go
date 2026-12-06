@@ -2074,6 +2074,10 @@ func (a *App) modalBoxLines() []string {
 			if i == m.sel {
 				marker = "› "
 				style = styleSel
+			} else if cmds[i].isDanger() {
+				style = styleBad
+			} else if cmds[i].disabled(a) {
+				style = styleDim
 			}
 			line := marker + cmds[i].label
 			if cmds[i].keys != "" {

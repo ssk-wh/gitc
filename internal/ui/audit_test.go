@@ -698,3 +698,47 @@ func TestCommandPaletteSmallTerminalLayout(t *testing.T) {
 		}
 	}
 }
+
+// TestPaletteThemePicker 命令面板的主题命令打开主题选择器。
+func TestPaletteThemePicker(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.openCommandPalette()
+	for _, c := range a.filteredPalette() {
+		if c.keys == "T" {
+			a.runPaletteCommand(c)
+			break
+		}
+	}
+	if a.modal == nil || a.modal.kind != modalChoice {
+		t.Fatal("主题选择器未打开")
+	}
+	if len(a.modal.choices) != len(ThemeOrder) {
+		t.Fatalf("主题数量 = %d, want %d", len(a.modal.choices), len(ThemeOrder))
+	}
+}
+
+// TestPaletteDisabledCommand 未选中提交时复制 sha 命令置灰并提示。
+func TestPaletteDisabledCommand(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.Untracked = []git.FileChange{{Path: "x", Untracked: true}}
+	a.graphSel = 0
+	a.clampSelection()
+	var copyCmd *paletteCommand
+	for i, c := range a.filteredPalette() {
+		if c.keys == "y" {
+			c := a.filteredPalette()[i]
+			copyCmd = &c
+			break
+		}
+	}
+	if copyCmd == nil || !copyCmd.disabled(a) {
+		t.Fatal("未选中提交时复制 sha 应置灰")
+	}
+	a.modal = &modal{kind: modalCommand}
+	a.runPaletteCommand(*copyCmd)
+	if !a.toastErr || (!strings.Contains(a.toast, "选中") && !strings.Contains(a.toast, "select")) {
+		t.Fatalf("禁用命令应提示选中提交: %q", a.toast)
+	}
+}
