@@ -32,13 +32,17 @@ func (a *App) openHealthCheck() {
 	if len(conflicts) > 0 {
 		label := fmt.Sprintf(i18n.S("冲突文件：%d 个", "%d conflicted files"), len(conflicts))
 		desc := truncate(strings.Join(conflicts, ", "), 60)
-		choices = append(choices, choice{label: label, desc: desc})
+		choices = append(choices, choice{label: label, desc: desc, action: func(a *App) tea.Cmd {
+			return a.openConflictPanel()
+		}})
 	}
 
 	// 未推送提交。
 	if a.status.Ahead > 0 {
 		label := fmt.Sprintf(i18n.S("未推送提交：%d 个", "%d unpushed commits"), a.status.Ahead)
-		choices = append(choices, choice{label: label, desc: i18n.S("按 P 推送", "press P to push")})
+		choices = append(choices, choice{label: label, desc: i18n.S("回车推送", "press enter to push"), action: func(a *App) tea.Cmd {
+			return a.push()
+		}})
 	}
 
 	// 未跟踪大文件（> 1MB，最多 5 个）。
@@ -60,7 +64,10 @@ func (a *App) openHealthCheck() {
 	if len(bigs) > 0 {
 		label := fmt.Sprintf(i18n.S("未跟踪大文件：%d 个", "%d large untracked files"), len(bigs))
 		desc := i18n.S("考虑加入 .gitignore", "consider adding to .gitignore")
-		choices = append(choices, choice{label: label, desc: desc})
+		choices = append(choices, choice{label: label, desc: desc, action: func(a *App) tea.Cmd {
+			a.setToast(i18n.S("可在文件区丢弃，或加入 .gitignore", "discard in the file pane or add to .gitignore"), false)
+			return nil
+		}})
 	}
 
 	// 无上游的本地分支。
@@ -72,7 +79,10 @@ func (a *App) openHealthCheck() {
 	}
 	if len(noUpstream) > 0 {
 		label := fmt.Sprintf(i18n.S("无上游的本地分支：%d 个", "%d branches without upstream"), len(noUpstream))
-		choices = append(choices, choice{label: label, desc: truncate(strings.Join(noUpstream, ", "), 60)})
+		choices = append(choices, choice{label: label, desc: truncate(strings.Join(noUpstream, ", "), 60), action: func(a *App) tea.Cmd {
+			a.setToast(i18n.S("在分支区右键可设置上游", "right-click a branch to set upstream"), false)
+			return nil
+		}})
 	}
 
 	if len(choices) == 0 {
