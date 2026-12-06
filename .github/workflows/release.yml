@@ -104,6 +104,9 @@ jobs:
           if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
           out="dist/gitc-${GOOS}-${GOARCH}${ext}"
           go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" .
+          if [ "$GOOS" = "linux" ]; then
+            bash build/package-deb.sh "$out" "$GOARCH" "$RELEASE_TAG" dist
+          fi
           ls -lh dist
       - name: Upload to release
         shell: bash
@@ -128,8 +131,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download "$RELEASE_TAG" --dir dist --pattern 'gitc-*' --clobber
+          gh release download "$RELEASE_TAG" --dir dist --pattern 'gitc*' --clobber
           cd dist
-          sha256sum gitc-* > SHA256SUMS
+          sha256sum gitc* > SHA256SUMS
           cat SHA256SUMS
           gh release upload "$RELEASE_TAG" SHA256SUMS --clobber
