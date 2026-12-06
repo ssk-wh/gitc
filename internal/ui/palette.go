@@ -115,6 +115,9 @@ func (a *App) paletteCommands() []paletteCommand {
 		{i18n.S("撤销上一次操作…", "undo last action…"), "", "undo cz", func(a *App) tea.Cmd {
 			return a.undoLastOp()
 		}},
+		{i18n.S("最近的 reflog…", "recent reflog…"), "", "reflog history ls", func(a *App) tea.Cmd {
+			return a.openReflog()
+		}},
 		{i18n.S("添加项目…", "add project…"), "", "project add tjxm", func(a *App) tea.Cmd { return a.pickProjectDirCmd() }},
 		{i18n.S("切换项目…", "switch project…"), "", "project switch qhxm", func(a *App) tea.Cmd {
 			a.openProjectPicker()

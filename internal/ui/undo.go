@@ -37,15 +37,57 @@ func (a *App) undoLastOp() tea.Cmd {
 	}
 	e := a.undoStack[len(a.undoStack)-1]
 	a.confirm(fmt.Sprintf(i18n.S("撤销：%s", "undo: %s"), e.name),
-		fmt.Sprintf(i18n.S("将 reset --hard 回到 %s，会丢弃当前未提交改动", "reset --hard to %s (discards uncommitted changes)"), shortSHA(e.head)),
+		fmt.Sprintf(i18n.S("将 reset --hard 回到 %s；当前未提交改动会自动备份到 stash", "reset --hard to %s; current uncommitted changes are backed up to stash"), shortSHA(e.head)),
 		"git reset --hard "+shortSHA(e.head), true, func(a *App) tea.Cmd {
 			a.undoStack = a.undoStack[:len(a.undoStack)-1]
-			a.undoSuppress = true
-			cmd := a.runOp("reset --hard "+shortSHA(e.head), func(ctx context.Context) (string, error) {
-				return a.svc.RunGitArgs(ctx, []string{"reset", "--hard", e.head})
-			})
-			a.undoSuppress = false
-			return cmd
+			return a.backupAndReset(e.head, "undo "+e.name)
 		})
 	return nil
+}
+
+// backupAndReset 先把未提交改动备份到 stash，再 reset --hard 到指定提交。
+func (a *App) backupAndReset(hash, name string) tea.Cmd {
+	dirty := a.status.Dirty()
+	a.undoSuppress = true
+	cmd := a.runOp(name, func(ctx context.Context) (string, error) {
+		if dirty {
+			out, err := a.svc.RunGitArgs(ctx, []string{"stash", "create"})
+			if err != nil {
+				return "", err
+			}
+			if h := strings.TrimSpace(out); h != "" {
+				if _, err := a.svc.RunGitArgs(ctx, []string{"stash", "store", "-m", "gitc undo backup", h}); err != nil {
+					return "", err
+				}
+			}
+		}
+		return a.svc.RunGitArgs(ctx, []string{"reset", "--hard", hash})
+	})
+	a.undoSuppress = false
+	return cmd
+}
+
+// reflogMsg 是读取到的 reflog 记录。
+type reflogMsg struct {
+	lines []string
+	err   error
+}
+
+// openReflog 读取最近 20 条 reflog，供选择回退。
+func (a *App) openReflog() tea.Cmd {
+	svc := a.svc
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), readTimeout)
+		defer cancel()
+		out, err := svc.RunGitArgs(ctx, []string{"reflog", "-n", "20", "--format=%h %gs"})
+		var lines []string
+		if err == nil {
+			for _, l := range strings.Split(strings.TrimSpace(out), "\n") {
+				if strings.TrimSpace(l) != "" {
+					lines = append(lines, l)
+				}
+			}
+		}
+		return reflogMsg{lines: lines, err: err}
+	}
 }

@@ -418,6 +418,37 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case reflogMsg:
+		if m.err != nil {
+			a.setToast(firstLine(m.err.Error()), true)
+			return a, nil
+		}
+		if len(m.lines) == 0 {
+			a.setToast(i18n.S("没有 reflog 记录", "no reflog entries"), false)
+			return a, nil
+		}
+		choices := make([]choice, 0, len(m.lines))
+		for _, line := range m.lines {
+			fields := strings.Fields(line)
+			if len(fields) == 0 {
+				continue
+			}
+			h := fields[0]
+			choices = append(choices, choice{
+				label: truncate(line, 60),
+				action: func(a *App) tea.Cmd {
+					a.confirm(i18n.S("回到 "+shortSHA(h), "reset to "+shortSHA(h)),
+						i18n.S("将 reset --hard 到该记录；未提交改动会先备份到 stash", "reset --hard to this entry; uncommitted changes are backed up first"),
+						"git reset --hard "+shortSHA(h), true, func(a *App) tea.Cmd {
+							return a.backupAndReset(h, "reset --hard "+shortSHA(h))
+						})
+					return nil
+				},
+			})
+		}
+		a.choose(i18n.S("最近的 reflog（选择要回到的记录）", "recent reflog (choose an entry)"), choices)
+		return a, nil
+
 	case updateCheckMsg:
 		if m.err == nil && m.newer && m.tag != "" {
 			a.latestVersion = m.tag

@@ -881,3 +881,17 @@ func TestStageHunkBuildsPatch(t *testing.T) {
 		t.Fatal("stageHunk 应进入 busy")
 	}
 }
+
+// TestReflogMenu reflog 记录以菜单展示，选择后弹确认。
+func TestReflogMenu(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.Update(reflogMsg{lines: []string{"abc1234 HEAD@{0}: commit: test", "def5678 HEAD@{1}: reset: moving"}})
+	if a.modal == nil || a.modal.kind != modalChoice || len(a.modal.choices) != 2 {
+		t.Fatalf("reflog 菜单未正确打开")
+	}
+	_ = a.modal.choices[0].action(a)
+	if a.modal == nil || a.modal.kind != modalConfirm {
+		t.Fatal("reflog 选择应弹出确认")
+	}
+}
