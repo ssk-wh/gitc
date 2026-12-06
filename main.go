@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"github.com/ssk-wh/gitc/internal/config"
 	"github.com/ssk-wh/gitc/internal/git"
 	"github.com/ssk-wh/gitc/internal/i18n"
+	"github.com/ssk-wh/gitc/internal/stats"
 	"github.com/ssk-wh/gitc/internal/ui"
 	"github.com/ssk-wh/gitc/internal/update"
 )
@@ -35,6 +37,8 @@ func main() {
 	showVersion := flag.Bool("version", false, "显示版本")
 	doUpdate := flag.Bool("update", false, "检测并安装最新版本")
 	check := flag.Bool("check", false, "输出仓库摘要后退出（headless）")
+	showStats := flag.Bool("stats", false, "显示本地使用统计（不上传）")
+	exportStats := flag.Bool("export-stats", false, "导出本地统计 JSON（脱敏）")
 	flag.Usage = usage
 	flag.Parse()
 
@@ -57,6 +61,21 @@ func main() {
 	i18n.Set(i18n.Detect())
 	if *lang != "" {
 		i18n.Set(*lang)
+	}
+
+	if *showStats || *exportStats {
+		sum := stats.Summarize(stats.Load())
+		if *exportStats {
+			b, err := json.MarshalIndent(sum, "", "  ")
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "gitc:", err)
+				os.Exit(1)
+			}
+			fmt.Println(string(b))
+			return
+		}
+		printStats(sum)
+		return
 	}
 
 	repo, err := git.Open(*dir)
@@ -102,6 +121,20 @@ func main() {
 	}
 }
 
+// printStats 输出本地统计摘要（仅本机，不上传）。
+func printStats(s stats.Summary) {
+	fmt.Println(i18n.S("gitc 本地使用统计（仅本机，不上传）", "gitc local usage stats (local only, never uploaded)"))
+	if s.Total == 0 {
+		fmt.Println(i18n.S("暂无记录", "no events yet"))
+		return
+	}
+	fmt.Printf("%s: %s\n", i18n.S("记录时间", "since"), s.First.Format("2006-01-02"))
+	fmt.Printf("%s: %d\n", i18n.S("事件总数", "total events"), s.Total)
+	for _, n := range s.Names() {
+		fmt.Printf("  %-14s %6d  %s\n", n, s.Counts[n], s.Last[n].Format("2006-01-02 15:04"))
+	}
+}
+
 func usage() {
 	fmt.Fprintf(os.Stderr, `gitc %s — 终端交互式 Git 客户端
 
@@ -112,6 +145,8 @@ func usage() {
   --lang <l>     界面语言：zh / en（默认跟随 LANG）
   --theme <名>   主题：default / light / ocean / forest / fire / rose / high-contrast（覆盖配置）
   --check        输出仓库摘要后退出（供 CI/脚本使用）
+  --stats        显示本地使用统计（仅本机、不上传）
+  --export-stats 导出本地统计 JSON（脱敏，可自愿附到 issue）
   --update       检测并安装最新版本
   --version      显示版本
 `, displayVersion())

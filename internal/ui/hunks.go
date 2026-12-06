@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/ssk-wh/gitc/internal/i18n"
+	"github.com/ssk-wh/gitc/internal/stats"
 )
 
 // hunkRange 是 unified diff 中一个 hunk 的行范围 [start, end)（含 @@ 行）。
@@ -108,6 +109,7 @@ func (a *App) stageHunk() tea.Cmd {
 		return nil
 	}
 	path := f.path
+	stats.Record("hunk_stage", 0, true)
 	return a.runOp("apply --cached "+path, func(ctx context.Context) (string, error) {
 		return a.svc.ApplyPatch(ctx, patch)
 	})

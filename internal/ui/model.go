@@ -19,6 +19,7 @@ import (
 	"github.com/ssk-wh/gitc/internal/i18n"
 	"github.com/ssk-wh/gitc/internal/platform"
 	"github.com/ssk-wh/gitc/internal/sanitize"
+	"github.com/ssk-wh/gitc/internal/stats"
 )
 
 // Pane 是当前焦点。
@@ -481,6 +482,7 @@ func (a *App) Msgs() <-chan tea.Msg { return a.msgs }
 
 // Init 启动首屏加载。
 func (a *App) Init() tea.Cmd {
+	stats.Record("start", 0, true)
 	cmds := []tea.Cmd{a.refreshCmd(true), a.reloadLogCmd(), a.checkUpdateCmd(), a.loadProjectBranchesCmd(), a.loadWorktreesCmd(), autoRefreshTickCmd()}
 	if !a.tipDone {
 		cmds = append(cmds, tipShowCmd(a.tipGen, randomTipDelay(tipInitialMin, tipInitialMax)))

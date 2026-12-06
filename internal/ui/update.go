@@ -19,6 +19,7 @@ import (
 	"github.com/ssk-wh/gitc/internal/i18n"
 	"github.com/ssk-wh/gitc/internal/platform"
 	"github.com/ssk-wh/gitc/internal/sanitize"
+	"github.com/ssk-wh/gitc/internal/stats"
 )
 
 // progressMsg 是一条实时进度（fetch/push/pull）。
@@ -328,6 +329,12 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			a.setToast(msg, true)
 		} else {
+			switch {
+			case strings.HasPrefix(m.name, "commit"):
+				stats.Record("commit", 0, true)
+			case strings.HasPrefix(m.name, "push"):
+				stats.Record("push", 0, true)
+			}
 			a.setToast(i18n.S("完成: ", "done: ")+m.name, false)
 		}
 		cmds := []tea.Cmd{a.refreshCmd(false), a.reloadLogCmd()}

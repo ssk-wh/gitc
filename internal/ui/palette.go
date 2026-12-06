@@ -7,6 +7,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/ssk-wh/gitc/internal/i18n"
+	"github.com/ssk-wh/gitc/internal/stats"
 )
 
 // paletteCommand 是命令面板中的一条命令。
@@ -180,6 +181,7 @@ func (a *App) filteredPalette() []paletteCommand {
 // openCommandPalette 打开命令面板（Ctrl+P）。
 func (a *App) openCommandPalette() {
 	a.modalHover = 0
+	stats.Record("palette", 0, true)
 	ti := newTextInput(i18n.S("输入命令关键词", "search commands"))
 	a.modal = &modal{kind: modalCommand, title: i18n.S("命令面板", "Command palette"), input: ti, hover: -1}
 }

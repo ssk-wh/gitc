@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 
 	"github.com/ssk-wh/gitc/internal/i18n"
+	"github.com/ssk-wh/gitc/internal/stats"
 )
 
 // undoEntry 是一次可撤销操作前的快照。
@@ -50,6 +51,7 @@ func (a *App) undoLastOp() tea.Cmd {
 	a.confirm(fmt.Sprintf(i18n.S("撤销：%s", "undo: %s"), e.name),
 		fmt.Sprintf(i18n.S("将 reset --hard 回到 %s；当前未提交改动会自动备份到 stash", "reset --hard to %s; current uncommitted changes are backed up to stash"), shortSHA(e.head)),
 		"git reset --hard "+shortSHA(e.head), true, func(a *App) tea.Cmd {
+			stats.Record("undo", 0, true)
 			a.undoStack = a.undoStack[:len(a.undoStack)-1]
 			return a.backupAndReset(e.head, e.branch, "undo "+e.name)
 		})
