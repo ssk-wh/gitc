@@ -770,3 +770,28 @@ func TestHealthCheckHealthy(t *testing.T) {
 		t.Fatalf("健康仓库应只有一条提示")
 	}
 }
+
+// TestConflictPanelListsFiles 冲突面板列出全部冲突文件。
+func TestConflictPanelListsFiles(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.Unstaged = []git.FileChange{{Path: "a.go", Unmerged: true}, {Path: "b.go", Unmerged: true}}
+	a.openConflictPanel()
+	if a.modal == nil || a.modal.kind != modalChoice {
+		t.Fatal("冲突面板未打开")
+	}
+	if len(a.modal.choices) != 2 {
+		t.Fatalf("冲突文件数 = %d, want 2", len(a.modal.choices))
+	}
+}
+
+// TestConflictPanelNoConflicts 没有冲突时不打开面板，只提示。
+func TestConflictPanelNoConflicts(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status = git.Status{}
+	a.openConflictPanel()
+	if a.modal != nil {
+		t.Fatal("无冲突时不应打开面板")
+	}
+}
