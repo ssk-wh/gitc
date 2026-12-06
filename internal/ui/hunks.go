@@ -92,11 +92,8 @@ func (a *App) stageHunk() tea.Cmd {
 		return nil
 	}
 	f := a.content.entry
-	if f.path == "" {
-		return nil
-	}
-	if f.staged || f.untracked || strings.HasSuffix(f.path, "/") {
-		a.setToast(i18n.S("该文件没有可暂存的 hunk", "no unstaged hunk in this file"), false)
+	if f.path == "" || f.untracked || strings.HasSuffix(f.path, "/") {
+		a.setToast(i18n.S("该文件没有可处理的 hunk", "no hunk in this file"), false)
 		return nil
 	}
 	if a.hunkIdx < 0 || a.hunkIdx >= len(a.contentHunks) {
@@ -109,6 +106,12 @@ func (a *App) stageHunk() tea.Cmd {
 		return nil
 	}
 	path := f.path
+	if f.staged {
+		stats.Record("hunk_unstage", 0, true)
+		return a.runOp("apply --cached -R "+path, func(ctx context.Context) (string, error) {
+			return a.svc.ApplyPatchReverse(ctx, patch)
+		})
+	}
 	stats.Record("hunk_stage", 0, true)
 	return a.runOp("apply --cached "+path, func(ctx context.Context) (string, error) {
 		return a.svc.ApplyPatch(ctx, patch)
@@ -118,6 +121,6 @@ func (a *App) stageHunk() tea.Cmd {
 // contentHunkActive 表示当前内容区是否支持 hunk 暂存。
 func (a *App) contentHunkActive() bool {
 	f := a.content.entry
-	return a.content.working && f.path != "" && !f.staged && !f.untracked &&
+	return a.content.working && f.path != "" && !f.untracked &&
 		!strings.HasSuffix(f.path, "/") && len(a.contentHunks) > 0
 }

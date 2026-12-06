@@ -1509,6 +1509,9 @@ func (a *App) contextHints() string {
 		return i18n.S("↑↓ 切换文件  ⏎ 内容区  space 暂存  d 丢弃  b 菜单", "↑↓ files  ⏎ content  space stage  d discard  b menu")
 	case PaneContent:
 		if a.contentHunkActive() {
+			if a.content.entry.staged {
+				return i18n.S("↑↓ 滚动  [ ] 切换 hunk  s 取消暂存 hunk  b 菜单", "↑↓ scroll  [ ] hunk  s unstage hunk  b menu")
+			}
 			return i18n.S("↑↓ 滚动  [ ] 切换 hunk  s 暂存 hunk  b 菜单", "↑↓ scroll  [ ] hunk  s stage hunk  b menu")
 		}
 		return i18n.S("↑↓ 滚动  PgUp/PgDn 翻页  / 搜索  Tab 切区  b 菜单", "↑↓ scroll  PgUp/PgDn page  / search  Tab switch  b menu")

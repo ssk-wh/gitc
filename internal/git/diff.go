@@ -158,6 +158,19 @@ func (r *Repo) ApplyPatch(ctx context.Context, patch string) (string, error) {
 	return out.String(), nil
 }
 
+// ApplyPatchReverse 反向应用补丁到索引区（取消暂存 hunk）。
+func (r *Repo) ApplyPatchReverse(ctx context.Context, patch string) (string, error) {
+	c := r.cmd(ctx, false, "apply", "--cached", "-R", "--whitespace=nowarn", "-")
+	c.Stdin = strings.NewReader(patch)
+	var out strings.Builder
+	c.Stdout = &out
+	c.Stderr = &out
+	if err := c.Run(); err != nil {
+		return out.String(), &GitError{Args: []string{"apply", "--cached", "-R"}, Err: err}
+	}
+	return out.String(), nil
+}
+
 // RevParse 解析引用的提交 sha。
 func (r *Repo) RevParse(ctx context.Context, ref string) (string, error) {
 	out, err := r.run(ctx, true, "rev-parse", "--verify", ref+"^{commit}")

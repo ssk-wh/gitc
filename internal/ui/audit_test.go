@@ -882,6 +882,24 @@ func TestStageHunkBuildsPatch(t *testing.T) {
 	}
 }
 
+// TestStageHunkUnstagesStagedFile 已暂存文件的 hunk 操作走反向补丁。
+func TestStageHunkUnstagesStagedFile(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.OID = "abc"
+	raw := "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+A\n"
+	a.contentRawDiff = raw
+	a.content = detailModel{working: true, entry: fileEntry{path: "a.txt", staged: true}, lines: splitDiffLines(raw)}
+	a.contentHunks = parseHunks(splitDiffLines(raw))
+	a.hunkIdx = 0
+	if cmd := a.stageHunk(); cmd == nil {
+		t.Fatal("stageHunk 应返回命令")
+	}
+	if !strings.Contains(a.taskName, "-R") {
+		t.Fatalf("已暂存文件应走反向补丁，taskName = %q", a.taskName)
+	}
+}
+
 // TestReflogMenu reflog 记录以菜单展示，选择后弹确认。
 func TestReflogMenu(t *testing.T) {
 	a, _ := newFakeApp(t)

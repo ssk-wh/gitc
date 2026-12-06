@@ -690,3 +690,25 @@ func TestApplyPatchStagesHunk(t *testing.T) {
 		t.Fatalf("工作区其余改动丢失: %q", unstaged)
 	}
 }
+
+// TestApplyPatchReverseUnstagesHunk 反向应用补丁可以取消暂存 hunk。
+func TestApplyPatchReverseUnstagesHunk(t *testing.T) {
+	_, dir := newTestRepo(t)
+	commitFile(t, dir, "a.txt", "1\n2\n3\n", "init")
+	writeFile(t, dir, "a.txt", "1\nX\n3\n")
+	r := mustRepo(t, dir)
+	ctx := context.Background()
+	patch := "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,3 +1,3 @@\n 1\n-2\n+X\n 3\n"
+	if _, err := r.ApplyPatch(ctx, patch); err != nil {
+		t.Fatal(err)
+	}
+	if staged, _ := r.WorkingDiff(ctx, "a.txt", true, false); !strings.Contains(staged, "+X") {
+		t.Fatalf("hunk 未暂存: %q", staged)
+	}
+	if _, err := r.ApplyPatchReverse(ctx, patch); err != nil {
+		t.Fatal(err)
+	}
+	if staged, _ := r.WorkingDiff(ctx, "a.txt", true, false); strings.TrimSpace(staged) != "" {
+		t.Fatalf("取消暂存后 index 仍有差异: %q", staged)
+	}
+}

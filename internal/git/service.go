@@ -25,6 +25,8 @@ type Service interface {
 	WorkingDiff(ctx context.Context, path string, staged, untracked bool) (string, error)
 	// ApplyPatch 把 unified diff 应用到索引区（按 hunk 暂存）。
 	ApplyPatch(ctx context.Context, patch string) (string, error)
+	// ApplyPatchReverse 反向应用补丁到索引区（取消暂存 hunk）。
+	ApplyPatchReverse(ctx context.Context, patch string) (string, error)
 
 	Checkout(ctx context.Context, ref string) (string, error)
 	CheckoutRemoteBranch(ctx context.Context, remoteRef string) (string, error)

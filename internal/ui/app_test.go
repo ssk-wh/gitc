@@ -235,6 +235,12 @@ func (f *fakeSvc) AbortOperation(ctx context.Context, kind string) (string, erro
 	return f.record("abort:" + kind)
 }
 func (f *fakeSvc) ApplyPatch(ctx context.Context, patch string) (string, error) {
+	f.calls = append(f.calls, "apply")
+	return "", nil
+}
+
+func (f *fakeSvc) ApplyPatchReverse(ctx context.Context, patch string) (string, error) {
+	f.calls = append(f.calls, "apply-reverse")
 	return "", nil
 }
 
