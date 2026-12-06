@@ -418,6 +418,46 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case dashboardMsg:
+		if m.err != nil {
+			a.setToast(firstLine(m.err.Error()), true)
+			return a, nil
+		}
+		if len(m.rows) == 0 {
+			a.setToast(i18n.S("没有项目", "no projects"), false)
+			return a, nil
+		}
+		choices := make([]choice, 0, len(m.rows))
+		for _, r := range m.rows {
+			desc := sanitize.Line(r.branch)
+			if r.err != "" {
+				desc = i18n.S("无法读取", "failed to read")
+			} else {
+				if r.ahead > 0 {
+					desc += fmt.Sprintf("  ↑%d", r.ahead)
+				}
+				if r.behind > 0 {
+					desc += fmt.Sprintf("  ↓%d", r.behind)
+				}
+				if r.dirty > 0 {
+					desc += fmt.Sprintf("  ~%d", r.dirty)
+				}
+			}
+			path := r.path
+			choices = append(choices, choice{
+				label: sanitize.Line(r.name),
+				desc:  desc,
+				action: func(a *App) tea.Cmd {
+					if idx := a.projectIndex(path); idx >= 0 {
+						return a.switchProject(idx)
+					}
+					return nil
+				},
+			})
+		}
+		a.choose(i18n.S("多仓库概览（选择切换）", "repositories (select to switch)"), choices)
+		return a, nil
+
 	case reflogMsg:
 		if m.err != nil {
 			a.setToast(firstLine(m.err.Error()), true)

@@ -895,3 +895,19 @@ func TestReflogMenu(t *testing.T) {
 		t.Fatal("reflog 选择应弹出确认")
 	}
 }
+
+// TestDashboardMenu 多仓库概览展示 ahead/behind/dirty，并可切换项目。
+func TestDashboardMenu(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.Update(dashboardMsg{rows: []dashboardRow{
+		{name: "gitc", path: "/tmp/a", branch: "main", ahead: 2, dirty: 3},
+		{name: "other", path: "/tmp/b", branch: "dev", behind: 1},
+	}})
+	if a.modal == nil || a.modal.kind != modalChoice || len(a.modal.choices) != 2 {
+		t.Fatalf("概览菜单未正确打开")
+	}
+	if !strings.Contains(a.modal.choices[0].desc, "↑2") {
+		t.Fatalf("概览描述缺少 ahead: %q", a.modal.choices[0].desc)
+	}
+}

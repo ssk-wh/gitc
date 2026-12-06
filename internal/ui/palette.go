@@ -138,6 +138,9 @@ func (a *App) paletteCommands() []paletteCommand {
 		{i18n.S("仓库健康检查…", "repository health…"), "", "health check jk", func(a *App) tea.Cmd {
 			return a.openHealthCheckCmd()
 		}},
+		{i18n.S("多仓库概览…", "repositories overview…"), "", "dashboard projects dck", func(a *App) tea.Cmd {
+			return a.openDashboard()
+		}},
 		{i18n.S("检查更新", "check for updates"), "", "update check jcgx", func(a *App) tea.Cmd {
 			if cmd := a.checkUpdateCmd(); cmd != nil {
 				return cmd
