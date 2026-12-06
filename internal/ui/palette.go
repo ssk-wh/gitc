@@ -181,7 +181,7 @@ func (a *App) filteredPalette() []paletteCommand {
 func (a *App) openCommandPalette() {
 	a.modalHover = 0
 	ti := newTextInput(i18n.S("输入命令关键词", "search commands"))
-	a.modal = &modal{kind: modalCommand, title: i18n.S("命令面板", "Command palette"), input: ti}
+	a.modal = &modal{kind: modalCommand, title: i18n.S("命令面板", "Command palette"), input: ti, hover: -1}
 }
 
 // runPaletteCommand 关闭面板并执行命令。

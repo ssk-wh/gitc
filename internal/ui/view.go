@@ -2089,6 +2089,8 @@ func (a *App) modalBoxLines() []string {
 			if i == m.sel {
 				marker = "› "
 				style = styleSel
+			} else if i == m.hover {
+				style = styleRowHover
 			} else if cmds[i].isDanger() {
 				style = styleBad
 			} else if cmds[i].disabled(a) {
@@ -2110,7 +2112,28 @@ func (a *App) modalBoxLines() []string {
 		box = styleBoxBad
 	}
 	rendered := box.Width(w).Render(body.String())
-	return strings.Split(rendered, string(rune(10)))
+	lines := strings.Split(rendered, string(rune(10)))
+	if m.kind == modalCommand {
+		cmds := a.filteredPalette()
+		rows := paletteVisibleRows(a.height)
+		if len(cmds) > rows {
+			boxW := 0
+			for _, l := range lines {
+				if lw := strWidth(l); lw > boxW {
+					boxW = lw
+				}
+			}
+			if start, thumb, ok := scrollThumb(m.listOff, len(cmds), rows, rows); ok {
+				for i := 0; i < thumb; i++ {
+					idx := 6 + start + i
+					if idx > 0 && idx < len(lines)-1 {
+						lines[idx] = replaceCellStyled(lines[idx], boxW-2, styleAccent.Render("┃"))
+					}
+				}
+			}
+		}
+	}
+	return lines
 }
 
 // wrapText 简单按显示宽度换行（适配中文）。

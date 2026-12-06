@@ -1773,7 +1773,7 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		default:
 			var cmd tea.Cmd
 			m.input, cmd = m.input.Update(k)
-			m.sel, m.listOff = 0, 0
+			m.sel, m.listOff, m.hover = 0, 0, -1
 			return a, cmd
 		}
 		return a, nil
@@ -2151,8 +2151,11 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 		if a.modal.kind == modalCommand {
 			switch {
 			case m.Action == tea.MouseActionMotion:
+				// 悬停只做视觉高亮，不改变键盘选中的命令。
 				if idx, ok := a.paletteIndexAt(m.X, m.Y); ok {
-					a.modal.sel = idx
+					a.modal.hover = idx
+				} else {
+					a.modal.hover = -1
 				}
 				return a, nil
 			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft:

@@ -86,6 +86,7 @@ type modal struct {
 
 	choices []choice
 	sel     int
+	hover   int // 命令面板鼠标悬停行（-1 表示无），不改变选中
 
 	// 目录选择框状态
 	dir     string

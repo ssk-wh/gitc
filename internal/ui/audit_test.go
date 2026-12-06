@@ -918,6 +918,61 @@ func TestUndoableOpFiltering(t *testing.T) {
 	}
 }
 
+// TestCommandPaletteHoverKeepsSelection 命令面板悬停只高亮，不改变选中。
+func TestCommandPaletteHoverKeepsSelection(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.openCommandPalette()
+	a.modal.sel = 0
+	lines := a.modalBoxLines()
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	a.Update(tea.MouseMsg{X: x0 + 3, Y: y0 + 2 + 4 + 1, Action: tea.MouseActionMotion})
+	if a.modal.sel != 0 {
+		t.Fatalf("hover 改变了选中: %d", a.modal.sel)
+	}
+	if a.modal.hover != 1 {
+		t.Fatalf("hover = %d, want 1", a.modal.hover)
+	}
+}
+
+// TestCommandPaletteScrollbar 命令超过可见行时显示滚动条，并随滚动下移。
+func TestCommandPaletteScrollbar(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.openCommandPalette()
+	first := -1
+	for i, l := range a.modalBoxLines() {
+		if strings.Contains(ansi.Strip(l), "┃") {
+			first = i
+			break
+		}
+	}
+	if first < 0 {
+		t.Fatal("命令面板缺少滚动条")
+	}
+	cmds := a.filteredPalette()
+	rows := paletteVisibleRows(a.height)
+	a.modal.sel = len(cmds) - 1
+	a.modal.listOff = len(cmds) - rows
+	second := -1
+	for i, l := range a.modalBoxLines() {
+		if strings.Contains(ansi.Strip(l), "┃") {
+			second = i
+			break
+		}
+	}
+	if second <= first {
+		t.Fatalf("滚动条未随滚动下移: %d -> %d", first, second)
+	}
+}
+
 // TestDashboardMenu 多仓库概览展示 ahead/behind/dirty，并可切换项目。
 func TestDashboardMenu(t *testing.T) {
 	a, _ := newFakeApp(t)
