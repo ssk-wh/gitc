@@ -311,23 +311,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if errors.Is(m.err, context.Canceled) {
 			a.setToast(i18n.S("已取消", "cancelled"), false)
 		} else if m.err != nil {
-			msg := firstLine(m.err.Error())
-			lower := strings.ToLower(m.err.Error())
-			switch {
-			case strings.Contains(lower, "non-fast-forward"), strings.Contains(lower, "fetch first"), strings.Contains(lower, "rejected"):
-				msg += i18n.S(" — 建议先按 p 拉取", " — try pulling first (p)")
-			case strings.Contains(lower, "no upstream"), strings.Contains(lower, "has no upstream branch"):
-				msg += i18n.S(" — 按 P 推送并设置上游", " — press P to push and set upstream")
-			case strings.Contains(lower, "index.lock"):
-				msg += i18n.S(" — 有 git 进程占用，检查 .git/index.lock", " — .git/index.lock is held by another process")
-			case strings.Contains(lower, "already checked out at"):
-				msg += i18n.S(" — 该分支已在其他工作树检出，不能重复检出", " — branch is already checked out in another worktree")
-			case strings.Contains(lower, "locked worktree"), strings.Contains(lower, "is locked"):
-				msg += i18n.S(" — 该 worktree 已锁定，请先在右键菜单解锁", " — worktree is locked; unlock it first")
-			case strings.Contains(lower, "conflict"), strings.Contains(lower, "resolve all conflicts"):
-				msg += i18n.S(" — 按 M 处理冲突", " — press M to resolve")
-			}
-			a.setToast(msg, true)
+			a.setToast(firstLine(m.err.Error())+errorHint(m.err.Error()), true)
 		} else {
 			switch {
 			case strings.HasPrefix(m.name, "commit"):

@@ -936,6 +936,27 @@ func TestPaletteCommitCommandsRequireSelection(t *testing.T) {
 	}
 }
 
+// TestErrorHint 常见 Git 错误应有可执行提示。
+func TestErrorHint(t *testing.T) {
+	for _, msg := range []string{
+		"Please tell me who you are",
+		"fatal: refusing to merge unrelated histories",
+		"Authentication failed for 'https://example.com'",
+		"fatal: detected dubious ownership in repository",
+		"remote: error: GH006: Protected branch update failed",
+		"SSL certificate problem: unable to get local issuer certificate",
+		"fatal: Unable to create '.git/index.lock': File exists",
+		"error: Your local changes would be overwritten",
+	} {
+		if errorHint(msg) == "" {
+			t.Errorf("errorHint(%q) 为空", msg)
+		}
+	}
+	if errorHint("some unknown failure") != "" {
+		t.Fatal("未知错误不应产生提示")
+	}
+}
+
 // TestReflogMenu reflog 记录以菜单展示，选择后弹确认。
 func TestReflogMenu(t *testing.T) {
 	a, _ := newFakeApp(t)
