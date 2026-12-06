@@ -900,6 +900,42 @@ func TestStageHunkUnstagesStagedFile(t *testing.T) {
 	}
 }
 
+// TestPaletteBranchPicker 命令面板的分支选择器只列本地分支。
+func TestPaletteBranchPicker(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.refs = []git.Ref{
+		{Name: "main", Kind: git.RefLocal, Target: "aaa", Head: true},
+		{Name: "feature/x", Kind: git.RefLocal, Target: "bbb"},
+		{Name: "origin/main", Kind: git.RefRemote, Target: "aaa"},
+	}
+	a.paletteBranchPicker("pick", func(a *App, r git.Ref) tea.Cmd { return nil })
+	if a.modal == nil || a.modal.kind != modalChoice || len(a.modal.choices) != 2 {
+		t.Fatalf("分支选择器未正确打开")
+	}
+}
+
+// TestPaletteCommitCommandsRequireSelection 依赖选中提交的命令在未选中时置灰。
+func TestPaletteCommitCommandsRequireSelection(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.Untracked = []git.FileChange{{Path: "x", Untracked: true}}
+	a.graphSel = 0
+	a.clampSelection()
+	found := false
+	for _, c := range a.filteredPalette() {
+		if strings.Contains(c.alias, "cherry-pick") {
+			found = true
+			if !c.disabled(a) {
+				t.Fatal("cherry-pick 在未选中提交时应置灰")
+			}
+		}
+	}
+	if !found {
+		t.Fatal("未找到 cherry-pick 命令")
+	}
+}
+
 // TestReflogMenu reflog 记录以菜单展示，选择后弹确认。
 func TestReflogMenu(t *testing.T) {
 	a, _ := newFakeApp(t)

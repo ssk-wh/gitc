@@ -6,6 +6,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/ssk-wh/gitc/internal/git"
 	"github.com/ssk-wh/gitc/internal/i18n"
 	"github.com/ssk-wh/gitc/internal/stats"
 )
@@ -20,7 +21,8 @@ type paletteCommand struct {
 
 // requiresCommit 表示该命令需要在提交区选中一个提交。
 func (c paletteCommand) requiresCommit() bool {
-	return c.keys == "y" || c.keys == "t" || strings.Contains(c.alias, "copy")
+	return c.keys == "y" || c.keys == "t" || strings.Contains(c.alias, "copy") ||
+		strings.Contains(c.alias, "cherry-pick") || strings.Contains(c.alias, "revert")
 }
 
 // disabled 表示当前上下文不满足执行条件。
@@ -113,6 +115,54 @@ func (a *App) paletteCommands() []paletteCommand {
 			a.discardAllPrompt()
 			return nil
 		}},
+		{i18n.S("检出分支…", "checkout branch…"), "", "checkout branch jc", func(a *App) tea.Cmd {
+			a.paletteBranchPicker(i18n.S("检出分支", "checkout branch"), func(a *App, r git.Ref) tea.Cmd {
+				return a.runOp("checkout "+r.Name, func(ctx context.Context) (string, error) {
+					return a.svc.Checkout(ctx, r.Name)
+				})
+			})
+			return nil
+		}},
+		{i18n.S("合并分支到当前…", "merge branch into current…"), "", "merge branch hb", func(a *App) tea.Cmd {
+			a.paletteBranchPicker(i18n.S("合并到当前分支", "merge into current"), func(a *App, r git.Ref) tea.Cmd {
+				a.mergePrompt(r)
+				return nil
+			})
+			return nil
+		}},
+		{i18n.S("rebase 到分支…", "rebase onto branch…"), "", "rebase branch", func(a *App) tea.Cmd {
+			a.paletteBranchPicker(i18n.S("rebase 到分支", "rebase onto branch"), func(a *App, r git.Ref) tea.Cmd {
+				a.rebasePrompt(r)
+				return nil
+			})
+			return nil
+		}},
+		{i18n.S("cherry-pick 选中提交…", "cherry-pick selected commit…"), "", "cherry-pick pick", func(a *App) tea.Cmd {
+			c := a.selectedCommit()
+			if c == nil {
+				a.setToast(i18n.S("请先在提交区选中一个提交", "select a commit first"), true)
+				return nil
+			}
+			a.confirm(i18n.S("摘取提交 "+c.Short, "cherry-pick "+c.Short), "", "git cherry-pick "+c.Short, false, func(a *App) tea.Cmd {
+				return a.runOp("cherry-pick", func(ctx context.Context) (string, error) {
+					return a.svc.CherryPick(ctx, c.Hash)
+				})
+			})
+			return nil
+		}},
+		{i18n.S("revert 选中提交…", "revert selected commit…"), "", "revert undo", func(a *App) tea.Cmd {
+			c := a.selectedCommit()
+			if c == nil {
+				a.setToast(i18n.S("请先在提交区选中一个提交", "select a commit first"), true)
+				return nil
+			}
+			a.confirm(i18n.S("撤销提交 "+c.Short, "revert "+c.Short), "", "git revert "+c.Short, false, func(a *App) tea.Cmd {
+				return a.runOp("revert", func(ctx context.Context) (string, error) {
+					return a.svc.Revert(ctx, c.Hash)
+				})
+			})
+			return nil
+		}},
 		{i18n.S("撤销上一次操作…", "undo last action…"), "", "undo cz", func(a *App) tea.Cmd {
 			return a.undoLastOp()
 		}},
@@ -198,6 +248,32 @@ func (a *App) runPaletteCommand(c paletteCommand) tea.Cmd {
 		return c.run(a)
 	}
 	return nil
+}
+
+// paletteBranchPicker 列出本地分支供命令面板使用。
+func (a *App) paletteBranchPicker(title string, run func(*App, git.Ref) tea.Cmd) {
+	refs := make([]git.Ref, 0, len(a.refs))
+	for _, r := range a.refs {
+		if r.Kind == git.RefLocal {
+			refs = append(refs, r)
+		}
+	}
+	if len(refs) == 0 {
+		a.setToast(i18n.S("没有本地分支", "no local branches"), false)
+		return
+	}
+	choices := make([]choice, 0, len(refs))
+	for _, r := range refs {
+		ref := r
+		label := ref.Name
+		if ref.Head {
+			label += i18n.S("（当前）", " (current)")
+		}
+		choices = append(choices, choice{label: label, action: func(a *App) tea.Cmd {
+			return run(a, ref)
+		}})
+	}
+	a.choose(title, choices)
 }
 
 // openThemePicker 列出全部内置主题供选择。
