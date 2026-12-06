@@ -316,6 +316,8 @@ type App struct {
 	toastGen        int
 	toastTTL        time.Duration
 	toastPersistent bool
+	undoStack       []undoEntry
+	undoSuppress    bool
 	selHash         string
 	quit            bool
 

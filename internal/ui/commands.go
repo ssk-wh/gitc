@@ -365,6 +365,12 @@ func (a *App) runOp(name string, fn func(ctx context.Context) (string, error)) t
 	if a.busy {
 		return a.busyToast()
 	}
+	if !a.undoSuppress && isUndoableOp(name) && a.status.OID != "" {
+		a.undoStack = append(a.undoStack, undoEntry{head: a.status.OID, branch: a.status.Branch, name: name, at: time.Now()})
+		if len(a.undoStack) > 20 {
+			a.undoStack = a.undoStack[len(a.undoStack)-20:]
+		}
+	}
 	a.busy = true
 	a.opID++
 	id := a.opID

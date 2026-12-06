@@ -112,6 +112,9 @@ func (a *App) paletteCommands() []paletteCommand {
 			a.discardAllPrompt()
 			return nil
 		}},
+		{i18n.S("撤销上一次操作…", "undo last action…"), "", "undo cz", func(a *App) tea.Cmd {
+			return a.undoLastOp()
+		}},
 		{i18n.S("添加项目…", "add project…"), "", "project add tjxm", func(a *App) tea.Cmd { return a.pickProjectDirCmd() }},
 		{i18n.S("切换项目…", "switch project…"), "", "project switch qhxm", func(a *App) tea.Cmd {
 			a.openProjectPicker()

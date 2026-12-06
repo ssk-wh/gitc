@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
@@ -793,5 +794,24 @@ func TestConflictPanelNoConflicts(t *testing.T) {
 	a.openConflictPanel()
 	if a.modal != nil {
 		t.Fatal("无冲突时不应打开面板")
+	}
+}
+
+// TestUndoStackAndConfirm 可撤销操作入栈，撤销时弹出确认。
+func TestUndoStackAndConfirm(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.OID = "abcdef1234567890"
+	a.status.Branch = "main"
+	_ = a.runOp("reset --hard abc", func(ctx context.Context) (string, error) { return "", nil })
+	if len(a.undoStack) != 1 {
+		t.Fatalf("undoStack = %d, want 1", len(a.undoStack))
+	}
+	if isUndoableOp("add -A") || !isUndoableOp("checkout x") {
+		t.Fatal("isUndoableOp 判断错误")
+	}
+	_ = a.undoLastOp()
+	if a.modal == nil || a.modal.kind != modalConfirm {
+		t.Fatal("撤销应弹出确认框")
 	}
 }
