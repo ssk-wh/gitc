@@ -663,3 +663,30 @@ func TestStatusExpandsUntrackedDirectory(t *testing.T) {
 		}
 	}
 }
+
+// TestApplyPatchStagesHunk 只暂存指定 hunk，工作区其余改动保持未暂存。
+func TestApplyPatchStagesHunk(t *testing.T) {
+	_, dir := newTestRepo(t)
+	commitFile(t, dir, "a.txt", "1\n2\n3\n", "init")
+	writeFile(t, dir, "a.txt", "1\nX\n3\n4\n")
+	r := mustRepo(t, dir)
+	ctx := context.Background()
+	patch := "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1,3 +1,3 @@\n 1\n-2\n+X\n 3\n"
+	if _, err := r.ApplyPatch(ctx, patch); err != nil {
+		t.Fatal(err)
+	}
+	staged, err := r.WorkingDiff(ctx, "a.txt", true, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(staged, "+X") {
+		t.Fatalf("index 未包含暂存 hunk: %q", staged)
+	}
+	unstaged, err := r.WorkingDiff(ctx, "a.txt", false, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(unstaged, "+4") {
+		t.Fatalf("工作区其余改动丢失: %q", unstaged)
+	}
+}

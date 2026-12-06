@@ -243,18 +243,21 @@ type App struct {
 	sideSelKey string
 
 	// 文件区与内容区
-	files        []fileEntry
-	fileTree     []*fileNode
-	fileRows     []fileRow
-	expanded     map[string]bool
-	fileSel      int
-	fileOff      int
-	filesOwner   string // "work" 或 "c:<sha>"
-	commitBody   string
-	commitAuthor string
-	commitColor  map[string]int
-	branchColor  map[string]int
-	content      detailModel
+	files          []fileEntry
+	fileTree       []*fileNode
+	fileRows       []fileRow
+	expanded       map[string]bool
+	fileSel        int
+	fileOff        int
+	filesOwner     string // "work" 或 "c:<sha>"
+	commitBody     string
+	commitAuthor   string
+	commitColor    map[string]int
+	branchColor    map[string]int
+	content        detailModel
+	contentRawDiff string      // 内容区原始 diff（保留 tab，用于 hunk 暂存）
+	contentHunks   []hunkRange // 内容区 diff 的 hunk 边界
+	hunkIdx        int         // 当前选中的 hunk
 
 	filesGen   int
 	contentGen int

@@ -506,10 +506,16 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.content.err = firstLine(m.err.Error())
 			a.content.lines = nil
 			a.content.retry = "content"
+			a.contentRawDiff = ""
+			a.contentHunks = nil
+			a.hunkIdx = 0
 		} else {
 			a.content.err = ""
 			a.content.lines = buildPlainDiffLines(m.diff)
 			a.content.retry = ""
+			a.contentRawDiff = m.diff
+			a.contentHunks = parseHunks(splitDiffLines(m.diff))
+			a.hunkIdx = 0
 		}
 		a.clampContentScroll()
 		return a, nil
@@ -812,6 +818,18 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 
 // handleContentKey 处理内容区按键。
 func (a *App) handleContentKey(k tea.KeyMsg) (tea.Cmd, bool) {
+	switch k.String() {
+	case "]":
+		a.moveHunk(1)
+		return nil, true
+	case "[":
+		a.moveHunk(-1)
+		return nil, true
+	case "s":
+		if a.contentHunkActive() {
+			return a.stageHunk(), true
+		}
+	}
 	if k.String() == "enter" && a.filesOwner != "work" && a.content.entry.path != "" {
 		sha := strings.TrimPrefix(a.filesOwner, "c:")
 		if sha != "" {

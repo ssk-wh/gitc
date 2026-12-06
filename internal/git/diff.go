@@ -145,6 +145,19 @@ func (r *Repo) WorkingDiff(ctx context.Context, path string, staged, untracked b
 	return r.run(ctx, true, args...)
 }
 
+// ApplyPatch 把 unified diff 应用到索引区（用于按 hunk 暂存）。
+func (r *Repo) ApplyPatch(ctx context.Context, patch string) (string, error) {
+	c := r.cmd(ctx, false, "apply", "--cached", "--whitespace=nowarn", "-")
+	c.Stdin = strings.NewReader(patch)
+	var out strings.Builder
+	c.Stdout = &out
+	c.Stderr = &out
+	if err := c.Run(); err != nil {
+		return out.String(), &GitError{Args: []string{"apply", "--cached"}, Err: err}
+	}
+	return out.String(), nil
+}
+
 // RevParse 解析引用的提交 sha。
 func (r *Repo) RevParse(ctx context.Context, ref string) (string, error) {
 	out, err := r.run(ctx, true, "rev-parse", "--verify", ref+"^{commit}")

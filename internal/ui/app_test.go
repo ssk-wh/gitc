@@ -234,6 +234,10 @@ func (f *fakeSvc) ContinueOperation(ctx context.Context, kind string) (string, e
 func (f *fakeSvc) AbortOperation(ctx context.Context, kind string) (string, error) {
 	return f.record("abort:" + kind)
 }
+func (f *fakeSvc) ApplyPatch(ctx context.Context, patch string) (string, error) {
+	return "", nil
+}
+
 func (f *fakeSvc) RunGitArgs(ctx context.Context, args []string) (string, error) {
 	return f.record("git:" + strings.Join(args, " "))
 }

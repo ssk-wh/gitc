@@ -815,3 +815,69 @@ func TestUndoStackAndConfirm(t *testing.T) {
 		t.Fatal("撤销应弹出确认框")
 	}
 }
+
+// TestParseHunksAndPatch 解析 hunk 边界并构造只含指定 hunk 的补丁。
+func TestParseHunksAndPatch(t *testing.T) {
+	lines := []string{
+		"diff --git a/a.txt b/a.txt",
+		"--- a/a.txt",
+		"+++ b/a.txt",
+		"@@ -1,3 +1,3 @@",
+		" 1",
+		"-2",
+		"+X",
+		" 3",
+		"@@ -10,3 +10,4 @@",
+		" 10",
+		"-11",
+		"+Y",
+		"+12",
+		" 13",
+	}
+	hunks := parseHunks(lines)
+	if len(hunks) != 2 || hunks[0].start != 3 || hunks[1].start != 8 {
+		t.Fatalf("hunks = %+v", hunks)
+	}
+	patch := buildHunkPatch(lines, hunks, 1)
+	if strings.Contains(patch, "+X") || !strings.Contains(patch, "+Y") || !strings.Contains(patch, "@@ -10,3 +10,4 @@") {
+		t.Fatalf("补丁内容错误: %q", patch)
+	}
+}
+
+// TestContentHunkNavigation 内容区 [ ] 切换 hunk。
+func TestContentHunkNavigation(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.pane = PaneContent
+	raw := "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+A\n@@ -10 +10 @@\n-b\n+B\n"
+	a.contentRawDiff = raw
+	a.content = detailModel{working: true, entry: fileEntry{path: "a.txt"}, lines: splitDiffLines(raw)}
+	a.contentHunks = parseHunks(splitDiffLines(raw))
+	a.hunkIdx = 0
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("]")})
+	if a.hunkIdx != 1 {
+		t.Fatalf("hunkIdx = %d, want 1", a.hunkIdx)
+	}
+	a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("[")})
+	if a.hunkIdx != 0 {
+		t.Fatalf("hunkIdx = %d, want 0", a.hunkIdx)
+	}
+}
+
+// TestStageHunkBuildsPatch 按 hunk 暂存时进入操作状态。
+func TestStageHunkBuildsPatch(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.OID = "abc"
+	raw := "diff --git a/a.txt b/a.txt\n--- a/a.txt\n+++ b/a.txt\n@@ -1 +1 @@\n-a\n+A\n"
+	a.contentRawDiff = raw
+	a.content = detailModel{working: true, entry: fileEntry{path: "a.txt"}, lines: splitDiffLines(raw)}
+	a.contentHunks = parseHunks(splitDiffLines(raw))
+	a.hunkIdx = 0
+	if cmd := a.stageHunk(); cmd == nil {
+		t.Fatal("stageHunk 应返回命令")
+	}
+	if !a.busy {
+		t.Fatal("stageHunk 应进入 busy")
+	}
+}

@@ -933,6 +933,9 @@ func (a *App) contentTitle() string {
 	if a.content.loading {
 		title += " …"
 	}
+	if a.contentHunkActive() {
+		title += fmt.Sprintf(i18n.S("  [hunk %d/%d]", "  [hunk %d/%d]"), a.hunkIdx+1, len(a.contentHunks))
+	}
 	return title
 }
 
@@ -1055,8 +1058,16 @@ func (a *App) contentColumnLines(width, height int) []string {
 	if end > len(lines) {
 		end = len(lines)
 	}
-	for _, ln := range lines[a.content.offset:end] {
-		out = append(out, colorizeDiffLine(ln, width))
+	for i, ln := range lines[a.content.offset:end] {
+		abs := a.content.offset + i
+		rendered := colorizeDiffLine(ln, width)
+		if a.content.err == "" && !a.content.loading && a.hunkIdx >= 0 && a.hunkIdx < len(a.contentHunks) {
+			h := a.contentHunks[a.hunkIdx]
+			if abs >= h.start && abs < h.end {
+				rendered = rowStyled(styleRowHover, rendered, width)
+			}
+		}
+		out = append(out, rendered)
 	}
 	for len(out) < height {
 		out = append(out, "")
@@ -1497,6 +1508,9 @@ func (a *App) contextHints() string {
 		}
 		return i18n.S("↑↓ 切换文件  ⏎ 内容区  space 暂存  d 丢弃  b 菜单", "↑↓ files  ⏎ content  space stage  d discard  b menu")
 	case PaneContent:
+		if a.contentHunkActive() {
+			return i18n.S("↑↓ 滚动  [ ] 切换 hunk  s 暂存 hunk  b 菜单", "↑↓ scroll  [ ] hunk  s stage hunk  b menu")
+		}
 		return i18n.S("↑↓ 滚动  PgUp/PgDn 翻页  / 搜索  Tab 切区  b 菜单", "↑↓ scroll  PgUp/PgDn page  / search  Tab switch  b menu")
 	case PaneLog:
 		return i18n.S("↑↓/滚轮 查看历史  G 最新  b/右键 菜单", "↑↓/wheel history  G latest  b/right-click menu")
@@ -1744,6 +1758,7 @@ func helpRows() [][2]string {
 	return [][2]string{
 		{"↑↓", i18n.S("当前区选择/滚动；内容区方向键上下翻页", "select/scroll in current pane")},
 		{"PgUp / PgDn", i18n.S("翻页（内容区整页滚动）", "page up/down (full page in content)")},
+		{"[ / ] · s", i18n.S("内容区：切换 hunk / 暂存当前 hunk", "content: switch hunk / stage current hunk")},
 		{"Tab / ←→", i18n.S("按顺序切换 7 个区域", "cycle 7 panes")},
 		{"Alt+方向键", i18n.S("按空间位置切换区域（左3/右4）", "spatial focus across panes")},
 		{"space / d / D", i18n.S("工作区文件区：暂存 / 丢弃所选 / 全部丢弃", "worktree files: stage / discard selected / discard all")},
