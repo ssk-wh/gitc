@@ -742,3 +742,31 @@ func TestPaletteDisabledCommand(t *testing.T) {
 		t.Fatalf("禁用命令应提示选中提交: %q", a.toast)
 	}
 }
+
+// TestHealthCheckListsIssues 健康检查汇总冲突/未推送/无上游等问题。
+func TestHealthCheckListsIssues(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.Ahead = 3
+	a.status.Unstaged = []git.FileChange{{Path: "conflict.txt", Unmerged: true}}
+	a.refs = []git.Ref{{Name: "feature/x", Kind: git.RefLocal, Target: "abc"}}
+	a.openHealthCheck()
+	if a.modal == nil || a.modal.kind != modalChoice {
+		t.Fatal("健康检查未打开")
+	}
+	if len(a.modal.choices) < 3 {
+		t.Fatalf("健康检查项 = %d，期望 >= 3", len(a.modal.choices))
+	}
+}
+
+// TestHealthCheckHealthy 没有问题时给出一条健康提示。
+func TestHealthCheckHealthy(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status = git.Status{}
+	a.refs = nil
+	a.openHealthCheck()
+	if a.modal == nil || a.modal.kind != modalChoice || len(a.modal.choices) != 1 {
+		t.Fatalf("健康仓库应只有一条提示")
+	}
+}

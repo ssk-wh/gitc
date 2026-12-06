@@ -126,6 +126,9 @@ func (a *App) paletteCommands() []paletteCommand {
 			a.newWorktreePrompt(*p)
 			return nil
 		}},
+		{i18n.S("仓库健康检查…", "repository health…"), "", "health check jk", func(a *App) tea.Cmd {
+			return a.openHealthCheckCmd()
+		}},
 		{i18n.S("检查更新", "check for updates"), "", "update check jcgx", func(a *App) tea.Cmd {
 			if cmd := a.checkUpdateCmd(); cmd != nil {
 				return cmd
