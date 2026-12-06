@@ -21,7 +21,7 @@ import (
 
 const (
 	defaultRepo   = "ssk-wh/gitc"
-	defaultMirror = "https://gh-proxy.com/"
+	defaultMirror = "" // 默认直连；需要镜像时显式设置 GITC_MIRROR
 	timeout       = 5 * time.Minute
 )
 
@@ -332,9 +332,9 @@ func (p *progressWriter) Write(b []byte) (int, error) {
 
 func (p *progressWriter) print() {
 	if p.total > 0 {
-		fmt.Fprintf(p.out, "下载 %5.1f%%  %s / %s", 100*float64(p.written)/float64(p.total), humanBytes(p.written), humanBytes(p.total))
+		fmt.Fprintf(p.out, "\n下载 %5.1f%%  %s / %s", 100*float64(p.written)/float64(p.total), humanBytes(p.written), humanBytes(p.total))
 	} else {
-		fmt.Fprintf(p.out, "下载 %s", humanBytes(p.written))
+		fmt.Fprintf(p.out, "\n下载 %s", humanBytes(p.written))
 	}
 }
 

@@ -366,7 +366,8 @@ func (a *App) runOp(name string, fn func(ctx context.Context) (string, error)) t
 		return a.busyToast()
 	}
 	if !a.undoSuppress && isUndoableOp(name) && a.status.OID != "" {
-		a.undoStack = append(a.undoStack, undoEntry{head: a.status.OID, branch: a.status.Branch, name: name, at: time.Now()})
+		a.undoStack = append(a.undoStack, undoEntry{Head: a.status.OID, Branch: a.status.Branch, Name: name, At: time.Now()})
+		a.saveUndo()
 		if len(a.undoStack) > 20 {
 			a.undoStack = a.undoStack[len(a.undoStack)-20:]
 		}

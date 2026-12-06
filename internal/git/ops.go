@@ -284,7 +284,8 @@ func (r *Repo) Stage(ctx context.Context, paths ...string) (string, error) {
 
 // StageAll 暂存全部变更（含删除与未跟踪）。
 func (r *Repo) StageAll(ctx context.Context) (string, error) {
-	return r.run(ctx, false, "add", "-A")
+	// 排除 gitc 自己的 workspace 文件，避免污染用户仓库的提交。
+	return r.run(ctx, false, "add", "-A", "--", ".", ":(exclude).gitc-workspace")
 }
 
 // Unstage 取消暂存指定路径。

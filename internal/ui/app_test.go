@@ -302,6 +302,8 @@ func newFakeApp(t *testing.T) (*App, *fakeSvc) {
 		},
 	}
 	a := New(f)
+	// 测试不读取本机真实配置目录里的历史撤销栈。
+	a.undoStack = nil
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
 	pump(t, a, a.refreshCmd(false))
 	pump(t, a, a.reloadLogCmd())

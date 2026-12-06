@@ -712,3 +712,18 @@ func TestApplyPatchReverseUnstagesHunk(t *testing.T) {
 		t.Fatalf("取消暂存后 index 仍有差异: %q", staged)
 	}
 }
+
+// TestStageAllExcludesWorkspace 全部暂存不包含 gitc 自己的 workspace 文件。
+func TestStageAllExcludesWorkspace(t *testing.T) {
+	_, dir := newTestRepo(t)
+	commitFile(t, dir, "a.txt", "1\n", "init")
+	writeFile(t, dir, ".gitc-workspace", "{}\n")
+	r := mustRepo(t, dir)
+	if _, err := r.StageAll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	out := runGit(t, dir, "diff", "--cached", "--name-only")
+	if strings.Contains(out, ".gitc-workspace") {
+		t.Fatalf("workspace 被暂存: %q", out)
+	}
+}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -954,6 +955,53 @@ func TestErrorHint(t *testing.T) {
 	}
 	if errorHint("some unknown failure") != "" {
 		t.Fatal("未知错误不应产生提示")
+	}
+}
+
+// TestFailedOpRemovedFromUndo 失败的操作不应留在撤销栈。
+func TestFailedOpRemovedFromUndo(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.status.OID = "abcdef1234567890"
+	_ = a.runOp("reset --hard abc", func(ctx context.Context) (string, error) { return "", nil })
+	if len(a.undoStack) != 1 {
+		t.Fatalf("undoStack = %d, want 1", len(a.undoStack))
+	}
+	a.Update(opDoneMsg{id: a.opID, name: "reset --hard abc", err: errors.New("boom")})
+	if len(a.undoStack) != 0 {
+		t.Fatalf("失败操作仍在栈: %+v", a.undoStack)
+	}
+}
+
+// TestUndoPersistence 撤销栈可持久化并跨实例读取。
+func TestUndoPersistence(t *testing.T) {
+	dir := t.TempDir()
+	old := undoConfigDir
+	undoConfigDir = func() (string, error) { return dir, nil }
+	defer func() { undoConfigDir = old }()
+	a, _ := newFakeApp(t)
+	a.undoStack = []undoEntry{{Head: "abc", Branch: "main", Name: "checkout x", At: time.Now()}}
+	a.saveUndo()
+	b, _ := newFakeApp(t)
+	b.loadUndo()
+	if len(b.undoStack) != 1 || b.undoStack[0].Head != "abc" || b.undoStack[0].Branch != "main" {
+		t.Fatalf("undoStack = %+v", b.undoStack)
+	}
+}
+
+// TestQuitBlockedWhileBusy 操作进行中按 q 不退出。
+func TestQuitBlockedWhileBusy(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.busy = true
+	_, _ = a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")})
+	if !strings.Contains(a.toast, "操作进行中") {
+		t.Fatalf("busy 时 q 应提示而不是退出，toast=%q", a.toast)
+	}
+	a.busy = false
+	a.toast = ""
+	if _, cmd := a.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("q")}); cmd == nil {
+		t.Fatal("空闲时 q 应退出")
 	}
 }
 

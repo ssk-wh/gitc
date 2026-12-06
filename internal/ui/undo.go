@@ -2,7 +2,10 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -14,10 +17,65 @@ import (
 
 // undoEntry 是一次可撤销操作前的快照。
 type undoEntry struct {
-	head   string
-	branch string
-	name   string
-	at     time.Time
+	Head   string    `json:"head"`
+	Branch string    `json:"branch"`
+	Name   string    `json:"name"`
+	At     time.Time `json:"at"`
+}
+
+// undoConfigDir 可在测试中替换。
+var undoConfigDir = os.UserConfigDir
+
+type undoState struct {
+	Entries []undoEntry `json:"entries"`
+}
+
+func undoPath() string {
+	dir, err := undoConfigDir()
+	if err != nil || dir == "" {
+		return ""
+	}
+	return filepath.Join(dir, "gitc", "undo.json")
+}
+
+// saveUndo 持久化撤销栈（失败静默）。
+func (a *App) saveUndo() {
+	p := undoPath()
+	if p == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+		return
+	}
+	b, err := json.Marshal(undoState{Entries: a.undoStack})
+	if err != nil {
+		return
+	}
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o644); err != nil {
+		return
+	}
+	_ = os.Rename(tmp, p)
+}
+
+// loadUndo 读取持久化的撤销栈（最多 20 条）。
+func (a *App) loadUndo() {
+	p := undoPath()
+	if p == "" {
+		return
+	}
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return
+	}
+	var st undoState
+	if json.Unmarshal(b, &st) != nil {
+		return
+	}
+	if len(st.Entries) > 20 {
+		st.Entries = st.Entries[len(st.Entries)-20:]
+	}
+	a.undoStack = st.Entries
 }
 
 // isUndoableOp 判断操作是否会改变 HEAD/工作区，值得记录快照。
@@ -48,12 +106,13 @@ func (a *App) undoLastOp() tea.Cmd {
 		return nil
 	}
 	e := a.undoStack[len(a.undoStack)-1]
-	a.confirm(fmt.Sprintf(i18n.S("撤销：%s", "undo: %s"), e.name),
-		fmt.Sprintf(i18n.S("将 reset --hard 回到 %s；当前未提交改动会自动备份到 stash", "reset --hard to %s; current uncommitted changes are backed up to stash"), shortSHA(e.head)),
-		"git reset --hard "+shortSHA(e.head), true, func(a *App) tea.Cmd {
+	a.confirm(fmt.Sprintf(i18n.S("撤销：%s", "undo: %s"), e.Name),
+		fmt.Sprintf(i18n.S("将 reset --hard 回到 %s；当前未提交改动会自动备份到 stash", "reset --hard to %s; current uncommitted changes are backed up to stash"), shortSHA(e.Head)),
+		"git reset --hard "+shortSHA(e.Head), true, func(a *App) tea.Cmd {
 			stats.Record("undo", 0, true)
 			a.undoStack = a.undoStack[:len(a.undoStack)-1]
-			return a.backupAndReset(e.head, e.branch, "undo "+e.name)
+			a.saveUndo()
+			return a.backupAndReset(e.Head, e.Branch, "undo "+e.Name)
 		})
 	return nil
 }

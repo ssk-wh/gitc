@@ -27,7 +27,7 @@ Context menus, inline search, commit details and copy feedback:
 ## Highlights
 
 - **Branch overview**: local/remote branches, tags and stashes in separate sections; current branch, upstream and sync state are always visible.
-- **Commit graph**: topological ordering with a multi-lane graph; branches get 20 colors ordered by latest commit time.
+- **Commit graph**: commit-time ordering with a multi-lane graph; branches get 20 colors ordered by latest commit time.
 - **Projects and worktrees**: manage multiple projects in one workspace. Worktrees appear in a tree and can be switched, created, locked, pruned or revealed in the file manager.
 - **Working tree**: staged, unstaged and untracked files in a tree; stage, unstage or discard a file, directory or everything, or add a path to `.gitignore`.
 - **Commit actions**: details, checkout, branch creation, tags, cherry-pick, revert, reset, stash, push/pull/fetch.
@@ -137,7 +137,7 @@ A lazygit-style workspace: every pane has a full border, its title is shown in t
 
 ## Design notes
 
-- **Streaming**: a single `git log` process streams commits in topological order. The first 200 rows render immediately; the rest arrive and lay out incrementally.
+- **Streaming**: a single `git log` process streams commits in commit-time order. The first 200 rows render immediately; the rest arrive and lay out incrementally.
 - **Branch coloring**: colors are assigned by latest branch commit; matching local/remote branches share a color. A multi-source BFS propagates the nearest branch color to each commit.
 - **Async and cancellable**: mutations run in goroutines with a mutex to avoid `index.lock` contention; `Esc` cancels the current operation.
 - **Safety**: branch deletion, discards, `reset --hard` and stash drops require confirmation; control characters are stripped; credentials in logs and errors are redacted.

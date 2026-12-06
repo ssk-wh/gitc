@@ -311,6 +311,13 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if errors.Is(m.err, context.Canceled) {
 			a.setToast(i18n.S("已取消", "cancelled"), false)
 		} else if m.err != nil {
+			// 失败/取消的操作不应留下误导性的撤销记录。
+			if !a.undoSuppress && len(a.undoStack) > 0 {
+				if e := a.undoStack[len(a.undoStack)-1]; e.Name == m.name {
+					a.undoStack = a.undoStack[:len(a.undoStack)-1]
+					a.saveUndo()
+				}
+			}
 			a.setToast(firstLine(m.err.Error())+errorHint(m.err.Error()), true)
 		} else {
 			switch {
@@ -686,7 +693,13 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return a.handleSearchKey(k)
 	}
 	switch k.String() {
-	case "ctrl+c", "q":
+	case "ctrl+c":
+		return a, tea.Quit
+	case "q":
+		if a.busy {
+			a.setToast(i18n.S("操作进行中：等待完成，或按 Esc 取消", "operation in progress; wait, or press Esc to cancel"), true)
+			return a, nil
+		}
 		return a, tea.Quit
 	case "esc":
 		if a.busy {

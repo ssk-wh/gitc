@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 )
 
 // File 是 workspace 文件内容。
@@ -42,5 +43,31 @@ func Save(root string, projects []string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(Path(root), append(b, '\n'), 0o644)
+	if err := os.WriteFile(Path(root), append(b, '\n'), 0o644); err != nil {
+		return err
+	}
+	excludeWorkspace(root)
+	return nil
+}
+
+// excludeWorkspace 把 workspace 文件名写入 .git/info/exclude，避免它出现在 git status 中。
+func excludeWorkspace(root string) {
+	gitDir := filepath.Join(root, ".git")
+	if st, err := os.Stat(gitDir); err != nil || !st.IsDir() {
+		return // worktree 的 .git 是文件，跳过
+	}
+	infoDir := filepath.Join(gitDir, "info")
+	if err := os.MkdirAll(infoDir, 0o755); err != nil {
+		return
+	}
+	exclude := filepath.Join(infoDir, "exclude")
+	if data, err := os.ReadFile(exclude); err == nil && strings.Contains(string(data), "/"+Name) {
+		return
+	}
+	f, err := os.OpenFile(exclude, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	_, _ = f.WriteString("\n# gitc workspace\n/" + Name + "\n")
 }

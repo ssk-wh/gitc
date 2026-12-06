@@ -3,6 +3,7 @@ package workspace
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -31,5 +32,31 @@ func TestLoadMissing(t *testing.T) {
 	}
 	if len(f.Projects) != 0 {
 		t.Fatalf("缺失时应为空: %+v", f)
+	}
+}
+
+// TestSaveExcludesWorkspace 保存 workspace 时写入 .git/info/exclude，且不重复追加。
+func TestSaveExcludesWorkspace(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".git", "info"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(dir, []string{"/a"}); err != nil {
+		t.Fatal(err)
+	}
+	exclude := filepath.Join(dir, ".git", "info", "exclude")
+	data, err := os.ReadFile(exclude)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), "/"+Name) {
+		t.Fatalf("exclude 未写入: %q", data)
+	}
+	if err := Save(dir, []string{"/a"}); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(exclude)
+	if strings.Count(string(data), "/"+Name) != 1 {
+		t.Fatalf("exclude 重复追加: %q", data)
 	}
 }
