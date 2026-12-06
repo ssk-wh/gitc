@@ -569,7 +569,7 @@ func (a *App) viewProjectsPanel(width, height int) string {
 
 // viewBranchesPanel 渲染左侧分支区（全高）。
 func (a *App) viewBranchesPanel(width, height int) string {
-	header := panelHeader("BRANCHES", width, a.pane == PaneBranches)
+	header := panelHeader(i18n.S("分支", "BRANCHES"), width, a.pane == PaneBranches)
 	if height <= 1 {
 		return header
 	}

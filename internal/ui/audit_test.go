@@ -896,6 +896,28 @@ func TestReflogMenu(t *testing.T) {
 	}
 }
 
+// TestUndoableOpFiltering 取消暂存/冲突解决/新建分支不进入撤销栈。
+func TestUndoableOpFiltering(t *testing.T) {
+	cases := []struct {
+		op   string
+		want bool
+	}{
+		{"reset HEAD", false},
+		{"checkout --ours a.go", false},
+		{"checkout --theirs a.go", false},
+		{"checkout -b feat", false},
+		{"checkout main", true},
+		{"reset --hard abc", true},
+		{"merge main", true},
+		{"add -A", false},
+	}
+	for _, c := range cases {
+		if got := isUndoableOp(c.op); got != c.want {
+			t.Errorf("isUndoableOp(%q) = %v, want %v", c.op, got, c.want)
+		}
+	}
+}
+
 // TestDashboardMenu 多仓库概览展示 ahead/behind/dirty，并可切换项目。
 func TestDashboardMenu(t *testing.T) {
 	a, _ := newFakeApp(t)

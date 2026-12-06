@@ -471,6 +471,7 @@ func New(svc git.Service) *App {
 		a.currentProjectPath = cur
 	}
 	a.toast = i18n.S("按 ? 查看帮助 · Ctrl+P 命令面板", "press ? for help · Ctrl+P command palette")
+	a.toastTTL = 3 * time.Second
 	return a
 }
 

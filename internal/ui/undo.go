@@ -20,7 +20,18 @@ type undoEntry struct {
 }
 
 // isUndoableOp 判断操作是否会改变 HEAD/工作区，值得记录快照。
+// 取消暂存（reset HEAD）、冲突解决（checkout --ours/--theirs）和新建分支（checkout -b）
+// 不改变 HEAD 历史，记录它们会导致撤销时误 reset --hard 丢改动。
 func isUndoableOp(name string) bool {
+	if name == "reset HEAD" {
+		return false
+	}
+	if strings.HasPrefix(name, "checkout --ours") || strings.HasPrefix(name, "checkout --theirs") {
+		return false
+	}
+	if strings.HasPrefix(name, "checkout -b") {
+		return false
+	}
 	for _, p := range []string{"reset", "checkout", "revert", "merge", "rebase", "cherry-pick", "pull"} {
 		if strings.HasPrefix(name, p) {
 			return true
@@ -40,25 +51,39 @@ func (a *App) undoLastOp() tea.Cmd {
 		fmt.Sprintf(i18n.S("将 reset --hard 回到 %s；当前未提交改动会自动备份到 stash", "reset --hard to %s; current uncommitted changes are backed up to stash"), shortSHA(e.head)),
 		"git reset --hard "+shortSHA(e.head), true, func(a *App) tea.Cmd {
 			a.undoStack = a.undoStack[:len(a.undoStack)-1]
-			return a.backupAndReset(e.head, "undo "+e.name)
+			return a.backupAndReset(e.head, e.branch, "undo "+e.name)
 		})
 	return nil
 }
 
-// backupAndReset 先把未提交改动备份到 stash，再 reset --hard 到指定提交。
-func (a *App) backupAndReset(hash, name string) tea.Cmd {
+// backupAndReset 先把未提交改动备份到 stash，再（必要时切回原分支）reset --hard。
+// branch 为空表示只回退当前分支。
+func (a *App) backupAndReset(hash, branch, name string) tea.Cmd {
 	dirty := a.status.Dirty()
+	cur := a.status.Branch
 	a.undoSuppress = true
 	cmd := a.runOp(name, func(ctx context.Context) (string, error) {
 		if dirty {
-			out, err := a.svc.RunGitArgs(ctx, []string{"stash", "create"})
-			if err != nil {
-				return "", err
-			}
-			if h := strings.TrimSpace(out); h != "" {
-				if _, err := a.svc.RunGitArgs(ctx, []string{"stash", "store", "-m", "gitc undo backup", h}); err != nil {
+			if branch != "" && branch != cur {
+				// 跨分支撤销需要清理工作区才能 checkout，用 stash push -u 同时完成备份与清理。
+				if _, err := a.svc.RunGitArgs(ctx, []string{"stash", "push", "-u", "-m", "gitc undo backup"}); err != nil {
 					return "", err
 				}
+			} else {
+				out, err := a.svc.RunGitArgs(ctx, []string{"stash", "create"})
+				if err != nil {
+					return "", err
+				}
+				if h := strings.TrimSpace(out); h != "" {
+					if _, err := a.svc.RunGitArgs(ctx, []string{"stash", "store", "-m", "gitc undo backup", h}); err != nil {
+						return "", err
+					}
+				}
+			}
+		}
+		if branch != "" && branch != cur {
+			if _, err := a.svc.RunGitArgs(ctx, []string{"checkout", branch}); err != nil {
+				return "", err
 			}
 		}
 		return a.svc.RunGitArgs(ctx, []string{"reset", "--hard", hash})

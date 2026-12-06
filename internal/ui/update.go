@@ -480,7 +480,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 					a.confirm(i18n.S("回到 "+shortSHA(h), "reset to "+shortSHA(h)),
 						i18n.S("将 reset --hard 到该记录；未提交改动会先备份到 stash", "reset --hard to this entry; uncommitted changes are backed up first"),
 						"git reset --hard "+shortSHA(h), true, func(a *App) tea.Cmd {
-							return a.backupAndReset(h, "reset --hard "+shortSHA(h))
+							return a.backupAndReset(h, "", "reset --hard "+shortSHA(h))
 						})
 					return nil
 				},
