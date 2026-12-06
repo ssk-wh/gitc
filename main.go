@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -59,8 +60,15 @@ func main() {
 		return
 	}
 	i18n.Set(i18n.Detect())
+	cfgLang := config.Load().Lang
 	if *lang != "" {
 		i18n.Set(*lang)
+		if cfg := config.Load(); cfg.Lang != *lang {
+			cfg.Lang = *lang
+			_ = config.Save(cfg)
+		}
+	} else if cfgLang != "" {
+		i18n.Set(cfgLang)
 	}
 
 	if *showStats || *exportStats {
@@ -80,8 +88,12 @@ func main() {
 
 	repo, err := git.Open(*dir)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "gitc:", err)
-		os.Exit(2)
+		if *check {
+			fmt.Fprintln(os.Stderr, "gitc:", err)
+			os.Exit(2)
+		}
+		runOnboarding(*dir)
+		return
 	}
 	if *check {
 		runCheck(repo)
@@ -118,6 +130,25 @@ func main() {
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "gitc:", err)
 		os.Exit(1)
+	}
+}
+
+// runOnboarding 在非 Git 仓库目录提供 git init 引导。
+func runOnboarding(dir string) {
+	m := ui.NewOnboarding(dir, func(d string) error {
+		out, err := exec.Command("git", "-C", d, "init").CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%s: %w", strings.TrimSpace(string(out)), err)
+		}
+		return nil
+	})
+	final, err := tea.NewProgram(m).Run()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "gitc:", err)
+		os.Exit(1)
+	}
+	if o, ok := final.(ui.Onboarding); ok && o.Done() {
+		fmt.Println(i18n.S("已初始化仓库，请重新运行 gitc", "repository initialized; run gitc again"))
 	}
 }
 

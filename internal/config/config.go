@@ -28,6 +28,8 @@ type File struct {
 	Projects []string `json:"projects,omitempty"`
 	// LastProject 是最后使用的项目路径
 	LastProject string `json:"last_project,omitempty"`
+	// Lang 是界面语言（zh/en），由 --lang 持久化。
+	Lang string `json:"lang,omitempty"`
 }
 
 // Path 返回配置文件路径（用户配置目录/gitc/config.json）。
