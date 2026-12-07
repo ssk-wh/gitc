@@ -367,6 +367,14 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case remoteProjectMsg:
+		if m.err != nil {
+			msg := i18n.S("连接远程项目失败（需免密 SSH）：", "remote project failed (needs passwordless SSH): ") + firstLine(m.err.Error())
+			a.setToast(msg, true)
+			return a, nil
+		}
+		return a, a.addRemoteProject(m.spec)
+
 	case worktreesMsg:
 		a.worktreesLoading = false
 		if m.gen != a.worktreesGen {
