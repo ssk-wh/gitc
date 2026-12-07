@@ -32,6 +32,19 @@ func displayVersion() string {
 }
 
 func main() {
+	// 作为 ssh 的 SSH_ASKPASS 助手被调用时，直接输出内存中的密码。
+	// OpenSSH 会把提示语作为第一个参数传入，因此只认环境变量标记。
+	if os.Getenv("GITC_SSH_ASKPASS") == "1" {
+		if mark := os.Getenv("GITC_SSH_ASKPASS_MARK"); mark != "" {
+			if f, err := os.OpenFile(mark, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err == nil {
+				fmt.Fprintln(f, "askpass invoked")
+				f.Close()
+			}
+		}
+		fmt.Print(os.Getenv("GITC_SSH_PASSWORD"))
+		return
+	}
+
 	dir := flag.String("C", ".", "仓库目录")
 	lang := flag.String("lang", "", "界面语言（zh/en）")
 	theme := flag.String("theme", "", "主题：default/light/high-contrast")
@@ -87,9 +100,10 @@ func main() {
 		return
 	}
 
-	repo, err := git.Open(*dir)
+	// -C 支持本地路径和 ssh 规范（user@host:/path）。
+	repo, err := git.OpenLocation(*dir)
 	if err != nil {
-		if *check {
+		if *check || git.IsRemoteSpec(*dir) {
 			fmt.Fprintln(os.Stderr, "gitc:", err)
 			os.Exit(2)
 		}
