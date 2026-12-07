@@ -1426,13 +1426,12 @@ var tips = [][2]string{
 	{"z 储藏改动，Z 跳到储藏分组", "z stashes changes; Z jumps to stashes"},
 	{"v 筛选提交显示的分支", "v filters commits by branch"},
 	{"? 查看完整帮助", "? opens full help"},
-	{"右键双击/鼠标侧键 详情页返回", "right double-click or mouse back closes commit/file detail"},
 	{"gitc --update 更新到最新版本", "gitc --update upgrades to the latest release"},
 	{"支持添加多个项目，自动保存为工作区", "add multiple projects; the workspace is saved automatically"},
 	{"按 : 运行 git 命令（交互式命令请在终端执行）", "press : to run a git command (interactive ones in a terminal)"},
 	{"右键项目可新建 worktree", "right-click a project to create a worktree"},
 	{"文件区右键可复制路径或在文件管理器中打开", "right-click a file to copy its path or reveal it"},
-	{"提交/文件 diff 页右键双击/鼠标侧键返回", "right double-click or mouse back closes commit/file diff"},
+	{"提交/文件 diff 页可右键双击或按鼠标侧键返回", "right double-click or the mouse back button returns from commit/file diff"},
 }
 
 func (a *App) tipsBlocked() bool {
@@ -1633,7 +1632,7 @@ func (a *App) viewDetailOverlay() string {
 		b.WriteString(colorizeDiffLine(ln, a.width))
 		b.WriteByte('\n')
 	}
-	hint := truncate(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Home/End 首尾  右键双击/鼠标侧键 返回  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  Home/End first/last  right double-click/mouse back  esc back"), a.width)
+	hint := truncate(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  Home/End first/last  esc back"), a.width)
 	b.WriteString(styleDim.Render(padRight(hint, a.width)))
 	return a.withOverlayScrollbar(b.String(), len(lines), off, viewH)
 }
