@@ -170,6 +170,9 @@ func (a *App) paletteCommands() []paletteCommand {
 			return a.openReflog()
 		}},
 		{i18n.S("添加项目…", "add project…"), "", "project add tjxm", func(a *App) tea.Cmd { return a.pickProjectDirCmd() }},
+		{i18n.S("添加远程项目（SSH）…", "add remote project (SSH)…"), "", "remote ssh ycxm", func(a *App) tea.Cmd {
+			return a.addRemoteProjectPrompt()
+		}},
 		{i18n.S("切换项目…", "switch project…"), "", "project switch qhxm", func(a *App) tea.Cmd {
 			a.openProjectPicker()
 			return nil

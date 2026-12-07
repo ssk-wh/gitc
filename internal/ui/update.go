@@ -368,6 +368,16 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		return a, nil
 
+	case remoteConnectMsg:
+		return a, a.handleRemoteConnect(m)
+
+	case remoteDirMsg:
+		a.handleRemoteDirMsg(m)
+		return a, nil
+
+	case remotePickMsg:
+		return a, a.handleRemotePickMsg(m)
+
 	case worktreesMsg:
 		a.worktreesLoading = false
 		if m.gen != a.worktreesGen {
@@ -1792,6 +1802,8 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return a, cmd
 		}
 		return a, nil
+	case modalRemoteDir:
+		return a, a.handleRemoteDirKey(k)
 	case modalDirPicker:
 		entries := 2 + len(m.dirs)
 		switch k.String() {
@@ -2198,6 +2210,28 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 			return a, nil
+		}
+		if a.modal.kind == modalRemoteDir {
+			switch {
+			case m.Action == tea.MouseActionMotion:
+				a.modalHover = a.modalButtonAt(m.X, m.Y)
+				if idx, ok := a.remoteDirRowAt(m.X, m.Y); ok {
+					a.modal.hover = idx
+				} else {
+					a.modal.hover = -1
+				}
+				return a, nil
+			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonWheelUp:
+				if a.modal.sel > 0 {
+					a.modal.sel--
+				}
+				return a, nil
+			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonWheelDown:
+				if a.modal.sel < 1+len(a.modal.dirs) {
+					a.modal.sel++
+				}
+				return a, nil
+			}
 		}
 		if a.modal.kind != modalChoice && m.Action == tea.MouseActionMotion {
 			a.modalHover = a.modalButtonAt(m.X, m.Y)
@@ -2669,6 +2703,8 @@ func (a *App) modalButtonClick(m tea.MouseMsg) tea.Cmd {
 		}
 	case modalDirPicker:
 		return a.chooseProjectDir(modal.dir)
+	case modalRemoteDir:
+		return a.remotePick(modal.dir)
 	}
 	return nil
 }
@@ -2676,6 +2712,16 @@ func (a *App) modalButtonClick(m tea.MouseMsg) tea.Cmd {
 // modalClick 处理模态弹窗的鼠标点击。
 func (a *App) modalClick(m tea.MouseMsg) tea.Cmd {
 	if a.modal == nil {
+		return nil
+	}
+	if a.modal.kind == modalRemoteDir {
+		if id := a.modalButtonAt(m.X, m.Y); id != 0 {
+			return a.modalButtonClick(m)
+		}
+		if idx, ok := a.remoteDirRowAt(m.X, m.Y); ok {
+			a.modal.sel = idx
+			return a.remoteDirActivate()
+		}
 		return nil
 	}
 	if a.modal.kind != modalChoice {
