@@ -94,7 +94,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a.handleMouse(m)
 
 	case spinnerTickMsg:
-		if a.busy || a.loadingLog || a.searching {
+		if a.busy || a.loadingLog || a.searching || len(a.bgTasks) > 0 {
 			a.spinner++
 			a.ticking = true
 			return a, spinnerTickCmd()
@@ -2308,6 +2308,12 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				a.toast = ""
 			}
 			a.updateHintOn = false
+		}
+		// 底部“执行中”指示的悬停命中。
+		if a.bgX1 > a.bgX0 {
+			a.bgHover = m.Y == a.height-1 && m.X >= a.bgX0 && m.X < a.bgX1
+		} else {
+			a.bgHover = false
 		}
 	}
 	if a.panelLayout().split {

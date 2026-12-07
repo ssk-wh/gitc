@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
+
 	"github.com/ssk-wh/gitc/internal/i18n"
 )
 
@@ -35,18 +37,18 @@ func TestLiveRemoteBrowseAndAdd(t *testing.T) {
 		t.Fatalf("未打开目录浏览: toast=%q", a.toast)
 	}
 	if cmd != nil {
-		a.handleRemoteDirMsg(cmd().(remoteDirMsg))
+		a.handleRemoteDirMsg(waitRemoteMsg(t, cmd).(remoteDirMsg))
 	}
 	// 逐级进入 <home>/code 下第一个 git 仓库。
 	codeDir := a.modal.dir + "/code"
 	if cmd := a.remoteEnterDir(codeDir); cmd != nil {
-		a.handleRemoteDirMsg(cmd().(remoteDirMsg))
+		a.handleRemoteDirMsg(waitRemoteMsg(t, cmd).(remoteDirMsg))
 	}
 	if a.modal.err != "" || len(a.modal.dirs) == 0 {
 		t.Skipf("远端没有可浏览的目录: err=%q", a.modal.err)
 	}
 	pick := a.modal.dir + "/" + a.modal.dirs[0]
-	pm, ok := a.remotePick(pick)().(remotePickMsg)
+	pm, ok := waitRemoteMsg(t, a.remotePick(pick)).(remotePickMsg)
 	if !ok || pm.err != nil {
 		t.Skipf("%s 不是 git 仓库: %v", pick, pm.err)
 	}
@@ -104,7 +106,8 @@ func TestLiveRemoteConnectFeedback(t *testing.T) {
 	}
 	t.Logf("toast: %s", a.toast)
 	if strings.Contains(a.toast, "连接远程主机失败") || strings.Contains(a.toast, "Windows") ||
-		strings.Contains(a.toast, "认证失败") || strings.Contains(a.toast, "SSH 登录") {
+		strings.Contains(a.toast, "git") || strings.Contains(a.toast, "认证失败") ||
+		strings.Contains(a.toast, "SSH 登录") {
 		return
 	}
 	// 成功时应打开目录浏览或密码框。
@@ -112,4 +115,27 @@ func TestLiveRemoteConnectFeedback(t *testing.T) {
 		return
 	}
 	t.Fatalf("未识别的反馈: %s", a.toast)
+}
+
+// waitRemoteMsg 执行命令（可能是 tea.Batch），返回其中的远程消息。
+func waitRemoteMsg(t *testing.T, cmd tea.Cmd) tea.Msg {
+	t.Helper()
+	if cmd == nil {
+		t.Fatal("命令为空")
+	}
+	msg := cmd()
+	if batch, ok := msg.(tea.BatchMsg); ok {
+		for _, c := range batch {
+			if c == nil {
+				continue
+			}
+			m := c()
+			switch m.(type) {
+			case remoteDirMsg, remotePickMsg, remoteConnectMsg:
+				return m
+			}
+		}
+		t.Fatal("批处理中没有远程消息")
+	}
+	return msg
 }

@@ -169,6 +169,64 @@ func TestRemotePasswordPromptMasks(t *testing.T) {
 	}
 }
 
+// Windows 远端路径的上级与子路径拼接。
+func TestRemoteWindowsPaths(t *testing.T) {
+	cases := map[string]string{
+		"C:/":                  "C:/",
+		"C:/Users":             "C:/",
+		"C:/Users/u/code/repo": "C:/Users/u/code",
+		"/home":                "/",
+		"/home/u":              "/home",
+	}
+	for in, want := range cases {
+		if got := remoteParent(in); got != want {
+			t.Errorf("remoteParent(%q) = %q, want %q", in, got, want)
+		}
+	}
+	if got := remoteChild("C:/", "D:"); got != "D:/" {
+		t.Errorf("盘符跳转 = %q", got)
+	}
+	if got := remoteChild("C:/Users", "pcfan"); got != "C:/Users/pcfan" {
+		t.Errorf("Windows 子路径 = %q", got)
+	}
+	if got := remoteChild("/home", "u"); got != "/home/u" {
+		t.Errorf("POSIX 子路径 = %q", got)
+	}
+}
+
+// 后台命令执行中，底部显示旋转指示；悬停时通知区显示命令。
+func TestBackgroundTaskIndicator(t *testing.T) {
+	i18n.Set("zh")
+	a, _ := newFakeApp(t)
+	a.bgStart("connect:u@h", "ssh u@h")
+	a.invalidateView()
+	out := a.View()
+	if !strings.Contains(out, "执行中") {
+		t.Fatalf("底部缺少执行中指示:\n%s", out)
+	}
+	if a.bgX1 <= a.bgX0 {
+		t.Fatalf("指示区域未记录: %d..%d", a.bgX0, a.bgX1)
+	}
+	_, _ = a.Update(tea.MouseMsg{
+		Action: tea.MouseActionMotion, Button: tea.MouseButtonNone,
+		X: (a.bgX0 + a.bgX1) / 2, Y: a.height - 1,
+	})
+	if !a.bgHover {
+		t.Fatal("悬停未命中执行中指示")
+	}
+	a.invalidateView()
+	out = a.View()
+	if !strings.Contains(out, "ssh u@h") {
+		t.Fatalf("悬停时应显示命令:\n%s", out)
+	}
+	a.bgDone("connect:u@h")
+	a.bgHover = false
+	a.invalidateView()
+	if strings.Contains(a.View(), "执行中") {
+		t.Fatal("任务结束后仍显示执行中")
+	}
+}
+
 // 项目菜单必须提供远程项目入口。
 func TestProjectMenuHasRemoteEntry(t *testing.T) {
 	i18n.Set("zh")

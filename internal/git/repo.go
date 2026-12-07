@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/ssk-wh/gitc/internal/sanitize"
@@ -29,6 +30,10 @@ type Repo struct {
 	remoteHost string
 	// remoteAuth 为远程仓库的认证信息（仅内存）。
 	remoteAuth RemoteAuth
+	// 远端 shell 探测结果（惰性探测，仅一次成功探测）。
+	remoteMu       sync.Mutex
+	remoteShell    RemoteShell
+	remoteDetected bool
 	// OnCommand 在每次执行 git 子命令时回调（用于 UI 命令历史）。
 	OnCommand func(string)
 }

@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"encoding/base64"
 	"strings"
 	"testing"
 )
@@ -30,6 +31,53 @@ func TestRemoteLabel(t *testing.T) {
 	label, ok := RemoteLabel("git@host:/srv/repo")
 	if !ok || label != "git@host:repo" {
 		t.Fatalf("RemoteLabel = %q,%v", label, ok)
+	}
+	label, ok = RemoteLabel(`git@host:C:\Users\u\code\repo`)
+	if !ok || label != "git@host:repo" {
+		t.Fatalf("Windows RemoteLabel = %q,%v", label, ok)
+	}
+}
+
+func TestParseWindowsRemoteSpec(t *testing.T) {
+	host, p, ok := ParseRemoteSpec(`git@host:C:\Users\u\code\repo`)
+	if !ok || host != "git@host" || p != "C:/Users/u/code/repo" {
+		t.Fatalf("解析 Windows 路径 = %q,%q,%v", host, p, ok)
+	}
+}
+
+func TestWindowsRemoteCommand(t *testing.T) {
+	sh := RemoteShell{Windows: true, Git: `C:\Program Files\Git\cmd\git.exe`, CodePage: 936}
+	cmdline := windowsGit(sh, []string{"-C", "C:/repo", "--no-pager", "log", "--format=%H"})
+	if !strings.Contains(cmdline, `"C:\Program Files\Git\cmd\git.exe"`) {
+		t.Fatalf("缺少 git 路径: %s", cmdline)
+	}
+	// 双引号内的 %H 在 cmd 中不会命中环境变量，原样传递（已实测）。
+	if !strings.Contains(cmdline, `"--format=%H"`) {
+		t.Fatalf("格式串被破坏: %s", cmdline)
+	}
+	// 非 ASCII 参数必须改走 PowerShell EncodedCommand。
+	cmdline = windowsGit(sh, []string{"-C", "C:/代码/仓库", "status"})
+	if !strings.Contains(cmdline, "-EncodedCommand ") {
+		t.Fatalf("中文路径应走 PowerShell: %s", cmdline)
+	}
+}
+
+func TestParseCodePage(t *testing.T) {
+	if got := parseCodePage("Active code page: 936\n"); got != 936 {
+		t.Fatalf("parseCodePage = %d", got)
+	}
+	if got := parseCodePage("活动代码页: 65001"); got != 65001 {
+		t.Fatalf("parseCodePage = %d", got)
+	}
+}
+
+func TestPowerShellEncoding(t *testing.T) {
+	enc := encodePowerShell("Write-Output 中文")
+	if enc == "" {
+		t.Fatal("编码为空")
+	}
+	if _, err := base64.StdEncoding.DecodeString(enc); err != nil {
+		t.Fatalf("base64 无效: %v", err)
 	}
 }
 
@@ -70,7 +118,8 @@ func TestRemoteEnvAskpass(t *testing.T) {
 }
 
 func TestRemoteCmdArgs(t *testing.T) {
-	r := &Repo{Root: "/srv/repo", remoteHost: "git@host"}
+	r := &Repo{Root: "/srv/repo", remoteHost: "git@host", env: nil}
+	r.SetRemoteShell(RemoteShell{}) // 直接标记为 POSIX，避免测试里发起网络探测
 	c := r.cmd(context.Background(), true, "status")
 	if len(c.Args) == 0 || !strings.HasSuffix(c.Args[0], "ssh") && !strings.HasSuffix(c.Args[0], "ssh.exe") {
 		t.Fatalf("应使用 ssh 执行: %v", c.Args)

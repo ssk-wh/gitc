@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,6 +34,7 @@ type remoteConnectMsg struct {
 	start        string // 期望打开的远程起始目录（空表示 home）
 	password     string
 	home         string
+	shell        git.RemoteShell
 	needPassword bool
 	err          error
 }
@@ -65,7 +67,8 @@ func (a *App) startRemoteConnect(v string) tea.Cmd {
 		}
 	}
 	a.setToastFor(i18n.S("正在连接 "+host+"（最多等待 10 秒）…", "connecting: "+host+" (up to 10s)…"), false, 20*time.Second)
-	return remoteProbeCmd(host, start, "")
+	tick := a.bgStart("connect:"+host, "ssh "+host)
+	return tea.Batch(remoteProbeCmd(host, start, ""), tick)
 }
 
 // remoteProbeCmd 先尝试免密登录，失败时由调用方再询问密码。
@@ -73,7 +76,7 @@ func remoteProbeCmd(host, start, password string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), remoteTimeout)
 		defer cancel()
-		kind, err := git.RemoteOS(ctx, host, password)
+		sh, err := git.DetectRemote(ctx, host, password)
 		if err != nil {
 			return remoteConnectMsg{
 				host: host, start: start, password: password,
@@ -81,14 +84,15 @@ func remoteProbeCmd(host, start, password string) tea.Cmd {
 				err:          err,
 			}
 		}
-		if kind == "windows" {
-			return remoteConnectMsg{host: host, start: start, password: password, err: git.ErrRemoteWindows}
-		}
-		home, err := git.RemoteHome(ctx, host, password)
+		home, err := git.RemoteHome(ctx, host, password, sh)
 		if err != nil || home == "" {
-			home = "/"
+			if sh.Windows {
+				home = "C:/"
+			} else {
+				home = "/"
+			}
 		}
-		return remoteConnectMsg{host: host, start: start, password: password, home: home}
+		return remoteConnectMsg{host: host, start: start, password: password, home: home, shell: sh}
 	}
 }
 
@@ -105,9 +109,10 @@ func remoteErrorText(err error) string {
 
 // handleRemoteConnect 处理探测结果：打开目录浏览或弹出密码框。
 func (a *App) handleRemoteConnect(m remoteConnectMsg) tea.Cmd {
+	a.bgDone("connect:" + m.host)
 	if m.err != nil {
-		if errors.Is(m.err, git.ErrRemoteWindows) {
-			a.setToastFor(i18n.S("远端是 Windows 主机，暂不支持；请使用 Linux/macOS 远端", "remote is a Windows host, which is not supported yet; use a Linux/macOS remote"), true, 12*time.Second)
+		if errors.Is(m.err, git.ErrRemoteGitMissing) {
+			a.setToastFor(i18n.S("远端未找到 git，请安装 Git for Windows 或把 git 加入 PATH", "git not found on the remote; install Git for Windows or add git to PATH"), true, 12*time.Second)
 			return nil
 		}
 		if m.needPassword {
@@ -125,6 +130,7 @@ func (a *App) handleRemoteConnect(m remoteConnectMsg) tea.Cmd {
 	if m.password != "" {
 		a.setRemotePassword(m.host, m.password)
 	}
+	a.setRemoteShell(m.host, m.shell)
 	start := m.start
 	if start == "" {
 		start = m.home
@@ -149,7 +155,8 @@ func (a *App) remotePasswordPrompt(host, start, notice string) {
 				return nil
 			}
 			a.setToastFor(i18n.S("正在认证 "+host+" …", "authenticating: "+host), false, 20*time.Second)
-			return remoteProbeCmd(host, start, v)
+			tick := a.bgStart("connect:"+host, "ssh "+host)
+			return tea.Batch(remoteProbeCmd(host, start, v), tick)
 		},
 	}
 }
@@ -194,7 +201,8 @@ func (a *App) openRemoteDirBrowser(host, password, dir string) tea.Cmd {
 		remoteGen:  gen,
 		remoteLoad: true,
 	}
-	return a.loadRemoteDirCmd(gen, host, password, dir)
+	tick := a.bgStart("list:"+strconv.Itoa(gen), "ssh "+host+" ls "+dir)
+	return tea.Batch(a.loadRemoteDirCmd(gen, host, password, dir), tick)
 }
 
 // loadRemoteDirCmd 异步列出远程目录的子目录。
@@ -202,13 +210,14 @@ func (a *App) loadRemoteDirCmd(gen int, host, password, dir string) tea.Cmd {
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), remoteTimeout)
 		defer cancel()
-		dirs, err := git.RemoteListDirs(ctx, host, password, dir)
+		dirs, err := git.RemoteListDirs(ctx, host, password, dir, a.remoteShellFor(host))
 		return remoteDirMsg{gen: gen, host: host, password: password, dir: dir, dirs: dirs, err: err}
 	}
 }
 
 // handleRemoteDirMsg 把目录列表写入弹窗。
 func (a *App) handleRemoteDirMsg(m remoteDirMsg) {
+	a.bgDone("list:" + strconv.Itoa(m.gen))
 	cur := a.modal
 	if cur == nil || cur.kind != modalRemoteDir || cur.remoteGen != m.gen || a.remoteGen != m.gen {
 		return
@@ -226,6 +235,7 @@ func (a *App) handleRemoteDirMsg(m remoteDirMsg) {
 
 // handleRemotePickMsg 校验所选目录确实是 git 仓库后加入项目列表并切换过去。
 func (a *App) handleRemotePickMsg(m remotePickMsg) tea.Cmd {
+	a.bgDone("pick:" + strconv.Itoa(m.gen))
 	if m.gen != a.remoteGen {
 		return nil
 	}
@@ -262,12 +272,13 @@ func (a *App) remotePick(dir string) tea.Cmd {
 	}
 	a.setToast(i18n.S("正在检查 "+dir+" …", "checking: "+dir), false)
 	gen, host, password := m.remoteGen, m.host, m.password
-	return func() tea.Msg {
+	tick := a.bgStart("pick:"+strconv.Itoa(gen), "ssh "+host+" git -C "+dir+" rev-parse")
+	return tea.Batch(func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), remoteTimeout)
 		defer cancel()
-		root, err := git.RemoteGitRoot(ctx, host, password, dir)
+		root, err := git.RemoteGitRoot(ctx, host, password, dir, a.remoteShellFor(host))
 		return remotePickMsg{gen: gen, host: host, password: password, dir: dir, root: root, err: err}
-	}
+	}, tick)
 }
 
 // remoteEnterDir 进入子目录并重新加载。
@@ -281,16 +292,38 @@ func (a *App) remoteEnterDir(dir string) tea.Cmd {
 	m.sel, m.listOff, m.hover = 0, 0, -1
 	m.err = ""
 	m.remoteLoad = true
-	return a.loadRemoteDirCmd(m.remoteGen, m.host, m.password, dir)
+	tick := a.bgStart("list:"+strconv.Itoa(m.remoteGen), "ssh "+m.host+" ls "+dir)
+	return tea.Batch(a.loadRemoteDirCmd(m.remoteGen, m.host, m.password, dir), tick)
 }
 
-// remoteParent 返回远程目录的上级。
+// remoteParent 返回远程目录的上级（支持 POSIX 与 C:/ 盘符路径）。
 func remoteParent(dir string) string {
+	d := strings.TrimRight(dir, "/")
+	if isWindowsDriveRootPath(d) {
+		return d + "/"
+	}
 	p := path.Dir(dir)
-	if p == "" {
+	if p == "" || p == "." {
 		return "/"
 	}
+	if isWindowsDriveRootPath(p) {
+		return p + "/"
+	}
 	return p
+}
+
+// isWindowsDriveRootPath 判断 C: 形式。
+func isWindowsDriveRootPath(p string) bool {
+	return len(p) == 2 && p[1] == ':' &&
+		(p[0] >= 'a' && p[0] <= 'z' || p[0] >= 'A' && p[0] <= 'Z')
+}
+
+// remoteChild 拼接远程子路径（盘符条目 D: 直接跳到 D:/）。
+func remoteChild(dir, name string) string {
+	if isWindowsDriveRootPath(name) {
+		return strings.ToUpper(name) + "/"
+	}
+	return path.Join(dir, name)
 }
 
 // remoteDirActivate 处理回车/点击当前高亮行。
@@ -307,7 +340,7 @@ func (a *App) remoteDirActivate() tea.Cmd {
 			return a.remoteEnterDir(parent)
 		}
 	case m.sel-2 < len(m.dirs):
-		return a.remoteEnterDir(path.Join(m.dir, m.dirs[m.sel-2]))
+		return a.remoteEnterDir(remoteChild(m.dir, m.dirs[m.sel-2]))
 	}
 	return nil
 }

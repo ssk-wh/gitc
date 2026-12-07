@@ -353,6 +353,18 @@ func (a *App) viewHeader() string {
 		parts = append(parts, styleAccent.Render(spinnerFrame(a.spinner)+" "+a.taskName))
 	} else if a.loadingLog {
 		parts = append(parts, styleDim.Render(spinnerFrame(a.spinner)+" "+i18n.S("加载历史…", "loading history…")))
+	} else if len(a.bgTasks) > 0 {
+		// 后台命令进行中：底部显示旋转指示，悬停可查看具体命令。
+		sep := styleDim.Render("  ·  ")
+		off := 0
+		if len(parts) > 0 {
+			off = strWidth(strings.Join(parts, sep)) + strWidth(sep)
+		}
+		spin := styleAccent.Render(spinnerFrame(a.spinner) + " " + i18n.S("执行中", "running"))
+		a.bgX0, a.bgX1 = off, off+strWidth(spin)
+		parts = append(parts, spin)
+	} else {
+		a.bgX0, a.bgX1 = 0, 0
 	}
 	if a.truncated {
 		parts = append(parts, styleWarn.Render(i18n.S("已截断", "truncated")))
@@ -1369,7 +1381,10 @@ func (a *App) viewFooter() string {
 		return joinFooter(left, right, a.width)
 	}
 	var msg string
-	if a.toast != "" {
+	if a.bgHover && len(a.bgTasks) > 0 {
+		// 悬停“执行中”指示时，通知区显示正在执行的命令。
+		msg = styleAccent.Render(truncate(i18n.S("执行中: ", "running: ")+a.bgLabel(), a.width/2))
+	} else if a.toast != "" {
 		switch {
 		case a.toastTip:
 			msg = styleAccent.Render(truncate(a.toast, a.width/2))

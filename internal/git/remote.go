@@ -3,20 +3,35 @@ package git
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
 
+	"golang.org/x/text/encoding/simplifiedchinese"
+
 	"github.com/ssk-wh/gitc/internal/sanitize"
 )
 
-// ErrRemoteWindows 表示远端是 Windows 主机，当前只支持 POSIX 远端。
-var ErrRemoteWindows = errors.New("远程主机是 Windows，暂不支持；请使用 Linux/macOS 远端")
+// ErrRemoteGitMissing 表示远端是 Windows 但没有找到可用的 git。
+var ErrRemoteGitMissing = errors.New("远端未找到 git，请安装 Git for Windows 或把 git 加入 PATH")
+
+// RemoteShell 描述远端 shell 环境。
+type RemoteShell struct {
+	Windows  bool // Windows 主机（默认 shell 为 cmd 或 PowerShell）
+	Pwsh     bool // Windows 默认 shell 是 PowerShell
+	CodePage int  // Windows 控制台代码页（936 表示 GBK）
+	Git      string
+}
+
+// IsZero 判断是否尚未探测。
+func (s RemoteShell) IsZero() bool { return !s.Windows && s.CodePage == 0 && s.Git == "" }
 
 // RemoteAuth 是远程 SSH 认证信息，仅保存在内存中，不落盘。
 type RemoteAuth struct {
@@ -26,9 +41,18 @@ type RemoteAuth struct {
 // SetRemoteAuth 设置远程仓库的认证方式。
 func (r *Repo) SetRemoteAuth(a RemoteAuth) { r.remoteAuth = a }
 
+// SetRemoteShell 设置已探测到的远端 shell 环境，避免重复探测。
+func (r *Repo) SetRemoteShell(s RemoteShell) {
+	r.remoteMu.Lock()
+	r.remoteShell = s
+	r.remoteDetected = true
+	r.remoteMu.Unlock()
+}
+
 // IsRemoteSpec 判断项目路径是否为远程 SSH 规范：
 //
 //	git@host:/path
+//	git@host:C:/path
 //	ssh://git@host/path
 func IsRemoteSpec(spec string) bool {
 	_, _, ok := ParseRemoteSpec(spec)
@@ -49,15 +73,32 @@ func ParseRemoteSpec(spec string) (host, path string, ok bool) {
 		}
 		return rest[:i], "/" + rest[i+1:], true
 	}
-	i := strings.LastIndex(spec, ":")
+	// 取第一个冒号：Windows 路径自带盘符冒号（C:/...），不能取最后一个。
+	i := strings.Index(spec, ":")
 	if i <= 0 || i == len(spec)-1 {
 		return "", "", false
 	}
 	host, path = spec[:i], spec[i+1:]
-	if !strings.Contains(host, "@") || !strings.HasPrefix(path, "/") {
+	if !strings.Contains(host, "@") {
+		return "", "", false
+	}
+	path = strings.ReplaceAll(path, "\\", "/")
+	if !strings.HasPrefix(path, "/") && !isWindowsAbsPath(path) {
 		return "", "", false
 	}
 	return host, path, true
+}
+
+// isWindowsAbsPath 判断是否为 C:/dir 形式。
+func isWindowsAbsPath(p string) bool {
+	if len(p) < 3 || p[1] != ':' {
+		return false
+	}
+	c := p[0]
+	if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z') {
+		return false
+	}
+	return p[2] == '/'
 }
 
 // RemoteLabel 返回远程项目的展示名（host:目录名）。
@@ -94,12 +135,12 @@ func OpenLocation(spec string) (*Repo, error) {
 func OpenRemote(spec string) (*Repo, error) {
 	host, path, ok := ParseRemoteSpec(spec)
 	if !ok {
-		return nil, fmt.Errorf("无效的远程仓库地址 %q（示例：git@host:/path 或 ssh://git@host/path）", spec)
+		return nil, fmt.Errorf("无效的远程仓库地址 %q（示例：git@host:/path 或 git@host:C:/path）", spec)
 	}
 	return &Repo{Root: path, remoteHost: host, env: os.Environ()}, nil
 }
 
-// shellQuote 用单引号包裹参数，供远端 shell 解析。
+// shellQuote 用单引号包裹参数，供远端 POSIX shell 解析。
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
@@ -173,7 +214,7 @@ func (e *RemoteError) Error() string {
 
 func (e *RemoteError) Unwrap() error { return e.Err }
 
-// RemoteExec 通过 ssh 在远端执行一条 shell 命令（列目录、探测仓库等）。
+// RemoteExec 通过 ssh 在远端执行一条命令（POSIX shell 语法或 Windows shell 命令）。
 func RemoteExec(ctx context.Context, host, password, command string) (string, error) {
 	args := remoteSSHArgs(host, password != "")
 	args = append(args, command)
@@ -194,21 +235,154 @@ func RemoteExec(ctx context.Context, host, password, command string) (string, er
 	return out.String(), nil
 }
 
-// RemoteOS 探测远端 shell 类型："windows" 或 "posix"。
-// 用 cmd 特有的 %OS% 展开做判断，POSIX 远端会原样输出或报错。
-func RemoteOS(ctx context.Context, host, password string) (string, error) {
-	out, err := RemoteExec(ctx, host, password, "cmd /c echo %OS%")
-	if err == nil && strings.Contains(out, "Windows_NT") {
-		return "windows", nil
+// RemotePowerShell 通过 PowerShell -EncodedCommand 在远端执行脚本（UTF-16，避免引号/编码问题）。
+func RemotePowerShell(ctx context.Context, host, password, script string) (string, error) {
+	enc := encodePowerShell(script)
+	return RemoteExec(ctx, host, password, "powershell -NoProfile -NonInteractive -EncodedCommand "+enc)
+}
+
+// encodePowerShell 把脚本编码为 PowerShell -EncodedCommand 需要的 UTF-16LE base64。
+func encodePowerShell(script string) string {
+	buf := make([]byte, 0, len(script)*2)
+	for _, r := range script {
+		if r > 0xFFFF {
+			r -= 0x10000
+			hi := 0xD800 + (r >> 10)
+			lo := 0xDC00 + (r & 0x3FF)
+			buf = append(buf, byte(hi), byte(hi>>8), byte(lo), byte(lo>>8))
+			continue
+		}
+		buf = append(buf, byte(r), byte(r>>8))
 	}
-	// 网络层失败没必要再探测一次，避免超时等待翻倍。
+	return base64.StdEncoding.EncodeToString(buf)
+}
+
+const psPrefix = "$ProgressPreference='SilentlyContinue';$OutputEncoding=[Text.Encoding]::UTF8;[Console]::OutputEncoding=[Text.Encoding]::UTF8;"
+
+// psQuote 用 PowerShell 单引号包裹字符串。
+func psQuote(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+// cmdQuote 用 cmd 双引号包裹参数。
+// 双引号内 & | < > ( ) 均按字面处理；% 只在成对且变量已定义时展开，
+// git 的格式串（%H/%P 等）都不会命中环境变量，保持原样即可。
+func cmdQuote(s string) string {
+	s = strings.ReplaceAll(s, `"`, `\"`)
+	return `"` + s + `"`
+}
+
+// wrapWindows 在 PowerShell 默认 shell 下用 cmd 执行命令。
+func wrapWindows(sh RemoteShell, cmdline string) string {
+	if sh.Pwsh {
+		return "cmd /c " + psQuote(cmdline)
+	}
+	return cmdline
+}
+
+// isASCII 判断字符串是否全是 ASCII（非 ASCII 走 PowerShell，避免代码页问题）。
+func isASCII(s string) bool {
+	for i := 0; i < len(s); i++ {
+		if s[i] >= 0x80 {
+			return false
+		}
+	}
+	return true
+}
+
+// decodeWindowsOutput 按 Windows 代码页解码命令输出。
+func decodeWindowsOutput(s string, sh RemoteShell) string {
+	if sh.CodePage == 936 {
+		if out, err := simplifiedchinese.GBK.NewDecoder().Bytes([]byte(s)); err == nil {
+			return string(out)
+		}
+	}
+	return s
+}
+
+// windowsGit 构造远端 Windows 上执行 git 的命令行（cmd 或 PowerShell）。
+func windowsGit(sh RemoteShell, args []string) string {
+	exe := sh.Git
+	if exe == "" {
+		exe = "git"
+	}
+	cmdline := cmdQuote(exe)
+	for _, a := range args {
+		cmdline += " " + cmdQuote(a)
+	}
+	if isASCII(cmdline) {
+		return wrapWindows(sh, cmdline)
+	}
+	script := psPrefix + "& " + psQuote(exe)
+	for _, a := range args {
+		script += " " + psQuote(a)
+	}
+	script += "; exit $LASTEXITCODE"
+	return "powershell -NoProfile -NonInteractive -EncodedCommand " + encodePowerShell(script)
+}
+
+// DetectRemote 探测远端类型（POSIX / Windows）、代码页与 git 路径。
+func DetectRemote(ctx context.Context, host, password string) (RemoteShell, error) {
+	var sh RemoteShell
+	out, err := RemoteExec(ctx, host, password, "echo gitc-os:$env:OS:%OS%")
 	if err != nil && isSSHConnectError(err) {
-		return "", err
+		return sh, err
 	}
-	if _, err := RemoteExec(ctx, host, password, "printf '%s' ok"); err != nil {
-		return "", err
+	lower := strings.ToLower(out)
+	switch {
+	case strings.Contains(lower, "windows_nt:%os%"):
+		sh = RemoteShell{Windows: true, Pwsh: true}
+	case strings.Contains(lower, "$env:os:windows_nt"):
+		sh = RemoteShell{Windows: true}
+	default:
+		// POSIX：确认基本命令可用。
+		if _, err := RemoteExec(ctx, host, password, "printf '%s' ok"); err != nil {
+			return RemoteShell{}, err
+		}
+		return RemoteShell{}, nil
 	}
-	return "posix", nil
+
+	// 控制台代码页（用于解码 cmd 输出）。
+	if cpOut, err := RemoteExec(ctx, host, password, wrapWindows(sh, "chcp")); err == nil {
+		sh.CodePage = parseCodePage(cpOut)
+	}
+	// git 位置：先看 PATH，再试常见安装目录。
+	if _, err := RemoteExec(ctx, host, password, wrapWindows(sh, "git --version")); err == nil {
+		sh.Git = "git"
+	} else {
+		candidates := []string{
+			`C:\Program Files\Git\cmd\git.exe`,
+			`C:\Program Files (x86)\Git\cmd\git.exe`,
+			`%LOCALAPPDATA%\Programs\Git\cmd\git.exe`,
+			`D:\tools\Git\cmd\git.exe`,
+		}
+		for _, p := range candidates {
+			cmd := `if exist "` + p + `" echo GITC_GIT=` + p
+			if out, err := RemoteExec(ctx, host, password, wrapWindows(sh, cmd)); err == nil {
+				if i := strings.Index(out, "GITC_GIT="); i >= 0 {
+					sh.Git = strings.TrimSpace(out[i+len("GITC_GIT="):])
+					break
+				}
+			}
+		}
+	}
+	if sh.Git == "" {
+		return sh, ErrRemoteGitMissing
+	}
+	return sh, nil
+}
+
+var codePageRe = regexp.MustCompile(`(\d{3,5})\s*$`)
+
+// parseCodePage 从 chcp 输出中提取代码页数字。
+func parseCodePage(out string) int {
+	m := codePageRe.FindStringSubmatch(strings.TrimSpace(out))
+	if len(m) < 2 {
+		return 0
+	}
+	n := 0
+	for _, c := range m[1] {
+		n = n*10 + int(c-'0')
+	}
+	return n
 }
 
 // isSSHConnectError 判断错误是否发生在建立连接阶段（而不是命令不存在）。
@@ -230,7 +404,19 @@ func isSSHConnectError(err error) bool {
 }
 
 // RemoteHome 返回远端用户的 home 目录。
-func RemoteHome(ctx context.Context, host, password string) (string, error) {
+func RemoteHome(ctx context.Context, host, password string, sh RemoteShell) (string, error) {
+	if sh.Windows {
+		out, err := RemoteExec(ctx, host, password, wrapWindows(sh, "echo %USERPROFILE%"))
+		if err != nil {
+			return "", err
+		}
+		out = decodeWindowsOutput(out, sh)
+		home := normalizeWindowsPath(strings.TrimSpace(firstLine(out)))
+		if home == "" {
+			home = "C:/"
+		}
+		return home, nil
+	}
 	out, err := RemoteExec(ctx, host, password, `printf '%s' "$HOME"`)
 	if err != nil {
 		return "", err
@@ -242,10 +428,17 @@ func RemoteHome(ctx context.Context, host, password string) (string, error) {
 	return home, nil
 }
 
-// RemoteListDirs 列出远端目录下的子目录（隐藏目录不展示）。
-func RemoteListDirs(ctx context.Context, host, password, dir string) ([]string, error) {
+// RemoteListDirs 列出远端目录下的子目录。
+func RemoteListDirs(ctx context.Context, host, password, dir string, sh RemoteShell) ([]string, error) {
 	if dir == "" {
-		dir = "/"
+		if sh.Windows {
+			dir = "C:/"
+		} else {
+			dir = "/"
+		}
+	}
+	if sh.Windows {
+		return listWindowsDirs(ctx, host, password, dir, sh)
 	}
 	out, err := RemoteExec(ctx, host, password, "cd "+shellQuote(dir)+" && ls -1Ap")
 	if err != nil {
@@ -267,31 +460,152 @@ func RemoteListDirs(ctx context.Context, host, password, dir string) ([]string, 
 	return dirs, nil
 }
 
+// listWindowsDirs 列出 Windows 远端目录（cmd 快路径；非 ASCII 路径走 PowerShell）。
+func listWindowsDirs(ctx context.Context, host, password, dir string, sh RemoteShell) ([]string, error) {
+	dir = normalizeWindowsPath(dir)
+	if !isASCII(dir) {
+		script := psPrefix + "$d=" + psQuote(toWindowsPath(dir)) + ";"
+		script += "Get-ChildItem -LiteralPath $d -Directory -Force -ErrorAction Stop | ForEach-Object { $_.Name };"
+		script += "if ($d -match '^[A-Za-z]:[\\\\/]?$') { Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name + ':' } }"
+		out, err := RemotePowerShell(ctx, host, password, script)
+		if err != nil {
+			return nil, err
+		}
+		return parseWindowsDirList(out), nil
+	}
+	w := toWindowsPath(dir)
+	pattern := w + `\*`
+	cmdline := `for /d %i in (` + cmdQuote(pattern) + `) do @echo %~nxi`
+	if isWindowsDriveRoot(dir) {
+		cmdline += ` & for %d in (A B C D E F G H) do @if exist %d:\ @echo %d:`
+	}
+	out, err := RemoteExec(ctx, host, password, wrapWindows(sh, cmdline))
+	if err != nil {
+		return nil, err
+	}
+	return parseWindowsDirList(decodeWindowsOutput(out, sh)), nil
+}
+
+// parseWindowsDirList 解析目录名列表（名称以 : 结尾的盘符保留）。
+func parseWindowsDirList(out string) []string {
+	var dirs []string
+	for _, line := range strings.Split(out, string(rune(10))) {
+		name := strings.TrimSpace(strings.TrimRight(line, "\r"))
+		if name == "" {
+			continue
+		}
+		if strings.HasSuffix(name, ":") && len(name) == 2 {
+			dirs = append(dirs, strings.ToUpper(name))
+			continue
+		}
+		if strings.HasPrefix(name, ".") {
+			continue
+		}
+		dirs = append(dirs, name)
+	}
+	sort.Strings(dirs)
+	return dirs
+}
+
 // RemoteGitRoot 返回远端目录所在仓库的根目录（用于校验所选目录）。
-func RemoteGitRoot(ctx context.Context, host, password, dir string) (string, error) {
-	out, err := RemoteExec(ctx, host, password, "git -C "+shellQuote(dir)+" rev-parse --show-toplevel")
+func RemoteGitRoot(ctx context.Context, host, password, dir string, sh RemoteShell) (string, error) {
+	if sh.Windows {
+		args := []string{"-c", "core.quotepath=false", "-C", toWindowsPath(dir), "rev-parse", "--show-toplevel"}
+		out, err := RemoteExec(ctx, host, password, windowsGit(sh, args))
+		if err != nil {
+			return "", err
+		}
+		return normalizeWindowsPath(strings.TrimSpace(firstLine(out))), nil
+	}
+	out, err := RemoteExec(ctx, host, password, "git -c "+shellQuote("core.quotepath=false")+" -C "+shellQuote(dir)+" rev-parse --show-toplevel")
 	if err != nil {
 		return "", err
 	}
 	return strings.TrimSpace(out), nil
 }
 
+// firstLine 返回字符串的第一行。
+func firstLine(s string) string {
+	if i := strings.IndexByte(s, '\n'); i >= 0 {
+		return strings.TrimSpace(s[:i])
+	}
+	return strings.TrimSpace(s)
+}
+
+// normalizeWindowsPath 统一为 C:/dir 形式。
+func normalizeWindowsPath(p string) string {
+	p = strings.TrimSpace(p)
+	p = strings.ReplaceAll(p, "\\", "/")
+	if len(p) >= 2 && p[1] == ':' {
+		p = strings.ToUpper(p[:1]) + p[1:]
+	}
+	return p
+}
+
+// toWindowsPath 把 C:/dir 转成 cmd/git 都能识别的形式（保留正斜杠）。
+func toWindowsPath(p string) string { return normalizeWindowsPath(p) }
+
+// isWindowsDriveRoot 判断是否为盘符根目录。
+func isWindowsDriveRoot(p string) bool {
+	p = strings.TrimRight(normalizeWindowsPath(p), "/")
+	return len(p) == 2 && p[1] == ':'
+}
+
+// ensureRemote 惰性探测远端 shell（每个 Repo 只尝试一次成功探测）。
+func (r *Repo) ensureRemote(ctx context.Context) {
+	if r.remoteHost == "" {
+		return
+	}
+	r.remoteMu.Lock()
+	done := r.remoteDetected
+	r.remoteMu.Unlock()
+	if done {
+		return
+	}
+	dctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	sh, err := DetectRemote(dctx, r.remoteHost, r.remoteAuth.Password)
+	if err != nil {
+		return // 下次命令重试探测
+	}
+	r.remoteMu.Lock()
+	r.remoteShell = sh
+	r.remoteDetected = true
+	r.remoteMu.Unlock()
+}
+
 // remoteCmd 构造通过 ssh 执行的 git 命令。
 func (r *Repo) remoteCmd(ctx context.Context, readOnly bool, args ...string) *exec.Cmd {
-	gitArgs := []string{"git", "-C", r.Root, "--no-pager"}
-	if readOnly {
-		gitArgs = append(gitArgs, "--no-optional-locks")
+	r.ensureRemote(ctx)
+	r.remoteMu.Lock()
+	sh := r.remoteShell
+	r.remoteMu.Unlock()
+
+	var command string
+	if sh.Windows {
+		gitArgs := []string{"-C", toWindowsPath(r.Root), "--no-pager"}
+		if readOnly {
+			gitArgs = append(gitArgs, "--no-optional-locks")
+		}
+		gitArgs = append(gitArgs, args...)
+		command = windowsGit(sh, gitArgs)
+	} else {
+		gitArgs := []string{"git", "-C", r.Root, "--no-pager"}
+		if readOnly {
+			gitArgs = append(gitArgs, "--no-optional-locks")
+		}
+		gitArgs = append(gitArgs, args...)
+		quoted := make([]string, 0, len(gitArgs))
+		for _, a := range gitArgs {
+			quoted = append(quoted, shellQuote(a))
+		}
+		command = strings.Join(quoted, " ")
 	}
-	gitArgs = append(gitArgs, args...)
-	quoted := make([]string, 0, len(gitArgs))
-	for _, a := range gitArgs {
-		quoted = append(quoted, shellQuote(a))
-	}
-	full := remoteSSHArgs(r.remoteHost, r.remoteAuth.Password != "")
-	full = append(full, strings.Join(quoted, " "))
 	if isUserCommand(args) {
 		r.notify(args)
 	}
+	full := remoteSSHArgs(r.remoteHost, r.remoteAuth.Password != "")
+	full = append(full, command)
 	c := exec.CommandContext(ctx, "ssh", full...)
 	c.Env = remoteEnv(r.env, r.remoteAuth.Password)
 	prepareProcess(c)

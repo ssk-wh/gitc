@@ -427,11 +427,28 @@ func (r *Repo) Ignore(ctx context.Context, path string) (string, error) {
 	}
 	pattern := "/" + escape(rel) + trailing
 	if r.remoteHost != "" {
-		// 远程仓库的 .gitignore 在远端，用一次 ssh 完成"存在即跳过、否则追加"。
-		script := "cd " + shellQuote(r.Root) + " && touch .gitignore && " +
-			"if grep -qxF " + shellQuote(pattern) + " .gitignore 2>/dev/null; then echo GITC_PRESENT; " +
-			"else printf '%s\\n' " + shellQuote(pattern) + " >> .gitignore && echo GITC_ADDED; fi"
-		out, err := RemoteExec(ctx, r.remoteHost, r.remoteAuth.Password, script)
+		r.ensureRemote(ctx)
+		r.remoteMu.Lock()
+		sh := r.remoteShell
+		r.remoteMu.Unlock()
+		var out string
+		var err error
+		if sh.Windows {
+			// PowerShell 脚本：不存在则创建，已包含则跳过，否则追加（UTF-8 无 BOM）。
+			script := psPrefix +
+				"$f=Join-Path " + psQuote(toWindowsPath(r.Root)) + " '.gitignore';" +
+				"if (-not (Test-Path -LiteralPath $f)) { [IO.File]::WriteAllText($f, '', (New-Object Text.UTF8Encoding($false))) };" +
+				"$p=" + psQuote(pattern) + ";" +
+				"$cur=@([IO.File]::ReadAllLines($f));" +
+				"if ($cur -contains $p) { 'GITC_PRESENT' } else { [IO.File]::AppendAllText($f, ($p + [Environment]::NewLine), (New-Object Text.UTF8Encoding($false))); 'GITC_ADDED' }"
+			out, err = RemotePowerShell(ctx, r.remoteHost, r.remoteAuth.Password, script)
+		} else {
+			// 远程仓库的 .gitignore 在远端，用一次 ssh 完成"存在即跳过、否则追加"。
+			script := "cd " + shellQuote(r.Root) + " && touch .gitignore && " +
+				"if grep -qxF " + shellQuote(pattern) + " .gitignore 2>/dev/null; then echo GITC_PRESENT; " +
+				"else printf '%s\\n' " + shellQuote(pattern) + " >> .gitignore && echo GITC_ADDED; fi"
+			out, err = RemoteExec(ctx, r.remoteHost, r.remoteAuth.Password, script)
+		}
 		if err != nil {
 			return out, err
 		}

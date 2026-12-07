@@ -375,9 +375,13 @@ type App struct {
 	currentPath        string
 	projectH           int
 	openRepo           func(string) (git.Service, error)
-	remotePass         map[string]string // 主机 -> SSH 密码（仅内存）
-	remoteMu           sync.RWMutex      // 保护 remotePass（异步命令会并发读取）
+	remotePass         map[string]string          // 主机 -> SSH 密码（仅内存）
+	remoteShells       map[string]git.RemoteShell // 主机 -> 已探测的远端 shell
+	remoteMu           sync.RWMutex               // 保护 remotePass/remoteShells（异步命令会并发读取）
 	remoteGen          int               // 远程目录浏览的请求代际
+	bgTasks            map[string]string // 进行中的后台任务（key -> 展示命令）
+	bgHover            bool              // 鼠标是否停在底部“执行中”指示上
+	bgX0, bgX1         int               // 底部“执行中”指示的列范围
 	pickDir            func() (string, error)
 	openDir            func(string) error // 用系统文件管理器打开目录
 	drawerLeftW        int                // 抽屉文件列宽度（0 表示默认比例）
@@ -412,6 +416,33 @@ func cleanProjectPath(p string) string {
 	return filepath.Clean(abs)
 }
 
+// bgStart 记录一个后台任务；返回的 cmd 用于启动底部旋转指示。
+func (a *App) bgStart(key, label string) tea.Cmd {
+	if a.bgTasks == nil {
+		a.bgTasks = map[string]string{}
+	}
+	a.bgTasks[key] = label
+	if !a.ticking {
+		a.ticking = true
+		return spinnerTickCmd()
+	}
+	return nil
+}
+
+// bgDone 结束一个后台任务。
+func (a *App) bgDone(key string) {
+	delete(a.bgTasks, key)
+}
+
+// bgLabel 返回最近开始的后台任务命令。
+func (a *App) bgLabel() string {
+	label := ""
+	for _, l := range a.bgTasks {
+		label = l
+	}
+	return label
+}
+
 // remotePassword 读取内存中的 SSH 密码。
 func (a *App) remotePassword(host string) string {
 	a.remoteMu.RLock()
@@ -427,6 +458,26 @@ func (a *App) setRemotePassword(host, pw string) {
 	a.remoteMu.Lock()
 	a.remotePass[host] = pw
 	a.remoteMu.Unlock()
+}
+
+// setRemoteShell 记录已探测的远端 shell。
+func (a *App) setRemoteShell(host string, sh git.RemoteShell) {
+	if host == "" || sh.IsZero() {
+		return
+	}
+	a.remoteMu.Lock()
+	if a.remoteShells == nil {
+		a.remoteShells = map[string]git.RemoteShell{}
+	}
+	a.remoteShells[host] = sh
+	a.remoteMu.Unlock()
+}
+
+// remoteShellFor 读取已探测的远端 shell（未知时返回零值，由 Repo 自行探测）。
+func (a *App) remoteShellFor(host string) git.RemoteShell {
+	a.remoteMu.RLock()
+	defer a.remoteMu.RUnlock()
+	return a.remoteShells[host]
 }
 
 // serviceRoot 返回服务对应的项目标识：本地为绝对路径，远程为 ssh 规范。
@@ -514,6 +565,8 @@ func New(svc git.Service) *App {
 		worktrees:        map[string][]git.Worktree{},
 		projectCollapsed: map[string]bool{},
 		remotePass:       map[string]string{},
+		remoteShells:     map[string]git.RemoteShell{},
+		bgTasks:          map[string]string{},
 		pickDir:          platform.PickDirectory,
 		openDir:          platform.OpenDirectory,
 		changesExpanded:  map[string]bool{},
@@ -530,6 +583,9 @@ func New(svc git.Service) *App {
 		if host, _, ok := git.ParseRemoteSpec(path); ok {
 			if pw := a.remotePassword(host); pw != "" {
 				r.SetRemoteAuth(git.RemoteAuth{Password: pw})
+			}
+			if sh := a.remoteShellFor(host); !sh.IsZero() {
+				r.SetRemoteShell(sh)
 			}
 		}
 		return r, nil

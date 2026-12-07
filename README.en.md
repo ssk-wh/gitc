@@ -111,7 +111,8 @@ Use the project context menu or the command palette (`Ctrl+P` → "add remote pr
 - Passwordless login via existing SSH keys or ssh-agent is tried first; otherwise a password prompt appears. The password stays in process memory only — never written to disk or logs.
 - After login, a remote directory browser opens: `↑↓` to move, `Enter` to enter, `←` to go up, `s` to use the current directory; the mouse works too. If the selected directory is inside a Git repository, its repository root is used automatically.
 - Projects appear as `host:repo`. Commit graph, branches, working tree, push/pull/stash and everything else run through `ssh` on the remote; nothing is cloned locally.
-- Remote Windows hosts are not supported yet (Linux/macOS only). Worktrees and "open in file manager" are unavailable for remote projects.
+- Linux/macOS and Windows remotes are supported. A Windows remote needs Git for Windows (on PATH or in the default install location); a clear message appears when git is missing.
+- Worktrees and "open in file manager" are unavailable for remote projects.
 - New host keys are recorded automatically (`StrictHostKeyChecking=accept-new`) and still verified afterwards. Password auth requires the remote `sshd` to allow it and a local OpenSSH ≥ 8.4.
 
 You can also open a remote repository directly from the CLI (passwordless SSH required):
