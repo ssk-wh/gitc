@@ -659,14 +659,10 @@ func TestCommandPaletteEntryInContextMenu(t *testing.T) {
 	if a.modal == nil || a.modal.kind != modalChoice {
 		t.Fatal("右键菜单未打开")
 	}
-	found := false
 	for _, c := range a.modal.choices {
 		if strings.Contains(c.label, "命令面板") || strings.Contains(c.label, "command palette") {
-			found = true
+			t.Fatalf("右键菜单不应再包含命令面板入口: %+v", a.modal.choices)
 		}
-	}
-	if !found {
-		t.Fatalf("右键菜单缺少命令面板入口: %+v", a.modal.choices)
 	}
 }
 
