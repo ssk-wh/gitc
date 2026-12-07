@@ -71,6 +71,23 @@ func TestParseCodePage(t *testing.T) {
 	}
 }
 
+func TestWindowsNoiseFiltering(t *testing.T) {
+	out := "Users\r\nclose - IO is still pending on closed socket. read:8, write:0, io:0x1\r\nProgram Files\r\nD:\r\nC:\r\n"
+	dirs := parseWindowsDirList(out)
+	want := []string{"C:", "D:", "Program Files", "Users"}
+	if len(dirs) != len(want) {
+		t.Fatalf("混入噪声: %v", dirs)
+	}
+	for i := range want {
+		if dirs[i] != want[i] {
+			t.Fatalf("列表 = %v, want %v", dirs, want)
+		}
+	}
+	if got := cleanRemoteOutput("C:/Users/pcfan\nclose - IO is still pending on closed socket\n"); got != "C:/Users/pcfan" {
+		t.Fatalf("cleanRemoteOutput = %q", got)
+	}
+}
+
 func TestPowerShellEncoding(t *testing.T) {
 	enc := encodePowerShell("Write-Output 中文")
 	if enc == "" {
