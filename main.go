@@ -86,9 +86,10 @@ func main() {
 		return
 	}
 
-	repo, err := git.Open(*dir)
+	// -C 支持本地路径和 ssh 规范（user@host:/path）。
+	repo, err := git.OpenLocation(*dir)
 	if err != nil {
-		if *check {
+		if *check || git.IsRemoteSpec(*dir) {
 			fmt.Fprintln(os.Stderr, "gitc:", err)
 			os.Exit(2)
 		}

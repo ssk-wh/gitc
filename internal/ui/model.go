@@ -385,11 +385,14 @@ type App struct {
 	themeBad    []string
 }
 
-// cleanProjectPath 返回规范化的绝对路径。
+// cleanProjectPath 返回规范化的绝对路径；远程 SSH 规范原样返回。
 func cleanProjectPath(p string) string {
 	p = strings.TrimSpace(p)
 	if p == "" {
 		return ""
+	}
+	if git.IsRemoteSpec(p) {
+		return p
 	}
 	abs, err := filepath.Abs(p)
 	if err != nil {
@@ -397,6 +400,27 @@ func cleanProjectPath(p string) string {
 	}
 	return filepath.Clean(abs)
 }
+
+// serviceRoot 返回服务对应的项目标识：本地为绝对路径，远程为 ssh 规范。
+func serviceRoot(svc git.Service) string {
+	if r, ok := svc.(*git.Repo); ok {
+		if spec := r.RemoteSpec(); spec != "" {
+			return spec
+		}
+	}
+	return cleanProjectPath(svc.RootPath())
+}
+
+// projectName 返回项目展示名：远程为 host:目录名。
+func projectName(p string) string {
+	if label, ok := git.RemoteLabel(p); ok {
+		return label
+	}
+	return filepath.Base(p)
+}
+
+// isRemoteProject 判断项目标识是否为远程 SSH 规范。
+func isRemoteProject(p string) bool { return git.IsRemoteSpec(p) }
 
 // SetProjects 设置项目列表；当前仓库始终包含在列表中。
 func (a *App) SetProjects(paths []string, current string) {
@@ -411,10 +435,10 @@ func (a *App) SetProjects(paths []string, current string) {
 			continue
 		}
 		seen[p] = true
-		out = append(out, projectEntry{Name: filepath.Base(p), Path: p})
+		out = append(out, projectEntry{Name: projectName(p), Path: p})
 	}
 	if cur != "" && !seen[cur] {
-		out = append(out, projectEntry{Name: filepath.Base(cur), Path: cur})
+		out = append(out, projectEntry{Name: projectName(cur), Path: cur})
 		seen[cur] = true
 	}
 	a.projects = out
@@ -461,14 +485,19 @@ func New(svc git.Service) *App {
 		projectCache:     map[string]*projectCache{},
 		worktrees:        map[string][]git.Worktree{},
 		projectCollapsed: map[string]bool{},
-		openRepo:         func(path string) (git.Service, error) { return git.Open(path) },
+		openRepo: func(path string) (git.Service, error) {
+			if git.IsRemoteSpec(path) {
+				return git.OpenRemote(path)
+			}
+			return git.Open(path)
+		},
 		pickDir:          platform.PickDirectory,
 		openDir:          platform.OpenDirectory,
 		changesExpanded:  map[string]bool{},
 	}
 	a.layout = a.builder.Layout()
-	if cur := cleanProjectPath(svc.RootPath()); cur != "" {
-		a.projects = []projectEntry{{Name: filepath.Base(cur), Path: cur}}
+	if cur := serviceRoot(svc); cur != "" {
+		a.projects = []projectEntry{{Name: projectName(cur), Path: cur}}
 		a.currentPath = cur
 		a.currentProjectPath = cur
 	}

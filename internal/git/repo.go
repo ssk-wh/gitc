@@ -25,6 +25,8 @@ type Repo struct {
 	GitDir    string // 当前 worktree 的 git 目录（状态文件所在）
 	CommonDir string // 共享 git 目录（refs 所在）
 	env       []string
+	// remoteHost 非空时通过 ssh 在远端执行 git 命令。
+	remoteHost string
 	// OnCommand 在每次执行 git 子命令时回调（用于 UI 命令历史）。
 	OnCommand func(string)
 }
@@ -175,6 +177,9 @@ func resolvePath(base, p string) string {
 
 // cmd 构造 git 命令。readOnly 为 true 时附加 --no-optional-locks。
 func (r *Repo) cmd(ctx context.Context, readOnly bool, args ...string) *exec.Cmd {
+	if r.remoteHost != "" {
+		return r.remoteCmd(ctx, readOnly, args...)
+	}
 	full := make([]string, 0, len(args)+4)
 	full = append(full, "-C", r.Root, "--no-pager")
 	if readOnly {

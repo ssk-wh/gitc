@@ -52,6 +52,9 @@ func (a *App) openHealthCheck() {
 	}
 	var bigs []bigFile
 	for _, f := range a.status.Untracked {
+		if isRemoteProject(root) {
+			break // 远程文件不在本机，无法 stat
+		}
 		p := filepath.Join(root, f.Path)
 		if st, err := os.Stat(p); err == nil && !st.IsDir() && st.Size() > 1<<20 {
 			bigs = append(bigs, bigFile{f.Path, st.Size()})
