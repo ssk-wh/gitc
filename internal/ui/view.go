@@ -1460,7 +1460,7 @@ func (a *App) tipText() string {
 		return ""
 	}
 	t := tips[a.tipIndex%len(tips)]
-	return "TIP  " + i18n.S(t[0], t[1])
+	return i18n.S("小技巧  ", "Tip  ") + i18n.S(t[0], t[1])
 }
 
 func (a *App) setTipToast(s string) {

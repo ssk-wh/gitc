@@ -3868,17 +3868,17 @@ func TestWorktreePromptHasFixedPrefixes(t *testing.T) {
 	}
 }
 
-// TestTipNotification TIP 作为通知显示在底部通知区，持续 10 秒。
+// TestTipNotification 小技巧作为通知显示在底部通知区，持续 10 秒。
 func TestTipNotification(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.tipIndex = 0
 	a.setTipToast(a.tipText())
 	footer := ansi.Strip(a.viewFooter())
-	if !strings.Contains(footer, "TIP") {
-		t.Fatal("通知区缺少 TIP")
+	if !strings.Contains(footer, "小技巧") {
+		t.Fatal("通知区缺少小技巧")
 	}
-	if strings.Contains(footer, "✔ TIP") {
-		t.Fatalf("TIP 前不应有对勾: %q", footer)
+	if strings.Contains(footer, "✔ 小技巧") {
+		t.Fatalf("小技巧前不应有对勾: %q", footer)
 	}
 	if a.toastTTL != 10*time.Second {
 		t.Fatalf("TIP 显示时长 = %v，期望 10s", a.toastTTL)
@@ -3888,13 +3888,13 @@ func TestTipNotification(t *testing.T) {
 // TestNotificationTTL 普通通知统一 2 秒，并能顶掉 TIP。
 func TestNotificationTTL(t *testing.T) {
 	a, _ := newFakeApp(t)
-	a.setTipToast("TIP  tips")
+	a.setTipToast("小技巧  tips")
 	a.setToast("执行中", false)
 	if a.toastTTL != 2*time.Second {
 		t.Fatalf("普通通知时长 = %v，期望 2s", a.toastTTL)
 	}
-	if strings.Contains(a.toast, "TIP") || !strings.Contains(a.toast, "执行中") {
-		t.Fatalf("普通通知未顶掉 TIP: %q", a.toast)
+	if strings.Contains(a.toast, "小技巧") || !strings.Contains(a.toast, "执行中") {
+		t.Fatalf("普通通知未顶掉小技巧: %q", a.toast)
 	}
 }
 
@@ -3911,13 +3911,13 @@ func TestTipsSchedule(t *testing.T) {
 	a.toast = ""
 	gen = a.tipGen
 	_, cmd = a.Update(tipShowMsg{gen: gen})
-	if !a.tipDone || cmd == nil || !strings.Contains(a.toast, "TIP") {
+	if !a.tipDone || cmd == nil || !strings.Contains(a.toast, "小技巧") {
 		t.Fatalf("空闲时应显示 tips 通知: done=%v cmd=%v toast=%q", a.tipDone, cmd, a.toast)
 	}
 	before := a.toast
 	a.Update(tipShowMsg{gen: gen})
 	if a.toast != before {
-		t.Fatalf("本次启动 TIP 不应重复显示: %q -> %q", before, a.toast)
+		t.Fatalf("本次启动的小技巧不应重复显示: %q -> %q", before, a.toast)
 	}
 }
 
