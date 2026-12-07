@@ -258,16 +258,37 @@ type remoteSessionMsg struct {
 	err  error
 }
 
-// startRemoteSessionCmd 为 Windows 远端建立常驻 PowerShell 会话。
+// startRemoteSessionCmd 为 Windows 远端建立常驻 PowerShell 会话；未知类型时先探测。
 func (a *App) startRemoteSessionCmd(gen int, host, password string) tea.Cmd {
-	sh := a.remoteShellFor(host)
-	if !sh.Windows {
-		return nil
-	}
 	return func() tea.Msg {
+		sh, known := a.remoteShellKnown(host)
+		if !known {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			var err error
+			sh, err = git.DetectRemote(ctx, host, password)
+			cancel()
+			if err != nil {
+				return remoteSessionMsg{gen: gen, host: host, err: err}
+			}
+			a.setRemoteShell(host, sh)
+		}
+		if !sh.Windows {
+			return remoteSessionMsg{gen: gen, host: host}
+		}
 		sess, err := git.OpenRemoteSession(host, password, sh)
 		return remoteSessionMsg{gen: gen, host: host, sess: sess, err: err}
 	}
+}
+
+// ensureSessionCmd 在需要时为远程项目建立常驻会话（已有或 POSIX 返回 nil）。
+func (a *App) ensureSessionCmd(host string) tea.Cmd {
+	if host == "" || a.sessionFor(host) != nil {
+		return nil
+	}
+	if sh, known := a.remoteShellKnown(host); known && !sh.Windows {
+		return nil
+	}
+	return a.startRemoteSessionCmd(0, host, a.remotePassword(host))
 }
 
 // loadRemoteDirCmd 异步列出远程目录的子目录；优先复用常驻会话。

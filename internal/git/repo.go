@@ -34,6 +34,8 @@ type Repo struct {
 	remoteMu       sync.Mutex
 	remoteShell    RemoteShell
 	remoteDetected bool
+	// 可选的常驻会话（UI 建立），只读命令优先走会话。
+	remoteSess *RemoteSession
 	// OnCommand 在每次执行 git 子命令时回调（用于 UI 命令历史）。
 	OnCommand func(string)
 }
@@ -209,6 +211,21 @@ func (r *Repo) cmd(ctx context.Context, readOnly bool, args ...string) *exec.Cmd
 }
 
 func (r *Repo) run(ctx context.Context, readOnly bool, args ...string) (string, error) {
+	if r.remoteHost != "" && sessionEligible(args) {
+		if sess := r.session(); sess != nil {
+			full := args
+			if readOnly {
+				full = append([]string{"--no-optional-locks"}, args...)
+			}
+			out, err := sess.Git(r.Root, full)
+			var ge *GitError
+			if err == nil || errors.As(err, &ge) {
+				return out, err
+			}
+			// 会话传输层故障：丢弃会话并退回一次性 ssh。
+			r.clearSession()
+		}
+	}
 	c := r.cmd(ctx, readOnly, args...)
 	var outBuf, errBuf bytes.Buffer
 	c.Stdout = &outBuf
@@ -218,6 +235,35 @@ func (r *Repo) run(ctx context.Context, readOnly bool, args ...string) (string, 
 		return outBuf.String(), &GitError{Args: args, Output: errBuf.String() + outBuf.String(), Err: err}
 	}
 	return outBuf.String(), nil
+}
+
+// SetRemoteSession 绑定常驻会话，只读命令优先复用它。
+func (r *Repo) SetRemoteSession(s *RemoteSession) {
+	r.remoteMu.Lock()
+	r.remoteSess = s
+	r.remoteMu.Unlock()
+}
+
+func (r *Repo) session() *RemoteSession {
+	r.remoteMu.Lock()
+	defer r.remoteMu.Unlock()
+	return r.remoteSess
+}
+
+func (r *Repo) clearSession() {
+	r.remoteMu.Lock()
+	r.remoteSess = nil
+	r.remoteMu.Unlock()
+}
+
+// sessionEligible 判断命令是否适合走常驻会话（只读、无 stdin、输出适中）。
+func sessionEligible(args []string) bool {
+	switch gitSubcommand(args) {
+	case "status", "for-each-ref", "rev-parse", "symbolic-ref", "log", "show", "diff",
+		"cat-file", "stash", "worktree", "describe", "config", "ls-files", "rev-list":
+		return true
+	}
+	return false
 }
 
 func (r *Repo) runInput(ctx context.Context, input string, args ...string) (string, error) {

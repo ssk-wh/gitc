@@ -695,7 +695,10 @@ func (r *Repo) remoteCmd(ctx context.Context, readOnly bool, args ...string) *ex
 		command = strings.Join(quoted, " ")
 	}
 	if isUserCommand(args) {
-		r.notify(args)
+		// 命令历史里标明这是远端命令，避免和本地操作混淆。
+		if r.OnCommand != nil {
+			r.OnCommand("ssh " + r.remoteHost + ": git " + sanitize.Command(args))
+		}
 	}
 	full := remoteSSHArgs(r.remoteHost, r.remoteAuth.Password != "")
 	full = append(full, command)

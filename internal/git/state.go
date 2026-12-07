@@ -25,6 +25,17 @@ func (s RepoState) InProgress() bool { return s.Kind != StateNone }
 
 // State 检测当前仓库是否处于 merge/rebase/cherry-pick/revert 中。
 func (r *Repo) State(ctx context.Context) (RepoState, error) {
+	if r.remoteHost != "" {
+		// 远端仓库的 .git 在远端，不能读本地文件系统。
+		if sess := r.session(); sess != nil {
+			kind, err := sess.State(r.Root)
+			if err == nil {
+				return RepoState{Kind: kind}, nil
+			}
+			r.clearSession()
+		}
+		return RepoState{}, nil
+	}
 	gitDir := r.GitDir
 	if gitDir == "" {
 		return RepoState{}, nil

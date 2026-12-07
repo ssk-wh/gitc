@@ -240,6 +240,70 @@ func (s *RemoteSession) ListDirs(dir string) ([]string, error) {
 	return dirs, nil
 }
 
+// Git 在会话中执行一次 git 命令（参数经 base64 传递，避免引号/编码问题）。
+func (s *RemoteSession) Git(repoRoot string, args []string) (string, error) {
+	gitExe := s.sh.Git
+	if gitExe == "" {
+		gitExe = "git"
+	}
+	var b strings.Builder
+	b.WriteString("$d=" + pathExpr(toWindowsPath(repoRoot)) + ";")
+	b.WriteString("$a=@();")
+	for _, a := range args {
+		b.WriteString("$a+=(" + pathExpr(a) + ");")
+	}
+	b.WriteString("& " + psQuote(gitExe) + " -C $d --no-pager @a 2>&1;")
+	b.WriteString("$c=$LASTEXITCODE;Write-Output ('GITC_EXIT=' + $c)")
+	out, err := s.Exec(b.String(), 90*time.Second)
+	if err != nil {
+		return out, err
+	}
+	// 结束标记可能紧跟在 -z 输出的 NUL 之后（同一行），按最后一次出现截取。
+	const exitMark = "GITC_EXIT="
+	idx := strings.LastIndex(out, exitMark)
+	if idx < 0 {
+		return out, errors.New("远端会话未返回退出码")
+	}
+	code := 0
+	for _, ch := range out[idx+len(exitMark):] {
+		if ch < '0' || ch > '9' {
+			break
+		}
+		code = code*10 + int(ch-'0')
+	}
+	// 只去掉换行，保留 -z 输出末尾的 NUL。
+	body := strings.TrimRight(out[:idx], "\r\n")
+	if code != 0 {
+		return body, &GitError{Args: args, Output: body, Err: fmt.Errorf("exit status %d", code)}
+	}
+	return body, nil
+}
+
+// State 检测远端仓库是否处于 merge/rebase/cherry-pick/revert 中。
+func (s *RemoteSession) State(repoRoot string) (string, error) {
+	gitExe := s.sh.Git
+	if gitExe == "" {
+		gitExe = "git"
+	}
+	// 普通仓库直接看 .git 目录，避免再启动一次 git 进程。
+	script := "$d=" + pathExpr(toWindowsPath(repoRoot)) + ";" +
+		"$gd=Join-Path $d '.git';" +
+		"if (Test-Path -LiteralPath $gd -PathType Container) { $g=$gd } " +
+		"else { $g=(& " + psQuote(gitExe) + " -C $d rev-parse --absolute-git-dir 2>$null).Trim() };" +
+		"if (-not $g) { '' }" +
+		"elseif (Test-Path (Join-Path $g 'rebase-merge')) { '" + StateRebase + "' }" +
+		"elseif (Test-Path (Join-Path $g 'rebase-apply')) { '" + StateRebase + "' }" +
+		"elseif (Test-Path (Join-Path $g 'MERGE_HEAD')) { '" + StateMerge + "' }" +
+		"elseif (Test-Path (Join-Path $g 'CHERRY_PICK_HEAD')) { '" + StateCherryPick + "' }" +
+		"elseif (Test-Path (Join-Path $g 'REVERT_HEAD')) { '" + StateRevert + "' }" +
+		"else { '' }"
+	out, err := s.Exec(script, 20*time.Second)
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(out), nil
+}
+
 // Drives 返回远端盘符（复用会话）。
 func (s *RemoteSession) Drives() ([]string, error) {
 	script := "try { Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name + ':' } }" +

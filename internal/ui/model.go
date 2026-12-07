@@ -378,15 +378,15 @@ type App struct {
 	currentPath        string
 	projectH           int
 	openRepo           func(string) (git.Service, error)
-	remotePass         map[string]string          // 主机 -> SSH 密码（仅内存）
-	remoteShells       map[string]git.RemoteShell // 主机 -> 已探测的远端 shell
-	remoteMu           sync.RWMutex               // 保护 remotePass/remoteShells（异步命令会并发读取）
-	sessMu             sync.Mutex                 // 保护 sessions
+	remotePass         map[string]string             // 主机 -> SSH 密码（仅内存）
+	remoteShells       map[string]git.RemoteShell    // 主机 -> 已探测的远端 shell
+	remoteMu           sync.RWMutex                  // 保护 remotePass/remoteShells（异步命令会并发读取）
+	sessMu             sync.Mutex                    // 保护 sessions
 	sessions           map[string]*git.RemoteSession // 主机 -> 常驻 PowerShell 会话（目录浏览加速）
-	remoteGen          int               // 远程目录浏览的请求代际
-	bgTasks            map[string]string // 进行中的后台任务（key -> 展示命令）
-	bgHover            bool              // 鼠标是否停在底部“执行中”指示上
-	bgX0, bgX1         int               // 底部“执行中”指示的列范围
+	remoteGen          int                           // 远程目录浏览的请求代际
+	bgTasks            map[string]string             // 进行中的后台任务（key -> 展示命令）
+	bgHover            bool                          // 鼠标是否停在底部“执行中”指示上
+	bgX0, bgX1         int                           // 底部“执行中”指示的列范围
 	pickDir            func() (string, error)
 	openDir            func(string) error // 用系统文件管理器打开目录
 	drawerLeftW        int                // 抽屉文件列宽度（0 表示默认比例）
@@ -465,9 +465,9 @@ func (a *App) setRemotePassword(host, pw string) {
 	a.remoteMu.Unlock()
 }
 
-// setRemoteShell 记录已探测的远端 shell。
+// setRemoteShell 记录已探测的远端 shell（零值表示 POSIX，也记录表示已探测）。
 func (a *App) setRemoteShell(host string, sh git.RemoteShell) {
-	if host == "" || sh.IsZero() {
+	if host == "" {
 		return
 	}
 	a.remoteMu.Lock()
@@ -483,6 +483,14 @@ func (a *App) remoteShellFor(host string) git.RemoteShell {
 	a.remoteMu.RLock()
 	defer a.remoteMu.RUnlock()
 	return a.remoteShells[host]
+}
+
+// remoteShellKnown 判断是否已经探测过该主机。
+func (a *App) remoteShellKnown(host string) (git.RemoteShell, bool) {
+	a.remoteMu.RLock()
+	defer a.remoteMu.RUnlock()
+	sh, ok := a.remoteShells[host]
+	return sh, ok
 }
 
 // sessionFor 返回可用的常驻会话。
@@ -635,8 +643,11 @@ func New(svc git.Service) *App {
 			if pw := a.remotePassword(host); pw != "" {
 				r.SetRemoteAuth(git.RemoteAuth{Password: pw})
 			}
-			if sh := a.remoteShellFor(host); !sh.IsZero() {
+			if sh, ok := a.remoteShellKnown(host); ok {
 				r.SetRemoteShell(sh)
+			}
+			if sess := a.sessionFor(host); sess != nil {
+				r.SetRemoteSession(sess)
 			}
 		}
 		return r, nil

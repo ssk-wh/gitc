@@ -922,6 +922,7 @@ func (a *App) switchProject(idx int) tea.Cmd {
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree == nil && r.project.Path == root })
 	a.ensureProjectVisible()
 	a.saveConfig()
+	sessCmd := a.ensureSessionCmd(remoteHostOf(root))
 	if restored {
 		// 先用缓存渲染，由随后的一次刷新校验是否有外部变化。
 		a.verifyAfterRestore = true
@@ -929,13 +930,20 @@ func (a *App) switchProject(idx int) tea.Cmd {
 		if reloadLog {
 			cmds = append(cmds, a.reloadLogCmdPreserve())
 		}
+		if sessCmd != nil {
+			cmds = append(cmds, sessCmd)
+		}
 		return tea.Batch(cmds...)
 	}
 	a.sideSelKey = "p:" + root
 	a.rebuildSidebar()
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree == nil && r.project.Path == root })
 	a.ensureProjectVisible()
-	return tea.Batch(a.refreshCmd(true), a.reloadLogCmd(), a.loadProjectBranchesCmd(), a.loadWorktreesCmd())
+	cmds := []tea.Cmd{a.refreshCmd(true), a.reloadLogCmd(), a.loadProjectBranchesCmd(), a.loadWorktreesCmd()}
+	if sessCmd != nil {
+		cmds = append(cmds, sessCmd)
+	}
+	return tea.Batch(cmds...)
 }
 
 // resetForProject 清理切换仓库后不应保留的状态。

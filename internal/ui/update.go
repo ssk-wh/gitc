@@ -382,6 +382,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case remoteSessionMsg:
 		if m.err == nil && m.sess != nil {
 			a.setSession(m.host, m.sess)
+			// 当前打开的正是该主机时，把会话挂到 Repo，只读命令改走会话。
+			if r, ok := a.svc.(*git.Repo); ok && remoteHostOf(serviceRoot(a.svc)) == m.host {
+				r.SetRemoteSession(m.sess)
+			}
 		}
 		return a, nil
 

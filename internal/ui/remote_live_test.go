@@ -83,6 +83,73 @@ func TestLiveWindowsBrowseNavigation(t *testing.T) {
 	a.CloseSessions()
 }
 
+// TestLiveWindowsProjectLoadSpeed 验证加入远程项目后，刷新与提交读取走常驻会话。
+// 需要 GITC_LIVE_WIN=user@host 与 GITC_LIVE_WIN_REPO=D:/path/to/repo
+func TestLiveWindowsProjectLoadSpeed(t *testing.T) {
+	host, repoDir := os.Getenv("GITC_LIVE_WIN"), os.Getenv("GITC_LIVE_WIN_REPO")
+	if host == "" || repoDir == "" {
+		t.Skip("set GITC_LIVE_WIN and GITC_LIVE_WIN_REPO to run")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	sh, err := git.DetectRemote(ctx, host, "")
+	if err != nil {
+		t.Fatalf("远端需要安装 git: %v", err)
+	}
+	if !sh.Windows {
+		t.Skip("远端不是 Windows")
+	}
+	i18n.Set("zh")
+	a, _ := newFakeApp(t)
+	a.setRemoteShell(host, sh)
+	a.remoteGen++
+	a.modal = &modal{
+		kind: modalRemoteDir, host: host, dir: normalizeSlash(repoDir), isWindows: true,
+		hover: -1, hoverDrive: -1, remoteGen: a.remoteGen,
+	}
+	// 建立会话并选择目录。
+	for _, msg := range execAll(a.startRemoteSessionCmd(a.remoteGen, host, "")) {
+		a.Update(msg)
+	}
+	if a.sessionFor(host) == nil {
+		t.Fatal("会话未建立")
+	}
+	pm, ok := waitRemoteMsg(t, a.remotePick(normalizeSlash(repoDir))).(remotePickMsg)
+	if !ok || pm.err != nil {
+		t.Fatalf("校验仓库失败: %v", pm.err)
+	}
+	_ = a.handleRemotePickMsg(pm)
+	if a.projectIndex(host+":"+normalizeSlash(repoDir)) < 0 {
+		t.Fatalf("项目未加入: %v", a.ProjectPaths())
+	}
+
+	start := time.Now()
+	msg := a.refreshCmd(true)()
+	if rm, ok := msg.(refreshMsg); ok && rm.err != nil {
+		t.Fatalf("刷新失败: %v", rm.err)
+	}
+	if d := time.Since(start); d > 2*time.Second {
+		t.Fatalf("远程刷新过慢: %v", d)
+	} else {
+		t.Logf("远程刷新: %v", d)
+	}
+
+	start = time.Now()
+	refs, err := a.svc.Refs(context.Background())
+	if err != nil {
+		t.Fatalf("refs 失败: %v", err)
+	}
+	if len(refs) == 0 {
+		t.Fatal("没有引用")
+	}
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("refs 过慢: %v", d)
+	}
+	a.CloseSessions()
+}
+
+func normalizeSlash(p string) string { return strings.ReplaceAll(p, `\`, "/") }
+
 // TestLiveRemoteBrowseAndAdd 验证免密远端的浏览与加入项目（需 GITC_LIVE_SSH=user@host）。
 func TestLiveRemoteBrowseAndAdd(t *testing.T) {
 	host := os.Getenv("GITC_LIVE_SSH")
