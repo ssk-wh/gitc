@@ -29,6 +29,7 @@ Context menus, inline search, commit details and copy feedback:
 - **Branch overview**: local/remote branches, tags and stashes in separate sections; current branch, upstream and sync state are always visible.
 - **Commit graph**: commit-time ordering with a multi-lane graph; branches get 20 colors ordered by latest commit time.
 - **Projects and worktrees**: manage multiple projects in one workspace. Worktrees appear in a tree and can be switched, created, locked, pruned or revealed in the file manager.
+- **Remote repositories (SSH)**: enter `user@host` to connect to a remote machine — passwordless first, password on demand — then browse remote directories with the keyboard or mouse and pick a repository. Every Git operation runs on the remote.
 - **Working tree**: staged, unstaged and untracked files in a tree; stage, unstage or discard a file, directory or everything, or add a path to `.gitignore`.
 - **Commit actions**: details, checkout, branch creation, tags, cherry-pick, revert, reset, stash, push/pull/fetch.
 - **Multi-select squash**: `Ctrl`-select consecutive commits and squash them; the editor collects the full messages of all selected commits.
@@ -102,6 +103,22 @@ A lazygit-style workspace: every pane has a full border, its title is shown in t
 - Commit detail pages support scrolling; right double-click returns to the workspace.
 - External Git changes are checked every 3 seconds; worktrees refresh about every 15 seconds.
 - New versions are checked at startup and surfaced as an update badge in the footer.
+
+## Remote repositories (SSH)
+
+Use the project context menu or the command palette (`Ctrl+P` → "add remote project") and choose "add remote project (SSH)…", then enter `user@host` (you may also enter `user@host:/path` directly to skip browsing).
+
+- Passwordless login via existing SSH keys or ssh-agent is tried first; otherwise a password prompt appears. The password stays in process memory only — never written to disk or logs.
+- After login, a remote directory browser opens: `↑↓` to move, `Enter` to enter, `←` to go up, `s` to use the current directory; the mouse works too. If the selected directory is inside a Git repository, its repository root is used automatically.
+- Projects appear as `host:repo`. Commit graph, branches, working tree, push/pull/stash and everything else run through `ssh` on the remote; nothing is cloned locally.
+- Remote Windows hosts are not supported yet (Linux/macOS only). Worktrees and "open in file manager" are unavailable for remote projects.
+- New host keys are recorded automatically (`StrictHostKeyChecking=accept-new`) and still verified afterwards. Password auth requires the remote `sshd` to allow it and a local OpenSSH ≥ 8.4.
+
+You can also open a remote repository directly from the CLI (passwordless SSH required):
+
+```bash
+gitc -C git@example.com:/srv/repo
+```
 
 ## Keybindings
 

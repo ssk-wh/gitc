@@ -426,6 +426,20 @@ func (r *Repo) Ignore(ctx context.Context, path string) (string, error) {
 		return b.String()
 	}
 	pattern := "/" + escape(rel) + trailing
+	if r.remoteHost != "" {
+		// 远程仓库的 .gitignore 在远端，用一次 ssh 完成"存在即跳过、否则追加"。
+		script := "cd " + shellQuote(r.Root) + " && touch .gitignore && " +
+			"if grep -qxF " + shellQuote(pattern) + " .gitignore 2>/dev/null; then echo GITC_PRESENT; " +
+			"else printf '%s\\n' " + shellQuote(pattern) + " >> .gitignore && echo GITC_ADDED; fi"
+		out, err := RemoteExec(ctx, r.remoteHost, r.remoteAuth.Password, script)
+		if err != nil {
+			return out, err
+		}
+		if strings.Contains(out, "GITC_PRESENT") {
+			return "已在 .gitignore 中: " + pattern, nil
+		}
+		return "已加入 .gitignore: " + pattern, nil
+	}
 	file := filepath.Join(r.Root, ".gitignore")
 	info, err := os.Lstat(file)
 	if err != nil && !os.IsNotExist(err) {

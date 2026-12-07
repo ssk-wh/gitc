@@ -1913,6 +1913,8 @@ func (a *App) modalOKLabel() string {
 		return i18n.S("[ 创建 Ctrl+S ]", "[ create Ctrl+S ]")
 	case modalDirPicker:
 		return i18n.S("[ 使用当前目录 s ]", "[ use this directory s ]")
+	case modalRemoteDir:
+		return i18n.S("[ 选择当前目录 s ]", "[ use this directory s ]")
 	default:
 		return i18n.S("[ 确认 y ]", "[ confirm y ]")
 	}
@@ -2024,6 +2026,56 @@ func (a *App) modalBoxLines() []string {
 		}
 		body.WriteString(string(rune(10)) + a.modalButtonLine(a.modalOKLabel()))
 		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入  ← 上级", "↑↓ select  ⏎ enter  ← up")))
+	case modalRemoteDir:
+		body.WriteString(styleAccent.Render(truncate(m.dir, w-4)))
+		body.WriteString(string(rune(10)) + string(rune(10)))
+		if m.remoteLoad {
+			body.WriteString(styleDim.Render(i18n.S("加载中…", "loading…")))
+		} else {
+			entries := []string{i18n.S("✓ 选择当前目录", "✓ use this directory"), ".."}
+			for _, d := range m.dirs {
+				entries = append(entries, d+"/")
+			}
+			rows := a.remoteDirRows()
+			entriesN := len(entries)
+			if m.sel >= entriesN {
+				m.sel = entriesN - 1
+			}
+			if m.sel < 0 {
+				m.sel = 0
+			}
+			if m.sel < m.listOff {
+				m.listOff = m.sel
+			}
+			if m.sel >= m.listOff+rows {
+				m.listOff = m.sel - rows + 1
+			}
+			if m.listOff < 0 {
+				m.listOff = 0
+			}
+			end := m.listOff + rows
+			if end > entriesN {
+				end = entriesN
+			}
+			for i := m.listOff; i < end; i++ {
+				marker := "  "
+				style := lipgloss.NewStyle().Foreground(colorFg)
+				if i == m.sel {
+					marker = "› "
+					style = styleSel
+				} else if i == m.hover {
+					style = styleRowHover
+				}
+				body.WriteString(style.Render(truncate(marker+entries[i], w-4)))
+				body.WriteString(string(rune(10)))
+			}
+		}
+		if m.err != "" {
+			body.WriteString(styleBad.Render(truncate(m.err, w-4)))
+			body.WriteString(string(rune(10)))
+		}
+		body.WriteString(string(rune(10)) + a.modalButtonLine(a.modalOKLabel()))
+		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入  ← 上级  s 选择当前目录", "↑↓ select  ⏎ enter  ← up  s use this directory")))
 	case modalChoice:
 		for i, c := range m.choices {
 			marker := "  "
@@ -2041,6 +2093,10 @@ func (a *App) modalBoxLines() []string {
 		}
 		body.WriteString("\n" + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 确认  esc 取消", "↑↓ select  ⏎ confirm  esc cancel")))
 	case modalInput:
+		if m.body != "" {
+			body.WriteString(styleBad.Render(truncate(m.body, w-4)))
+			body.WriteString("\n\n")
+		}
 		body.WriteString(m.input.View())
 		body.WriteString("\n\n" + a.modalButtonLine(a.modalOKLabel()))
 	case modalWorktree, modalTag:
