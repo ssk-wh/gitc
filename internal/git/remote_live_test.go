@@ -46,6 +46,14 @@ func TestLiveWindowsListing(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TEMP 列表失败: %v", err)
 	}
+	// 非 ASCII 路径走 PowerShell 分支。
+	if _, err := RemoteListDirs(ctx, host, "", normalizeWindowsPath(tmp)+name, sh); err != nil {
+		t.Fatalf("中文路径列表失败: %v", err)
+	}
+	// 含空格路径走 cmd 分支。
+	if _, err := RemoteListDirs(ctx, host, "", "C:/Program Files", sh); err != nil {
+		t.Fatalf("含空格路径列表失败: %v", err)
+	}
 	found := false
 	for _, d := range dirs {
 		if d == name {
@@ -56,18 +64,43 @@ func TestLiveWindowsListing(t *testing.T) {
 		t.Fatalf("中文目录未正确解码: %v", dirs)
 	}
 
+	// 上一级目录（C:/Users）也要能正常列出。
+	parent := home[:strings.LastIndex(home, "/")]
+	if parent == "" {
+		parent = "C:"
+	}
+	upDirs, err := RemoteListDirs(ctx, host, "", parent, sh)
+	if err != nil || len(upDirs) == 0 {
+		t.Fatalf("上一级 %s 列表失败: %v %v", parent, upDirs, err)
+	}
+
 	rootDirs, err := RemoteListDirs(ctx, host, "", "C:/", sh)
 	if err != nil {
 		t.Fatalf("盘符根目录列表失败: %v", err)
 	}
-	hasUsers := false
+	seen := map[string]bool{}
+	hasUsers, hasD := false, false
 	for _, d := range rootDirs {
+		if seen[d] {
+			t.Fatalf("根目录出现重复条目 %q: %v", d, rootDirs)
+		}
+		seen[d] = true
 		if d == "Users" {
 			hasUsers = true
+		}
+		if d == "D:" {
+			hasD = true
 		}
 	}
 	if !hasUsers {
 		t.Fatalf("C:/ 列表缺少 Users: %v", rootDirs)
+	}
+	// 有 D 盘时，进入 D:/ 也要能列出内容。
+	if hasD {
+		dDirs, err := RemoteListDirs(ctx, host, "", "D:/", sh)
+		if err != nil || len(dDirs) == 0 {
+			t.Fatalf("D:/ 列表失败: %v %v", dDirs, err)
+		}
 	}
 }
 

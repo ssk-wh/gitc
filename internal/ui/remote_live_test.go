@@ -1,13 +1,16 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/ssk-wh/gitc/internal/git"
 	"github.com/ssk-wh/gitc/internal/i18n"
 )
 
@@ -18,6 +21,54 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	os.Exit(m.Run())
+}
+
+// TestLiveWindowsBrowseNavigation 在真实 Windows 远端验证 home → 上一级 → 盘符根 → D 盘。
+func TestLiveWindowsBrowseNavigation(t *testing.T) {
+	host := os.Getenv("GITC_LIVE_WIN")
+	if host == "" {
+		t.Skip("set GITC_LIVE_WIN=user@host to run")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	sh, err := git.DetectRemote(ctx, host, "")
+	if err != nil && err != git.ErrRemoteGitMissing {
+		t.Skipf("远端不可用: %v", err)
+	}
+	if !sh.Windows {
+		t.Skip("远端不是 Windows")
+	}
+	home, err := git.RemoteHome(ctx, host, "", sh)
+	if err != nil {
+		t.Fatalf("home 读取失败: %v", err)
+	}
+	i18n.Set("zh")
+	a, _ := newFakeApp(t)
+	a.setRemoteShell(host, sh)
+
+	load := func(dir string) {
+		t.Helper()
+		cmd := a.openRemoteDirBrowser(host, "", dir)
+		a.handleRemoteDirMsg(waitRemoteMsg(t, cmd).(remoteDirMsg))
+		if a.modal.err != "" {
+			t.Fatalf("列出 %s 失败: %s", dir, a.modal.err)
+		}
+		if len(a.modal.dirs) == 0 {
+			t.Fatalf("%s 没有任何目录", dir)
+		}
+	}
+	load(home)
+	load(remoteParent(home))
+	load("C:/")
+	hasD := false
+	for _, d := range a.modal.dirs {
+		if d == "D:" {
+			hasD = true
+		}
+	}
+	if hasD {
+		load(remoteChild("C:/", "D:"))
+	}
 }
 
 // TestLiveRemoteBrowseAndAdd 验证免密远端的浏览与加入项目（需 GITC_LIVE_SSH=user@host）。

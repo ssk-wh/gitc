@@ -66,7 +66,7 @@ func (a *App) startRemoteConnect(v string) tea.Cmd {
 			return nil
 		}
 	}
-	a.setToastFor(i18n.S("正在连接 "+host+"（最多等待 10 秒）…", "connecting: "+host+" (up to 10s)…"), false, 20*time.Second)
+	a.setToastFor(i18n.S("正在连接 "+host+" …", "connecting: "+host+"…"), false, 20*time.Second)
 	tick := a.bgStart("connect:"+host, "ssh "+host)
 	return tea.Batch(remoteProbeCmd(host, start, ""), tick)
 }

@@ -1391,7 +1391,8 @@ func (a *App) viewFooter() string {
 		case a.toastErr:
 			msg = styleBad.Render("✘ " + truncate(a.toast, a.width/2))
 		default:
-			msg = styleGood.Render("✔ " + truncate(a.toast, a.width/2))
+			// 普通通知不显示对勾；对勾只用于命令历史里的“执行成功”。
+			msg = styleGood.Render(truncate(a.toast, a.width/2))
 		}
 	} else if a.filter != "" {
 		f := fmt.Sprintf(i18n.S("过滤: %s（%d 条）", "filter: %s (%d)"), a.filter, len(a.visibleCommits()))

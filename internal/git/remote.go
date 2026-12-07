@@ -473,35 +473,66 @@ func listWindowsDirs(ctx context.Context, host, password, dir string, sh RemoteS
 		}
 		return parseWindowsDirList(out), nil
 	}
-	w := toWindowsPath(dir)
+	// cmd 的 for 与路径统一用反斜杠；盘符根目录为 C:\*。
+	w := strings.TrimRight(cmdPath(dir), `\`)
 	pattern := w + `\*`
-	cmdline := `for /d %i in (` + cmdQuote(pattern) + `) do @echo %~nxi`
+	inner := `(for /d %i in (` + cmdQuote(pattern) + `) do @echo %~nxi)`
 	if isWindowsDriveRoot(dir) {
-		cmdline += ` & for %d in (A B C D E F G H) do @if exist %d:\ @echo %d:`
+		// 必须用括号隔开，否则盘符扫描会被当成每个子目录的循环体重复执行。
+		inner += ` & (for %d in (A B C D E F G H) do @if exist %d:\ @echo %d:)`
 	}
+	// 先确认目录存在，否则 for /d 在缺失路径上仍返回 0，容易误判为空目录。
+	cmdline := `if not exist ` + cmdQuote(w+`\`) + ` (echo GITC_NO_DIR & exit /b 2) else (` + inner + `)`
 	out, err := RemoteExec(ctx, host, password, wrapWindows(sh, cmdline))
 	if err != nil {
+		if strings.Contains(out, "GITC_NO_DIR") {
+			return nil, fmt.Errorf("远端目录不存在或无访问权限: %s", dir)
+		}
 		return nil, err
 	}
-	return parseWindowsDirList(decodeWindowsOutput(out, sh)), nil
+	decoded := decodeWindowsOutput(out, sh)
+	if msg := windowsListErrorMessage(decoded); msg != "" {
+		return nil, fmt.Errorf("无法读取远端目录 %s: %s", dir, msg)
+	}
+	return parseWindowsDirList(decoded), nil
+}
+
+// windowsListErrorMessage 识别 cmd 常见的目录读取错误行，避免把报错当成目录名。
+func windowsListErrorMessage(out string) string {
+	lower := strings.ToLower(out)
+	for _, needle := range []string{
+		"系统找不到指定的路径", "拒绝访问", "文件名、目录名或卷标语法不正确",
+		"the system cannot find the path", "access is denied",
+		"the filename, directory name, or volume label syntax is incorrect",
+	} {
+		if strings.Contains(lower, needle) {
+			return firstLine(out)
+		}
+	}
+	return ""
 }
 
 // parseWindowsDirList 解析目录名列表（名称以 : 结尾的盘符保留）。
 func parseWindowsDirList(out string) []string {
 	var dirs []string
+	seen := map[string]bool{}
+	add := func(name string) {
+		if name == "" || seen[name] {
+			return
+		}
+		seen[name] = true
+		dirs = append(dirs, name)
+	}
 	for _, line := range strings.Split(out, string(rune(10))) {
 		name := strings.TrimSpace(strings.TrimRight(line, "\r"))
-		if name == "" {
+		if name == "" || strings.HasPrefix(name, ".") {
 			continue
 		}
 		if strings.HasSuffix(name, ":") && len(name) == 2 {
-			dirs = append(dirs, strings.ToUpper(name))
+			add(strings.ToUpper(name))
 			continue
 		}
-		if strings.HasPrefix(name, ".") {
-			continue
-		}
-		dirs = append(dirs, name)
+		add(name)
 	}
 	sort.Strings(dirs)
 	return dirs
@@ -542,8 +573,13 @@ func normalizeWindowsPath(p string) string {
 	return p
 }
 
-// toWindowsPath 把 C:/dir 转成 cmd/git 都能识别的形式（保留正斜杠）。
+// toWindowsPath 把 C:/dir 转成统一的正斜杠形式（git 接受）。
 func toWindowsPath(p string) string { return normalizeWindowsPath(p) }
+
+// cmdPath 把 C:/dir 转成 cmd 习惯的反斜杠形式。
+func cmdPath(p string) string {
+	return strings.ReplaceAll(normalizeWindowsPath(p), "/", `\`)
+}
 
 // isWindowsDriveRoot 判断是否为盘符根目录。
 func isWindowsDriveRoot(p string) bool {
