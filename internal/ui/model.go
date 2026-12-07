@@ -677,6 +677,11 @@ func (a *App) Init() tea.Cmd {
 	if a.toast != "" {
 		cmds = append(cmds, toastExpireCmd(a.toastGen, a.toastTTL))
 	}
+	// 启动时加载历史已在进行，确保旋转图标动起来。
+	if (a.busy || a.loadingLog || a.searching || len(a.bgTasks) > 0) && !a.ticking {
+		a.ticking = true
+		cmds = append(cmds, spinnerTickCmd())
+	}
 	return tea.Batch(cmds...)
 }
 

@@ -43,6 +43,12 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if a.toast != "" && (a.toast != oldToast || a.toastGen != oldGen) {
 		cmd = tea.Batch(cmd, toastExpireCmd(a.toastGen, a.toastTTL))
 	}
+	// 刚进入加载/执行状态时（如启动加载历史），补启动旋转动画，
+	// 否则底部图标会静止不动。
+	if (a.busy || a.loadingLog || a.searching || len(a.bgTasks) > 0) && !a.ticking {
+		a.ticking = true
+		cmd = tea.Batch(cmd, spinnerTickCmd())
+	}
 	return model, cmd
 }
 
