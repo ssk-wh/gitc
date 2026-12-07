@@ -195,6 +195,45 @@ func TestRemoteWindowsDriveTabs(t *testing.T) {
 	}
 }
 
+// 点击底部“[ 选择当前目录 ]”按钮必须发起仓库校验（曾经因为先清空弹窗而无反应）。
+func TestRemotePickButtonClick(t *testing.T) {
+	i18n.Set("zh")
+	a, _ := newFakeApp(t)
+	a.remoteGen++
+	a.modal = &modal{
+		kind: modalRemoteDir, host: "h", dir: "D:/test", isWindows: true,
+		drives: []string{"C:", "D:"}, hover: -1, hoverDrive: -1, remoteGen: a.remoteGen,
+	}
+	a.invalidateView()
+	lines := a.modalBoxLines()
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	// 按钮行在最后，找到 OK 文案所在行与列。
+	okLabel := a.modalOKLabel()
+	for i, l := range lines {
+		if start, ok := displayColumn(ansi.Strip(l), okLabel); ok {
+			cmd := a.modalButtonClick(tea.MouseMsg{
+				Action: tea.MouseActionPress, Button: tea.MouseButtonLeft,
+				X: x0 + start + 1, Y: y0 + i,
+			})
+			if cmd == nil {
+				t.Fatalf("点击选择按钮没有发起校验（行 %d）", i)
+			}
+			if a.modal == nil {
+				t.Fatal("校验期间目录列表被关闭")
+			}
+			return
+		}
+	}
+	t.Fatalf("未找到按钮 %q", okLabel)
+}
+
 // 目录列表消息只接受当前代际，避免旧请求覆盖新目录。
 func TestRemoteDirMsgStaleIgnored(t *testing.T) {
 	i18n.Set("zh")

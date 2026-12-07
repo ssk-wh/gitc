@@ -2719,6 +2719,9 @@ func (a *App) modalButtonClick(m tea.MouseMsg) tea.Cmd {
 	case modalDirPicker:
 		return a.chooseProjectDir(modal.dir)
 	case modalRemoteDir:
+		// 点击“选择当前目录”也要能校验仓库：remotePick 依赖当前弹窗状态，
+		// 校验期间保持目录列表可见，成功后由结果消息关闭。
+		a.modal = modal
 		return a.remotePick(modal.dir)
 	}
 	return nil
