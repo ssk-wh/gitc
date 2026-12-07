@@ -531,6 +531,28 @@ func TestUpdateCheckShowsPersistentToast(t *testing.T) {
 	}
 }
 
+// TestManualUpdateCheckFailureShowsMirrorHint 用户主动检查更新失败时，提示镜像设置并明确第三方镜像风险。
+func TestManualUpdateCheckFailureShowsMirrorHint(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.Update(updateCheckMsg{manual: true, err: errors.New("dial tcp: i/o timeout")})
+	if !a.toastErr || !strings.Contains(a.toast, "GITC_MIRROR") || !strings.Contains(a.toast, "第三方镜像不可信") {
+		t.Fatalf("手动检查失败提示 = %q", a.toast)
+	}
+	if a.toastTTL != 6*time.Second {
+		t.Fatalf("警告提示时长 = %v，应延长以便阅读", a.toastTTL)
+	}
+}
+
+// TestAutoUpdateCheckFailureStaysSilent 启动时的自动检查失败保持静默，不打扰用户。
+func TestAutoUpdateCheckFailureStaysSilent(t *testing.T) {
+	a, _ := newFakeApp(t)
+	before := a.toast
+	a.Update(updateCheckMsg{err: errors.New("dial tcp: i/o timeout")})
+	if a.toast != before {
+		t.Fatalf("自动检查失败不应提示，got %q", a.toast)
+	}
+}
+
 // TestCommandPaletteOpenFilterRun 命令面板可打开、过滤、执行。
 func TestCommandPaletteOpenFilterRun(t *testing.T) {
 	a, _ := newFakeApp(t)

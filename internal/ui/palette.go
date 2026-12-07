@@ -193,7 +193,7 @@ func (a *App) paletteCommands() []paletteCommand {
 			return a.openDashboard()
 		}},
 		{i18n.S("检查更新", "check for updates"), "", "update check jcgx", func(a *App) tea.Cmd {
-			if cmd := a.checkUpdateCmd(); cmd != nil {
+			if cmd := a.updateCheckCmd(true); cmd != nil {
 				return cmd
 			}
 			a.setToast(i18n.S("本地构建不支持检查更新", "update check needs a release build"), true)

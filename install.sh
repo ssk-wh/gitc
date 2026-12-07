@@ -89,5 +89,5 @@ if [ -n "$tag" ]; then
     install_binary "$tmp/$name"
     exit 0
   fi
-  die "release 下载失败。可设置 GITC_VERSION 指定版本，或设置 GITC_MIRROR 使用镜像后重试"
+  die "release 下载失败。可设置 GITC_VERSION 指定版本，或设置 GITC_MIRROR 使用镜像后重试。警告：第三方镜像不可信，可能篡改下载内容，请自行确认其安全性并确认你清楚自己在做什么"
 fi

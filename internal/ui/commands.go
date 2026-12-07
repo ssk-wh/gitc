@@ -634,13 +634,19 @@ func (a *App) openSquashPrompt(svc git.Service, hashes []string, head, parent, m
 
 // updateCheckMsg 是启动时检查更新的结果。
 type updateCheckMsg struct {
-	tag   string
-	newer bool
-	err   error
+	tag    string
+	newer  bool
+	manual bool // 用户主动触发（命令面板）时为 true，失败需要反馈
+	err    error
 }
 
 // checkUpdateCmd 在 Release 构建启动时检查是否有新版本（失败静默）。
 func (a *App) checkUpdateCmd() tea.Cmd {
+	return a.updateCheckCmd(false)
+}
+
+// updateCheckCmd 检查更新；manual 为 true 时表示用户主动触发。
+func (a *App) updateCheckCmd(manual bool) tea.Cmd {
 	if buildVersion == "" {
 		return nil
 	}
@@ -649,7 +655,7 @@ func (a *App) checkUpdateCmd() tea.Cmd {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		tag, newer, err := update.Check(ctx, cur, os.Getenv("GITC_REPO"), os.Getenv("GITC_MIRROR"))
-		return updateCheckMsg{tag: tag, newer: newer, err: err}
+		return updateCheckMsg{tag: tag, newer: newer, manual: manual, err: err}
 	}
 }
 

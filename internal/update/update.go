@@ -17,6 +17,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/ssk-wh/gitc/internal/i18n"
 )
 
 const (
@@ -24,6 +26,15 @@ const (
 	defaultMirror = "" // 默认直连；需要镜像时显式设置 GITC_MIRROR
 	timeout       = 5 * time.Minute
 )
+
+// MirrorHint 是网络失败时的镜像设置提示。
+// 必须明确告知第三方镜像不可信，避免用户在不了解风险的情况下把更新链路交给第三方。
+func MirrorHint() string {
+	return i18n.S(
+		"提示：若无法访问 GitHub，可设置环境变量 GITC_MIRROR 使用镜像后重试。警告：第三方镜像不可信，可能篡改下载内容；使用前请自行确认其安全性，并确认你清楚这样做的风险。",
+		"Tip: if GitHub is unreachable, set GITC_MIRROR to a mirror and retry. Warning: third-party mirrors are untrusted and may alter downloads; verify their safety yourself and make sure you understand the risk.",
+	)
+}
 
 // Options 是更新参数。
 type Options struct {

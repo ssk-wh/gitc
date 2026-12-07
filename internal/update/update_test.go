@@ -13,7 +13,23 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+
+	"github.com/ssk-wh/gitc/internal/i18n"
 )
+
+// TestMirrorHintWarnsThirdParty 镜像提示必须包含变量名与第三方不可信警告。
+func TestMirrorHintWarnsThirdParty(t *testing.T) {
+	i18n.Set(i18n.Zh)
+	zh := MirrorHint()
+	if !strings.Contains(zh, "GITC_MIRROR") || !strings.Contains(zh, "第三方镜像不可信") {
+		t.Fatalf("中文镜像提示缺少关键信息: %s", zh)
+	}
+	i18n.Set(i18n.En)
+	en := MirrorHint()
+	if !strings.Contains(en, "GITC_MIRROR") || !strings.Contains(strings.ToLower(en), "untrusted") {
+		t.Fatalf("英文镜像提示缺少关键信息: %s", en)
+	}
+}
 
 func TestIsNewer(t *testing.T) {
 	cases := []struct {

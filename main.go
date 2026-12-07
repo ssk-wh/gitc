@@ -47,6 +47,7 @@ func main() {
 		fmt.Println("gitc", displayVersion())
 		return
 	}
+	i18n.Set(i18n.Detect())
 	if *doUpdate {
 		err := update.Run(context.Background(), update.Options{
 			Repo:    os.Getenv("GITC_REPO"),
@@ -55,11 +56,11 @@ func main() {
 		})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "gitc:", err)
+			fmt.Fprintln(os.Stderr, update.MirrorHint())
 			os.Exit(1)
 		}
 		return
 	}
-	i18n.Set(i18n.Detect())
 	cfgLang := config.Load().Lang
 	if *lang != "" {
 		i18n.Set(*lang)
@@ -180,6 +181,10 @@ func usage() {
   --export-stats 导出本地统计 JSON（脱敏，可自愿附到 issue）
   --update       检测并安装最新版本
   --version      显示版本
+
+环境变量:
+  GITC_MIRROR    更新镜像前缀（默认直连 GitHub）
+                 警告：第三方镜像不可信，可能篡改下载内容，请自行确认其安全性
 `, displayVersion())
 }
 

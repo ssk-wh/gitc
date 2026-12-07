@@ -20,6 +20,7 @@ import (
 	"github.com/ssk-wh/gitc/internal/platform"
 	"github.com/ssk-wh/gitc/internal/sanitize"
 	"github.com/ssk-wh/gitc/internal/stats"
+	"github.com/ssk-wh/gitc/internal/update"
 )
 
 // progressMsg 是一条实时进度（fetch/push/pull）。
@@ -488,10 +489,20 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return a, nil
 
 	case updateCheckMsg:
-		if m.err == nil && m.newer && m.tag != "" {
+		if m.err != nil {
+			// 启动时的自动检查保持静默；用户主动检查失败时给出镜像提示与风险警告。
+			if m.manual {
+				a.setToast(update.MirrorHint(), true)
+				a.toastTTL = 6 * time.Second
+			}
+			return a, nil
+		}
+		if m.newer && m.tag != "" {
 			a.latestVersion = m.tag
 			a.updateAvailable = true
 			a.setPersistentToast(updateHintText(m.tag))
+		} else if m.manual {
+			a.setToast(i18n.S("已是最新版本", "already up to date"), false)
 		}
 		return a, nil
 

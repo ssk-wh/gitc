@@ -99,7 +99,7 @@ try {
     try {
         Download-Url "$base/$name" $file
     } catch {
-        throw "Release download failed: $($_.Exception.Message). Set GITC_VERSION or GITC_MIRROR and retry."
+        throw "Release download failed: $($_.Exception.Message). Set GITC_VERSION or GITC_MIRROR and retry. Warning: third-party mirrors are untrusted and may alter downloads; verify their safety and make sure you understand the risk."
     }
 
     try {
