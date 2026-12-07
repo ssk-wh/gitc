@@ -654,12 +654,13 @@ func (a *App) checkUpdateCmd() tea.Cmd {
 }
 
 // saveWorkspace 把当前项目列表写入当前仓库的 .gitc-workspace。
+// 远程项目无法写本地文件，跳过。
 func (a *App) saveWorkspace() {
 	root := cleanProjectPath(a.currentProjectPath)
 	if root == "" {
-		root = cleanProjectPath(a.svc.RootPath())
+		root = serviceRoot(a.svc)
 	}
-	if root == "" {
+	if root == "" || isRemoteProject(root) {
 		return
 	}
 	if err := workspace.Save(root, a.ProjectPaths()); err != nil {
@@ -677,7 +678,7 @@ func (a *App) saveWorkspaceAll(extra ...string) {
 	}
 	for _, root := range all {
 		root = cleanProjectPath(root)
-		if root == "" || seen[root] {
+		if root == "" || seen[root] || isRemoteProject(root) {
 			continue
 		}
 		seen[root] = true
@@ -689,10 +690,12 @@ func (a *App) saveWorkspaceAll(extra ...string) {
 
 // loadInitialProjects 启动时优先读取当前仓库的 .gitc-workspace。
 func (a *App) loadInitialProjects(c config.File) {
-	root := a.svc.RootPath()
+	root := serviceRoot(a.svc)
 	paths := c.Projects
-	if ws, err := workspace.Load(root); err == nil && len(ws.Projects) > 0 {
-		paths = ws.Projects
+	if !isRemoteProject(root) {
+		if ws, err := workspace.Load(root); err == nil && len(ws.Projects) > 0 {
+			paths = ws.Projects
+		}
 	}
 	a.SetProjects(a.resolveWorkspacePaths(root, paths), root)
 }
@@ -705,7 +708,8 @@ func (a *App) resolveWorkspacePaths(root string, paths []string) []string {
 		if p == "" {
 			continue
 		}
-		if !filepath.IsAbs(p) {
+		// 远程规范不是本地路径，不能按仓库根目录拼接。
+		if !isRemoteProject(p) && !filepath.IsAbs(p) {
 			p = filepath.Join(root, p)
 		}
 		out = append(out, p)
@@ -818,7 +822,7 @@ func (a *App) switchToWorktree(projectPath, wtPath string) tea.Cmd {
 		r.SetCommandHook(a.LogCommand)
 	}
 	a.svc = svc
-	root := cleanProjectPath(svc.RootPath())
+	root := serviceRoot(svc)
 	if root == "" {
 		root = cleanProjectPath(wtPath)
 	}
@@ -848,6 +852,59 @@ func (a *App) projectRowIndex(match func(projectRow) bool) int {
 		}
 	}
 	return 0
+}
+
+// remoteProjectMsg 是远程项目连接验证结果。
+type remoteProjectMsg struct {
+	spec string
+	err  error
+}
+
+// addRemoteProjectPrompt 输入 ssh 地址并异步验证后加入项目列表。
+func (a *App) addRemoteProjectPrompt() tea.Cmd {
+	a.prompt(i18n.S("添加远程项目（user@host:/path）", "add remote project (user@host:/path)"), "git@host:/srv/repo", "", func(a *App, v string) tea.Cmd {
+		v = strings.TrimSpace(v)
+		if v == "" {
+			return nil
+		}
+		if !git.IsRemoteSpec(v) {
+			a.setToast(i18n.S("地址格式应为 user@host:/path，且路径以 / 开头", "expected user@host:/path with an absolute path"), true)
+			return nil
+		}
+		if a.projectIndex(v) >= 0 {
+			a.setToast(i18n.S("项目已在列表中", "project already added"), false)
+			return nil
+		}
+		spec := v
+		a.setToast(i18n.S("正在通过 SSH 连接 "+spec+" …", "connecting via SSH: "+spec), false)
+		return func() tea.Msg {
+			svc, err := git.OpenRemote(spec)
+			if err != nil {
+				return remoteProjectMsg{spec: spec, err: err}
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+			defer cancel()
+			// for-each-ref 空仓库也能成功，用来验证目录确实是 git 仓库。
+			if _, err := svc.Refs(ctx); err != nil {
+				return remoteProjectMsg{spec: spec, err: err}
+			}
+			return remoteProjectMsg{spec: spec}
+		}
+	})
+	return nil
+}
+
+// addRemoteProject 把验证通过的远程项目加入列表。
+func (a *App) addRemoteProject(spec string) tea.Cmd {
+	if a.projectIndex(spec) >= 0 {
+		a.setToast(i18n.S("项目已在列表中", "project already added"), false)
+		return nil
+	}
+	a.projects = append(a.projects, projectEntry{Name: projectName(spec), Path: spec})
+	a.saveConfig()
+	a.rebuildSidebar()
+	a.setToast(i18n.S("已添加远程项目 "+spec, "remote project added: "+spec), false)
+	return tea.Batch(a.loadProjectBranchesCmd(), a.loadWorktreesCmd())
 }
 
 // switchProject 打开并切换到指定项目，重置该仓库的界面状态。
@@ -880,13 +937,15 @@ func (a *App) switchProject(idx int) tea.Cmd {
 		r.SetCommandHook(a.LogCommand)
 	}
 	a.svc = svc
-	root := cleanProjectPath(svc.RootPath())
+	root := serviceRoot(svc)
 	if root == "" {
 		root = p.Path
 	}
 	paths := a.ProjectPaths()
-	if ws, err := workspace.Load(root); err == nil && len(ws.Projects) > 0 {
-		paths = ws.Projects
+	if !isRemoteProject(root) {
+		if ws, err := workspace.Load(root); err == nil && len(ws.Projects) > 0 {
+			paths = ws.Projects
+		}
 	}
 	a.currentPath = root
 	a.currentProjectPath = root
@@ -976,6 +1035,10 @@ type dirPickedMsg struct {
 
 // revealLocalFile 在文件管理器中打开文件或其所在目录；本地不存在时提示。
 func (a *App) revealLocalFile(path string) tea.Cmd {
+	if isRemoteProject(serviceRoot(a.svc)) {
+		a.setToast(i18n.S("远程项目不支持在本地文件管理器中打开", "remote project has no local files to reveal"), true)
+		return nil
+	}
 	root := a.svc.RootPath()
 	if root == "" {
 		a.setToast(i18n.S("本地找不到文件: ", "file not found locally: ")+path, true)
@@ -1023,6 +1086,9 @@ func (a *App) loadWorktreesCmd() tea.Cmd {
 	return func() tea.Msg {
 		out := map[string][]git.Worktree{}
 		for _, p := range projects {
+			if isRemoteProject(p.Path) {
+				continue // 远程项目的 worktree 路径在远端，界面按本地路径处理会出错
+			}
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 			svc, err := open(p.Path)
 			if err == nil {
@@ -1067,7 +1133,11 @@ func (a *App) loadProjectBranchesCmd() tea.Cmd {
 	return func() tea.Msg {
 		out := map[string]string{}
 		for _, p := range projects {
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			timeout := 2 * time.Second
+			if isRemoteProject(p.Path) {
+				timeout = 8 * time.Second // SSH 建链比本地慢
+			}
+			ctx, cancel := context.WithTimeout(context.Background(), timeout)
 			svc, err := open(p.Path)
 			if err == nil {
 				if b := svc.CurrentBranch(ctx); b != "" {
@@ -1144,7 +1214,7 @@ func (a *App) chooseProjectDir(dir string) tea.Cmd {
 		}
 		return nil
 	}
-	root := cleanProjectPath(svc.RootPath())
+	root := serviceRoot(svc)
 	if root != "" && !sameProjectDir(p, root) {
 		msg := i18n.S("所选目录不是 Git 仓库根目录（仓库根目录：", "selected directory is not a Git repository root (root: ") + root + ")"
 		if a.modal != nil && a.modal.kind == modalDirPicker {
