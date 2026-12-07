@@ -381,6 +381,8 @@ type App struct {
 	remotePass         map[string]string          // 主机 -> SSH 密码（仅内存）
 	remoteShells       map[string]git.RemoteShell // 主机 -> 已探测的远端 shell
 	remoteMu           sync.RWMutex               // 保护 remotePass/remoteShells（异步命令会并发读取）
+	sessMu             sync.Mutex                 // 保护 sessions
+	sessions           map[string]*git.RemoteSession // 主机 -> 常驻 PowerShell 会话（目录浏览加速）
 	remoteGen          int               // 远程目录浏览的请求代际
 	bgTasks            map[string]string // 进行中的后台任务（key -> 展示命令）
 	bgHover            bool              // 鼠标是否停在底部“执行中”指示上
@@ -483,6 +485,51 @@ func (a *App) remoteShellFor(host string) git.RemoteShell {
 	return a.remoteShells[host]
 }
 
+// sessionFor 返回可用的常驻会话。
+func (a *App) sessionFor(host string) *git.RemoteSession {
+	a.sessMu.Lock()
+	defer a.sessMu.Unlock()
+	return a.sessions[host]
+}
+
+// setSession 记录常驻会话（替换旧会话时关闭旧的）。
+func (a *App) setSession(host string, sess *git.RemoteSession) {
+	a.sessMu.Lock()
+	old := a.sessions[host]
+	a.sessions[host] = sess
+	a.sessMu.Unlock()
+	if old != nil && old != sess {
+		old.Close()
+	}
+}
+
+// dropSession 关闭并移除指定会话。
+func (a *App) dropSession(host string, sess *git.RemoteSession) {
+	a.sessMu.Lock()
+	cur := a.sessions[host]
+	if cur == sess {
+		delete(a.sessions, host)
+	}
+	a.sessMu.Unlock()
+	if sess != nil {
+		sess.Close()
+	}
+}
+
+// CloseSessions 关闭全部常驻会话（程序退出时调用）。
+func (a *App) CloseSessions() {
+	a.sessMu.Lock()
+	list := make([]*git.RemoteSession, 0, len(a.sessions))
+	for _, s := range a.sessions {
+		list = append(list, s)
+	}
+	a.sessions = map[string]*git.RemoteSession{}
+	a.sessMu.Unlock()
+	for _, s := range list {
+		s.Close()
+	}
+}
+
 // serviceRoot 返回服务对应的项目标识：本地为绝对路径，远程为 ssh 规范。
 func serviceRoot(svc git.Service) string {
 	if r, ok := svc.(*git.Repo); ok {
@@ -569,6 +616,7 @@ func New(svc git.Service) *App {
 		projectCollapsed: map[string]bool{},
 		remotePass:       map[string]string{},
 		remoteShells:     map[string]git.RemoteShell{},
+		sessions:         map[string]*git.RemoteSession{},
 		bgTasks:          map[string]string{},
 		pickDir:          platform.PickDirectory,
 		openDir:          platform.OpenDirectory,

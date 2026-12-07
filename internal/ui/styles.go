@@ -21,6 +21,8 @@ var (
 	// colorBorder / colorSelect 由主题的 border / selection token 驱动。
 	colorBorder = lipgloss.AdaptiveColor{Light: "#0969da", Dark: "#58a6ff"}
 	colorSelect = lipgloss.AdaptiveColor{Light: "#0969da", Dark: "#58a6ff"}
+	// colorRowBg 是行悬停/当前 hunk 的淡背景色。
+	colorRowBg = lipgloss.AdaptiveColor{Light: "#e6ebf1", Dark: "#1b2433"}
 )
 
 var lanePalette = defaultLanes

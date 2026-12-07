@@ -295,10 +295,11 @@ func applyTheme(t Theme) {
 	styleBoxBad = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBad).Padding(1, 2)
 	styleSep = lipgloss.NewStyle().Foreground(colorDim)
 	styleRowSel = lipgloss.NewStyle().Background(colorSelect).Foreground(lipgloss.Color("#0b1020")).Bold(true)
-	styleRowHover = lipgloss.NewStyle().Background(lipgloss.AdaptiveColor{
+	colorRowBg = lipgloss.AdaptiveColor{
 		Light: hoverColor(t.Fg.Light, "#ffffff", 0.28),
 		Dark:  hoverColor(t.Fg.Dark, "#0f1524", 0.28),
-	})
+	}
+	styleRowHover = lipgloss.NewStyle().Background(colorRowBg)
 }
 
 // rgb 是解析后的颜色分量。

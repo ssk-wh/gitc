@@ -8,6 +8,116 @@ import (
 	"time"
 )
 
+// TestLiveWindowsSession 验证常驻 PowerShell 会话：目录/盘符/中文路径与切换耗时。
+func TestLiveWindowsSession(t *testing.T) {
+	host, tmp := os.Getenv("GITC_LIVE_WIN"), os.Getenv("GITC_LIVE_WIN_TMP")
+	if host == "" || tmp == "" {
+		t.Skip("set GITC_LIVE_WIN and GITC_LIVE_WIN_TMP to run")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	sh, err := DetectRemote(ctx, host, "")
+	if err != nil {
+		t.Fatalf("探测失败（需要远端安装 git）: %v", err)
+	}
+	if !sh.Windows {
+		t.Skip("远端不是 Windows")
+	}
+	sess, err := OpenRemoteSession(host, "", sh)
+	if err != nil {
+		t.Fatalf("建立会话失败: %v", err)
+	}
+	defer sess.Close()
+
+	if dirs, err := sess.ListDirs("C:/"); err != nil || len(dirs) == 0 {
+		t.Fatalf("C:/ 列表失败: %v %v", dirs, err)
+	}
+	drives, err := sess.Drives()
+	if err != nil || len(drives) == 0 {
+		t.Fatalf("盘符失败: %v %v", drives, err)
+	}
+
+	name := "gitc会话测试"
+	setup := "New-Item -ItemType Directory -Force -Path (Join-Path " + psQuote(tmp) + " " + psQuote(name) + ") | Out-Null"
+	if _, err := RemotePowerShell(ctx, host, "", setup); err != nil {
+		t.Fatalf("创建中文目录失败: %v", err)
+	}
+	defer func() {
+		c, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		_, _ = RemoteExec(c, host, "", "rmdir "+cmdQuote(tmp+name))
+	}()
+	dirs, err := sess.ListDirs(normalizeWindowsPath(tmp))
+	if err != nil {
+		t.Fatalf("列 TEMP 失败: %v", err)
+	}
+	found := false
+	for _, d := range dirs {
+		if d == name {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("中文目录丢失: %v", dirs)
+	}
+
+	home, _ := RemoteHome(ctx, host, "", sh)
+	start := time.Now()
+	for i := 0; i < 3; i++ {
+		if _, err := sess.ListDirs(home); err != nil {
+			t.Fatalf("复用会话列表失败: %v", err)
+		}
+	}
+	t.Logf("复用会话 3 次列目录耗时 %v（单次约 %v）", time.Since(start), time.Since(start)/3)
+}
+
+// TestLiveWindowsRemoteRepo 在真实 Windows 远端验证 git 命令（状态/引用/日志）经 ssh 执行。
+// 需要 GITC_LIVE_WIN=user@host 与 GITC_LIVE_WIN_REPO=D:/path/to/repo
+func TestLiveWindowsRemoteRepo(t *testing.T) {
+	host, repoDir := os.Getenv("GITC_LIVE_WIN"), os.Getenv("GITC_LIVE_WIN_REPO")
+	if host == "" || repoDir == "" {
+		t.Skip("set GITC_LIVE_WIN and GITC_LIVE_WIN_REPO to run")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	sh, err := DetectRemote(ctx, host, "")
+	if err != nil {
+		t.Fatalf("探测失败（需要远端安装 git）: %v", err)
+	}
+	if !sh.Windows {
+		t.Skip("远端不是 Windows")
+	}
+	r, err := OpenRemote(host + ":" + repoDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.SetRemoteShell(sh)
+
+	root, err := RemoteGitRoot(ctx, host, "", repoDir, sh)
+	if err != nil {
+		t.Fatalf("仓库根目录: %v", err)
+	}
+	if root != normalizeWindowsPath(repoDir) {
+		t.Fatalf("根目录 = %q", root)
+	}
+	refs, err := r.Refs(ctx)
+	if err != nil {
+		t.Fatalf("refs: %v", err)
+	}
+	st, err := r.Status(ctx, true)
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	commits := 0
+	if err := r.StreamLog(ctx, 5, func(c Commit) bool { commits++; return true }); err != nil {
+		t.Fatalf("log: %v", err)
+	}
+	if commits == 0 {
+		t.Fatal("没有读到提交")
+	}
+	t.Logf("refs=%d branch=%q commits=%d changes=%d", len(refs), st.Branch, commits, st.Total())
+}
+
 // TestLiveWindowsListing 在真实 Windows 远端验证 home、目录列表（GBK 解码）与盘符。
 func TestLiveWindowsListing(t *testing.T) {
 	host, tmp := os.Getenv("GITC_LIVE_WIN"), os.Getenv("GITC_LIVE_WIN_TMP")

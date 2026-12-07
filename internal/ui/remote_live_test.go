@@ -48,8 +48,9 @@ func TestLiveWindowsBrowseNavigation(t *testing.T) {
 
 	load := func(dir string) {
 		t.Helper()
-		cmd := a.openRemoteDirBrowser(host, "", dir)
-		a.handleRemoteDirMsg(waitRemoteMsg(t, cmd).(remoteDirMsg))
+		for _, msg := range execAll(a.openRemoteDirBrowser(host, "", dir)) {
+			a.Update(msg)
+		}
 		if a.modal.err != "" {
 			t.Fatalf("列出 %s 失败: %s", dir, a.modal.err)
 		}
@@ -58,10 +59,20 @@ func TestLiveWindowsBrowseNavigation(t *testing.T) {
 		}
 	}
 	load(home)
+	if a.sessionFor(host) == nil {
+		t.Fatal("未建立常驻会话")
+	}
+	// 复用会话后切换目录应在百毫秒级。
+	start := time.Now()
 	load(remoteParent(home))
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("切换目录过慢: %v", d)
+	} else {
+		t.Logf("复用会话切换目录: %v", d)
+	}
 	load("C:/")
 	hasD := false
-	for _, d := range a.modal.dirs {
+	for _, d := range a.modal.drives {
 		if d == "D:" {
 			hasD = true
 		}
@@ -69,6 +80,7 @@ func TestLiveWindowsBrowseNavigation(t *testing.T) {
 	if hasD {
 		load(remoteChild("C:/", "D:"))
 	}
+	a.CloseSessions()
 }
 
 // TestLiveRemoteBrowseAndAdd 验证免密远端的浏览与加入项目（需 GITC_LIVE_SSH=user@host）。
@@ -189,4 +201,28 @@ func waitRemoteMsg(t *testing.T, cmd tea.Cmd) tea.Msg {
 		t.Fatal("批处理中没有远程消息")
 	}
 	return msg
+}
+
+// execAll 执行命令（含 Batch）并返回所有非空消息。
+func execAll(cmd tea.Cmd) []tea.Msg {
+	if cmd == nil {
+		return nil
+	}
+	msg := cmd()
+	if batch, ok := msg.(tea.BatchMsg); ok {
+		var out []tea.Msg
+		for _, c := range batch {
+			if c == nil {
+				continue
+			}
+			if m := c(); m != nil {
+				out = append(out, m)
+			}
+		}
+		return out
+	}
+	if msg == nil {
+		return nil
+	}
+	return []tea.Msg{msg}
 }

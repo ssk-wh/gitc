@@ -208,6 +208,10 @@ func (a *App) openRemoteDirBrowser(host, password, dir string) tea.Cmd {
 	cmds := []tea.Cmd{a.loadRemoteDirCmd(gen, host, password, dir)}
 	if sh.Windows {
 		cmds = append(cmds, a.loadRemoteDrivesCmd(gen, host, password))
+		// 后台建立常驻会话，后续切换目录无需重新握手。
+		if a.sessionFor(host) == nil {
+			cmds = append(cmds, a.startRemoteSessionCmd(gen, host, password))
+		}
 	}
 	if tick := a.bgStart("list:"+strconv.Itoa(gen), "ssh "+host+" ls "+dir); tick != nil {
 		cmds = append(cmds, tick)
@@ -224,6 +228,12 @@ type remoteDrivesMsg struct {
 // loadRemoteDrivesCmd 异步读取 Windows 远端盘符。
 func (a *App) loadRemoteDrivesCmd(gen int, host, password string) tea.Cmd {
 	return func() tea.Msg {
+		if sess := a.sessionFor(host); sess != nil {
+			if drives, err := sess.Drives(); err == nil {
+				return remoteDrivesMsg{gen: gen, drives: drives}
+			}
+			a.dropSession(host, sess)
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), remoteTimeout)
 		defer cancel()
 		drives, _ := git.RemoteDrives(ctx, host, password, a.remoteShellFor(host))
@@ -240,9 +250,35 @@ func (a *App) handleRemoteDrivesMsg(m remoteDrivesMsg) {
 	cur.drives = m.drives
 }
 
-// loadRemoteDirCmd 异步列出远程目录的子目录。
+// remoteSessionMsg 是常驻会话的建立结果（失败时静默回退到单次 ssh）。
+type remoteSessionMsg struct {
+	gen  int
+	host string
+	sess *git.RemoteSession
+	err  error
+}
+
+// startRemoteSessionCmd 为 Windows 远端建立常驻 PowerShell 会话。
+func (a *App) startRemoteSessionCmd(gen int, host, password string) tea.Cmd {
+	sh := a.remoteShellFor(host)
+	if !sh.Windows {
+		return nil
+	}
+	return func() tea.Msg {
+		sess, err := git.OpenRemoteSession(host, password, sh)
+		return remoteSessionMsg{gen: gen, host: host, sess: sess, err: err}
+	}
+}
+
+// loadRemoteDirCmd 异步列出远程目录的子目录；优先复用常驻会话。
 func (a *App) loadRemoteDirCmd(gen int, host, password, dir string) tea.Cmd {
 	return func() tea.Msg {
+		if sess := a.sessionFor(host); sess != nil {
+			if dirs, err := sess.ListDirs(dir); err == nil {
+				return remoteDirMsg{gen: gen, host: host, password: password, dir: dir, dirs: dirs}
+			}
+			a.dropSession(host, sess)
+		}
 		ctx, cancel := context.WithTimeout(context.Background(), remoteTimeout)
 		defer cancel()
 		dirs, err := git.RemoteListDirs(ctx, host, password, dir, a.remoteShellFor(host))
@@ -453,10 +489,9 @@ func (a *App) remoteDirRows() int {
 
 // remoteDirFirstLine 返回目录列表首行在弹窗中的行号（含边框与上下内边距）。
 func remoteDirFirstLine(m *modal) int {
-	if m != nil && m.isWindows {
-		return 7 // 边框+内边距+标题+空行+路径+盘符标签+空行
-	}
-	return 6 // 边框+内边距+标题+空行+路径+空行
+	// Windows：边框+内边距+标题+空行+盘符标签+空行
+	// POSIX：  边框+内边距+标题+空行+当前路径+空行
+	return 6
 }
 
 // remoteDriveTabAt 把鼠标坐标映射到盘符标签；命中返回标签下标。
@@ -477,10 +512,10 @@ func (a *App) remoteDriveTabAt(x, y int) (int, bool) {
 	}
 	x0 := (a.width - boxW) / 2
 	y0 := (a.height - len(lines)) / 2
-	if y-y0 != 5 || x < x0 || x >= x0+boxW {
+	if y-y0 != 4 || x < x0 || x >= x0+boxW {
 		return 0, false
 	}
-	plain := ansi.Strip(lines[5])
+	plain := ansi.Strip(lines[4])
 	col := x - x0
 	for i, d := range m.drives {
 		start, ok := displayColumn(plain, d)

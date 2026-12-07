@@ -1076,7 +1076,8 @@ func (a *App) contentColumnLines(width, height int) []string {
 		if a.content.err == "" && !a.content.loading && a.hunkIdx >= 0 && a.hunkIdx < len(a.contentHunks) {
 			h := a.contentHunks[a.hunkIdx]
 			if abs >= h.start && abs < h.end {
-				rendered = rowStyled(styleRowHover, rendered, width)
+				// 当前 hunk 用淡背景高亮，但保留新增/删除的绿/红前景色。
+				rendered = colorizeDiffRow(ln, width)
 			}
 		}
 		out = append(out, rendered)
@@ -1637,6 +1638,21 @@ func (a *App) viewDetailOverlay() string {
 	return a.withOverlayScrollbar(b.String(), len(lines), off, viewH)
 }
 
+// diffBaseStyle 返回 diff 行的基础前景样式。
+func diffBaseStyle(line string) lipgloss.Style {
+	switch {
+	case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++"):
+		return styleGood
+	case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---"):
+		return styleBad
+	case strings.HasPrefix(line, "@@"):
+		return styleCyan
+	case strings.HasPrefix(line, "commit "), strings.HasPrefix(line, "diff --git"), strings.HasPrefix(line, "index "), strings.HasPrefix(line, "+++"), strings.HasPrefix(line, "---"):
+		return styleBold
+	}
+	return lipgloss.NewStyle().Foreground(colorFg)
+}
+
 // colorizeDiffLine 为 diff/详情行着色。
 func colorizeDiffLine(line string, width int) string {
 	l := truncate(line, width)
@@ -1651,6 +1667,15 @@ func colorizeDiffLine(line string, width int) string {
 		return styleBold.Render(l)
 	}
 	return l
+}
+
+// colorizeDiffRow 给当前 hunk 行加淡背景，同时保留 diff 前景色。
+func colorizeDiffRow(line string, width int) string {
+	plain := ansi.Strip(line)
+	if width > 1 {
+		plain = ansi.Truncate(plain, width-1, "")
+	}
+	return diffBaseStyle(line).Background(colorRowBg).Render(padRight(plain, width))
 }
 
 // viewHelp 渲染帮助覆盖层。
@@ -1981,6 +2006,10 @@ func (a *App) modalBoxLines() []string {
 	if m.kind == modalWorktree || m.kind == modalTag {
 		title += i18n.S("（Tab 切换）", " (Tab switch)")
 	}
+	if m.kind == modalRemoteDir && m.isWindows && m.dir != "" {
+		// Windows 远端不再单独占一行显示路径，避免看起来像一个可选项。
+		title = truncate(i18n.S("选择远程目录 ", "choose remote directory ")+m.dir, w-4)
+	}
 	body.WriteString(styleTitle.Render(title))
 	body.WriteString("\n\n")
 	switch m.kind {
@@ -2043,8 +2072,10 @@ func (a *App) modalBoxLines() []string {
 		body.WriteString(string(rune(10)) + a.modalButtonLine(a.modalOKLabel()))
 		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入  ← 上级", "↑↓ select  ⏎ enter  ← up")))
 	case modalRemoteDir:
-		body.WriteString(styleAccent.Render(truncate(m.dir, w-4)))
-		body.WriteString(string(rune(10)))
+		if !m.isWindows {
+			body.WriteString(styleAccent.Render(truncate(m.dir, w-4)))
+			body.WriteString(string(rune(10)))
+		}
 		if m.isWindows {
 			// 盘符标签页，可点击或 Tab 切换。
 			cur := ""

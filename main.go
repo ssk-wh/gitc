@@ -136,8 +136,10 @@ func main() {
 			os.Exit(1)
 		}
 	}()
-	if _, err := p.Run(); err != nil {
-		fmt.Fprintln(os.Stderr, "gitc:", err)
+	_, runErr := p.Run()
+	app.CloseSessions()
+	if runErr != nil {
+		fmt.Fprintln(os.Stderr, "gitc:", runErr)
 		os.Exit(1)
 	}
 }
