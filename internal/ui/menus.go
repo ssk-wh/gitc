@@ -849,10 +849,15 @@ func (a *App) openProjectMenu(focus int) {
 	if focus >= 0 {
 		title = i18n.S("项目 "+a.projects[focus].Name, "project "+a.projects[focus].Name)
 	}
-	choices := []choice{{label: i18n.S("添加项目…", "add project..."), action: func(a *App) tea.Cmd {
-		a.setToast(i18n.S("请在弹出的系统对话框中选择项目目录…", "choose a project directory in the system dialog..."), false)
-		return a.pickProjectDirCmd()
-	}}}
+	choices := []choice{
+		{label: i18n.S("添加项目…", "add project..."), action: func(a *App) tea.Cmd {
+			a.setToast(i18n.S("请在弹出的系统对话框中选择项目目录…", "choose a project directory in the system dialog..."), false)
+			return a.pickProjectDirCmd()
+		}},
+		{label: i18n.S("添加远程项目（SSH）…", "add remote project (SSH)..."), action: func(a *App) tea.Cmd {
+			return a.addRemoteProjectPrompt()
+		}},
+	}
 	if focus >= 0 && a.projects[focus].Path != a.currentPath {
 		p := a.projects[focus]
 		choices = append(choices, choice{label: i18n.S("切换到 "+p.Name, "switch to "+p.Name), action: func(a *App) tea.Cmd {
@@ -882,25 +887,28 @@ func (a *App) openProjectMenu(focus int) {
 				return nil
 			}})
 		}
-		prunePath := p.Path
-		choices = append(choices,
-			choice{label: i18n.S("新建 worktree…", "new worktree..."), action: func(a *App) tea.Cmd {
-				a.newWorktreePrompt(p)
-				return nil
-			}},
-			choice{label: i18n.S("清理失效 worktree 记录（prune）", "prune invalid worktrees"), action: func(a *App) tea.Cmd {
-				return a.runOp("worktree prune", func(ctx context.Context) (string, error) {
-					baseSvc, err := a.openRepo(prunePath)
-					if err != nil {
-						return "", err
-					}
-					return baseSvc.PruneWorktrees(ctx)
-				})
-			}},
-			choice{label: i18n.S("在文件管理器中打开", "open in file manager"), action: func(a *App) tea.Cmd {
-				return a.openInFileManager(p.Path)
-			}},
-		)
+		// worktree 与文件管理器都依赖本地路径，远程项目不提供。
+		if !isRemoteProject(p.Path) {
+			prunePath := p.Path
+			choices = append(choices,
+				choice{label: i18n.S("新建 worktree…", "new worktree..."), action: func(a *App) tea.Cmd {
+					a.newWorktreePrompt(p)
+					return nil
+				}},
+				choice{label: i18n.S("清理失效 worktree 记录（prune）", "prune invalid worktrees"), action: func(a *App) tea.Cmd {
+					return a.runOp("worktree prune", func(ctx context.Context) (string, error) {
+						baseSvc, err := a.openRepo(prunePath)
+						if err != nil {
+							return "", err
+						}
+						return baseSvc.PruneWorktrees(ctx)
+					})
+				}},
+				choice{label: i18n.S("在文件管理器中打开", "open in file manager"), action: func(a *App) tea.Cmd {
+					return a.openInFileManager(p.Path)
+				}},
+			)
+		}
 		if len(a.projects) > 1 {
 			choices = append(choices, choice{label: i18n.S("移除项目 "+p.Name, "remove project "+p.Name), action: func(a *App) tea.Cmd {
 				return a.removeProject(p)
@@ -994,6 +1002,10 @@ func (a *App) openWorktreeMenu(projectPath string, wt git.Worktree) {
 
 // openInFileManager 用系统文件管理器打开目录，失败时提示。
 func (a *App) openInFileManager(path string) tea.Cmd {
+	if isRemoteProject(path) {
+		a.setToast(i18n.S("远程项目没有本地目录可打开", "remote project has no local directory"), true)
+		return nil
+	}
 	if a.openDir == nil {
 		a.setToast(i18n.S("当前环境不支持打开文件管理器", "file manager is unavailable"), true)
 		return nil
