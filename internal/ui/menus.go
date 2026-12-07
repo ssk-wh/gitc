@@ -1096,10 +1096,6 @@ func (a *App) openBranchesHeaderMenu() {
 		{label: i18n.S("刷新", "refresh"), action: func(a *App) tea.Cmd {
 			return a.refreshCmd(false)
 		}},
-		{label: i18n.S("切换主题（当前: "+a.themeName+"）", "cycle theme (current: "+a.themeName+")"), action: func(a *App) tea.Cmd {
-			a.cycleTheme()
-			return nil
-		}},
 	})
 }
 
