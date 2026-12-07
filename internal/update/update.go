@@ -31,8 +31,8 @@ const (
 // 必须明确告知第三方镜像不可信，避免用户在不了解风险的情况下把更新链路交给第三方。
 func MirrorHint() string {
 	return i18n.S(
-		"提示：若无法访问 GitHub，可设置环境变量 GITC_MIRROR 使用镜像后重试。警告：第三方镜像不可信，可能篡改下载内容；使用前请自行确认其安全性，并确认你清楚这样做的风险。",
-		"Tip: if GitHub is unreachable, set GITC_MIRROR to a mirror and retry. Warning: third-party mirrors are untrusted and may alter downloads; verify their safety yourself and make sure you understand the risk.",
+		"无法访问 GitHub？可设 GITC_MIRROR 用镜像；第三方镜像不可信，风险自负",
+		"GitHub unreachable? Set GITC_MIRROR to use a mirror (third-party mirrors are untrusted)",
 	)
 }
 
