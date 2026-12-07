@@ -102,6 +102,9 @@ type modal struct {
 	password   string
 	remoteGen  int
 	remoteLoad bool
+	isWindows  bool     // Windows 远端：顶部预留盘符标签行
+	drives     []string // Windows 盘符标签（C: D: ...）
+	hoverDrive int      // 悬停的盘符下标（-1 表示无）
 }
 
 // sideKind 是侧栏条目类型。

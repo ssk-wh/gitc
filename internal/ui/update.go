@@ -375,6 +375,10 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		a.handleRemoteDirMsg(m)
 		return a, nil
 
+	case remoteDrivesMsg:
+		a.handleRemoteDrivesMsg(m)
+		return a, nil
+
 	case remotePickMsg:
 		return a, a.handleRemotePickMsg(m)
 
@@ -2220,6 +2224,11 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				} else {
 					a.modal.hover = -1
 				}
+				if idx, ok := a.remoteDriveTabAt(m.X, m.Y); ok {
+					a.modal.hoverDrive = idx
+				} else {
+					a.modal.hoverDrive = -1
+				}
 				return a, nil
 			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonWheelUp:
 				if a.modal.sel > 0 {
@@ -2723,6 +2732,9 @@ func (a *App) modalClick(m tea.MouseMsg) tea.Cmd {
 	if a.modal.kind == modalRemoteDir {
 		if id := a.modalButtonAt(m.X, m.Y); id != 0 {
 			return a.modalButtonClick(m)
+		}
+		if idx, ok := a.remoteDriveTabAt(m.X, m.Y); ok {
+			return a.remoteEnterDir(a.modal.drives[idx] + "/")
 		}
 		if idx, ok := a.remoteDirRowAt(m.X, m.Y); ok {
 			a.modal.sel = idx

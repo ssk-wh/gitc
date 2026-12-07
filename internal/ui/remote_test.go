@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ssk-wh/gitc/internal/git"
 	"github.com/ssk-wh/gitc/internal/i18n"
@@ -131,12 +132,66 @@ func TestRemoteDirMouseClick(t *testing.T) {
 	a.invalidateView()
 	lines := a.modalBoxLines()
 	y0 := (a.height - len(lines)) / 2
-	cmd := a.modalClick(tea.MouseMsg{X: a.width / 2, Y: y0 + 7, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
+	cmd := a.modalClick(tea.MouseMsg{X: a.width / 2, Y: y0 + 8, Action: tea.MouseActionPress, Button: tea.MouseButtonLeft})
 	if cmd == nil {
 		t.Fatalf("点击子目录行没有触发动作（共 %d 行）", len(lines))
 	}
 	if a.modal.dir != "/x/a" || !a.modal.remoteLoad {
 		t.Fatalf("未进入子目录: dir=%q loading=%v", a.modal.dir, a.modal.remoteLoad)
+	}
+}
+
+// Windows 远端顶部显示可点击的盘符标签，Tab 可循环切换。
+func TestRemoteWindowsDriveTabs(t *testing.T) {
+	i18n.Set("zh")
+	a, _ := newFakeApp(t)
+	newModal := func() {
+		a.remoteGen++
+		a.modal = &modal{
+			kind: modalRemoteDir, host: "h", dir: "C:/Users", dirs: []string{"pcfan"},
+			isWindows: true, drives: []string{"C:", "D:"}, hover: -1, hoverDrive: -1,
+			remoteGen: a.remoteGen,
+		}
+	}
+	newModal()
+	a.invalidateView()
+	out := a.View()
+	for _, want := range []string{"C:", "D:", "Tab 切换盘符"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("界面缺少 %q:\n%s", want, out)
+		}
+	}
+
+	lines := a.modalBoxLines()
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	start, ok := displayColumn(ansi.Strip(lines[5]), "D:")
+	if !ok {
+		t.Fatalf("盘符标签行未找到 D: %q", ansi.Strip(lines[5]))
+	}
+	cmd := a.modalClick(tea.MouseMsg{
+		Action: tea.MouseActionPress, Button: tea.MouseButtonLeft,
+		X: x0 + start + 1, Y: y0 + 5,
+	})
+	if cmd == nil || a.modal.dir != "D:/" {
+		t.Fatalf("点击 D: 未切换: dir=%q", a.modal.dir)
+	}
+
+	newModal()
+	a.handleRemoteDirKey(tea.KeyMsg{Type: tea.KeyTab})
+	if a.modal.dir != "D:/" {
+		t.Fatalf("Tab 未切换盘符: %q", a.modal.dir)
+	}
+	a.modal.remoteLoad = false // 模拟目录加载完成
+	a.handleRemoteDirKey(tea.KeyMsg{Type: tea.KeyTab})
+	if a.modal.dir != "C:/" {
+		t.Fatalf("Tab 循环失败: %q", a.modal.dir)
 	}
 }
 

@@ -79,7 +79,7 @@ func TestLiveWindowsListing(t *testing.T) {
 		t.Fatalf("盘符根目录列表失败: %v", err)
 	}
 	seen := map[string]bool{}
-	hasUsers, hasD := false, false
+	hasUsers := false
 	for _, d := range rootDirs {
 		if seen[d] {
 			t.Fatalf("根目录出现重复条目 %q: %v", d, rootDirs)
@@ -88,14 +88,21 @@ func TestLiveWindowsListing(t *testing.T) {
 		if d == "Users" {
 			hasUsers = true
 		}
-		if d == "D:" {
-			hasD = true
-		}
 	}
 	if !hasUsers {
 		t.Fatalf("C:/ 列表缺少 Users: %v", rootDirs)
 	}
-	// 有 D 盘时，进入 D:/ 也要能列出内容。
+	// 盘符单独提供（界面顶部标签）。
+	drives, err := RemoteDrives(ctx, host, "", sh)
+	if err != nil || len(drives) == 0 {
+		t.Fatalf("盘符列表失败: %v %v", drives, err)
+	}
+	hasD := false
+	for _, d := range drives {
+		if d == "D:" {
+			hasD = true
+		}
+	}
 	if hasD {
 		dDirs, err := RemoteListDirs(ctx, host, "", "D:/", sh)
 		if err != nil || len(dDirs) == 0 {

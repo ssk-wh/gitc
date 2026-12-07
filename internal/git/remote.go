@@ -226,13 +226,16 @@ func RemoteExec(ctx context.Context, host, password, command string) (string, er
 		return nil
 	}
 	c.WaitDelay = 3 * time.Second
-	var out bytes.Buffer
-	c.Stdout = &out
-	c.Stderr = &out
+	var outBuf, errBuf bytes.Buffer
+	c.Stdout = &outBuf
+	c.Stderr = &errBuf
 	if err := c.Run(); err != nil {
-		return out.String(), &RemoteError{Host: host, Output: out.String(), Err: err}
+		return outBuf.String(), &RemoteError{Host: host, Output: errBuf.String() + outBuf.String(), Err: err}
 	}
-	return out.String(), nil
+	// 成功时只返回 stdout：Windows OpenSSH 会在关闭连接时把
+	// "close - IO is still pending on closed socket" 等诊断写到 stderr，
+	// 混进目录列表会被误当成条目。
+	return outBuf.String(), nil
 }
 
 // RemotePowerShell 通过 PowerShell -EncodedCommand 在远端执行脚本（UTF-16，避免引号/编码问题）。
@@ -411,7 +414,7 @@ func RemoteHome(ctx context.Context, host, password string, sh RemoteShell) (str
 			return "", err
 		}
 		out = decodeWindowsOutput(out, sh)
-		home := normalizeWindowsPath(strings.TrimSpace(firstLine(out)))
+		home := normalizeWindowsPath(firstLine(cleanRemoteOutput(out)))
 		if home == "" {
 			home = "C:/"
 		}
@@ -421,7 +424,7 @@ func RemoteHome(ctx context.Context, host, password string, sh RemoteShell) (str
 	if err != nil {
 		return "", err
 	}
-	home := strings.TrimSpace(out)
+	home := cleanRemoteOutput(out)
 	if !strings.HasPrefix(home, "/") {
 		return "/", nil
 	}
@@ -477,10 +480,6 @@ func listWindowsDirs(ctx context.Context, host, password, dir string, sh RemoteS
 	w := strings.TrimRight(cmdPath(dir), `\`)
 	pattern := w + `\*`
 	inner := `(for /d %i in (` + cmdQuote(pattern) + `) do @echo %~nxi)`
-	if isWindowsDriveRoot(dir) {
-		// 必须用括号隔开，否则盘符扫描会被当成每个子目录的循环体重复执行。
-		inner += ` & (for %d in (A B C D E F G H) do @if exist %d:\ @echo %d:)`
-	}
 	// 先确认目录存在，否则 for /d 在缺失路径上仍返回 0，容易误判为空目录。
 	cmdline := `if not exist ` + cmdQuote(w+`\`) + ` (echo GITC_NO_DIR & exit /b 2) else (` + inner + `)`
 	out, err := RemoteExec(ctx, host, password, wrapWindows(sh, cmdline))
@@ -495,6 +494,56 @@ func listWindowsDirs(ctx context.Context, host, password, dir string, sh RemoteS
 		return nil, fmt.Errorf("无法读取远端目录 %s: %s", dir, msg)
 	}
 	return parseWindowsDirList(decoded), nil
+}
+
+// RemoteDrives 返回 Windows 远端存在的盘符（C: D: ...）。
+func RemoteDrives(ctx context.Context, host, password string, sh RemoteShell) ([]string, error) {
+	if !sh.Windows {
+		return nil, nil
+	}
+	cmdline := `(for %d in (A B C D E F G H) do @if exist %d:\ @echo %d:)`
+	out, err := RemoteExec(ctx, host, password, wrapWindows(sh, cmdline))
+	if err != nil {
+		return nil, err
+	}
+	return parseWindowsDrives(decodeWindowsOutput(out, sh)), nil
+}
+
+// parseWindowsDrives 解析盘符列表（去重、排序）。
+func parseWindowsDrives(out string) []string {
+	var drives []string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(out, string(rune(10))) {
+		name := strings.ToUpper(strings.TrimSpace(strings.TrimRight(line, "\r")))
+		if len(name) != 2 || name[1] != ':' || name[0] < 'A' || name[0] > 'Z' {
+			continue
+		}
+		if !seen[name] {
+			seen[name] = true
+			drives = append(drives, name)
+		}
+	}
+	sort.Strings(drives)
+	return drives
+}
+
+// isSSHNoiseLine 过滤 OpenSSH/PowerShell 写到输出流里的诊断噪声。
+func isSSHNoiseLine(line string) bool {
+	lower := strings.ToLower(line)
+	return strings.Contains(lower, "still pending on closed socket") ||
+		strings.HasPrefix(line, "#< CLIXML") ||
+		strings.Contains(lower, "close - io is still pending")
+}
+
+// cleanRemoteOutput 去掉诊断噪声行并返回首尾去空白的文本。
+func cleanRemoteOutput(s string) string {
+	var keep []string
+	for _, line := range strings.Split(s, string(rune(10))) {
+		if !isSSHNoiseLine(line) {
+			keep = append(keep, line)
+		}
+	}
+	return strings.TrimSpace(strings.Join(keep, string(rune(10))))
 }
 
 // windowsListErrorMessage 识别 cmd 常见的目录读取错误行，避免把报错当成目录名。
@@ -525,11 +574,11 @@ func parseWindowsDirList(out string) []string {
 	}
 	for _, line := range strings.Split(out, string(rune(10))) {
 		name := strings.TrimSpace(strings.TrimRight(line, "\r"))
-		if name == "" || strings.HasPrefix(name, ".") {
+		if name == "" || strings.HasPrefix(name, ".") || isSSHNoiseLine(name) {
 			continue
 		}
+		// 盘符由界面顶部的标签页提供，不再混进目录列表。
 		if strings.HasSuffix(name, ":") && len(name) == 2 {
-			add(strings.ToUpper(name))
 			continue
 		}
 		add(name)
@@ -546,13 +595,21 @@ func RemoteGitRoot(ctx context.Context, host, password, dir string, sh RemoteShe
 		if err != nil {
 			return "", err
 		}
-		return normalizeWindowsPath(strings.TrimSpace(firstLine(out))), nil
+		root := normalizeWindowsPath(firstLine(cleanRemoteOutput(out)))
+		if root == "" {
+			return "", errors.New("无法确定远端 git 仓库根目录")
+		}
+		return root, nil
 	}
 	out, err := RemoteExec(ctx, host, password, "git -c "+shellQuote("core.quotepath=false")+" -C "+shellQuote(dir)+" rev-parse --show-toplevel")
 	if err != nil {
 		return "", err
 	}
-	return strings.TrimSpace(out), nil
+	root := firstLine(cleanRemoteOutput(out))
+	if root == "" {
+		return "", errors.New("无法确定远端 git 仓库根目录")
+	}
+	return root, nil
 }
 
 // firstLine 返回字符串的第一行。

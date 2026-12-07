@@ -2044,7 +2044,28 @@ func (a *App) modalBoxLines() []string {
 		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入  ← 上级", "↑↓ select  ⏎ enter  ← up")))
 	case modalRemoteDir:
 		body.WriteString(styleAccent.Render(truncate(m.dir, w-4)))
-		body.WriteString(string(rune(10)) + string(rune(10)))
+		body.WriteString(string(rune(10)))
+		if m.isWindows {
+			// 盘符标签页，可点击或 Tab 切换。
+			cur := ""
+			if len(m.dir) > 0 {
+				cur = strings.ToUpper(m.dir[:1]) + ":"
+			}
+			labels := make([]string, 0, len(m.drives))
+			for i, d := range m.drives {
+				style := lipgloss.NewStyle().Foreground(colorFg)
+				switch {
+				case d == cur:
+					style = styleSel
+				case i == m.hoverDrive:
+					style = styleRowHover
+				}
+				labels = append(labels, style.Render(d))
+			}
+			body.WriteString(truncate(strings.Join(labels, "  "), w-4))
+			body.WriteString(string(rune(10)))
+		}
+		body.WriteString(string(rune(10)))
 		if m.remoteLoad {
 			body.WriteString(styleDim.Render(i18n.S("加载中…", "loading…")))
 		} else {
@@ -2091,7 +2112,11 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString(string(rune(10)))
 		}
 		body.WriteString(string(rune(10)) + a.modalButtonLine(a.modalOKLabel()))
-		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入  ← 上级  s 选择当前目录", "↑↓ select  ⏎ enter  ← up  s use this directory")))
+		hint := i18n.S("↑↓ 选择  ⏎ 进入  ← 上级  s 选择当前目录", "↑↓ select  ⏎ enter  ← up  s use this directory")
+		if m.isWindows {
+			hint = i18n.S("↑↓ 选择  ⏎ 进入  ← 上级  Tab 切换盘符  s 选择当前目录", "↑↓ select  ⏎ enter  ← up  Tab drives  s use this directory")
+		}
+		body.WriteString(string(rune(10)) + styleDim.Render(truncate(hint, w-4)))
 	case modalChoice:
 		for i, c := range m.choices {
 			marker := "  "

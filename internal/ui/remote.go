@@ -10,6 +10,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ssk-wh/gitc/internal/git"
 	"github.com/ssk-wh/gitc/internal/i18n"
@@ -190,6 +191,7 @@ func (a *App) openRemoteDirBrowser(host, password, dir string) tea.Cmd {
 	}
 	a.remoteGen++
 	gen := a.remoteGen
+	sh := a.remoteShellFor(host)
 	a.modalHover = 0
 	a.modal = &modal{
 		kind:       modalRemoteDir,
@@ -198,11 +200,44 @@ func (a *App) openRemoteDirBrowser(host, password, dir string) tea.Cmd {
 		password:   password,
 		dir:        dir,
 		hover:      -1,
+		hoverDrive: -1,
 		remoteGen:  gen,
 		remoteLoad: true,
+		isWindows:  sh.Windows,
 	}
-	tick := a.bgStart("list:"+strconv.Itoa(gen), "ssh "+host+" ls "+dir)
-	return tea.Batch(a.loadRemoteDirCmd(gen, host, password, dir), tick)
+	cmds := []tea.Cmd{a.loadRemoteDirCmd(gen, host, password, dir)}
+	if sh.Windows {
+		cmds = append(cmds, a.loadRemoteDrivesCmd(gen, host, password))
+	}
+	if tick := a.bgStart("list:"+strconv.Itoa(gen), "ssh "+host+" ls "+dir); tick != nil {
+		cmds = append(cmds, tick)
+	}
+	return tea.Batch(cmds...)
+}
+
+// remoteDrivesMsg 是 Windows 盘符列表。
+type remoteDrivesMsg struct {
+	gen    int
+	drives []string
+}
+
+// loadRemoteDrivesCmd 异步读取 Windows 远端盘符。
+func (a *App) loadRemoteDrivesCmd(gen int, host, password string) tea.Cmd {
+	return func() tea.Msg {
+		ctx, cancel := context.WithTimeout(context.Background(), remoteTimeout)
+		defer cancel()
+		drives, _ := git.RemoteDrives(ctx, host, password, a.remoteShellFor(host))
+		return remoteDrivesMsg{gen: gen, drives: drives}
+	}
+}
+
+// handleRemoteDrivesMsg 把盘符标签写入弹窗。
+func (a *App) handleRemoteDrivesMsg(m remoteDrivesMsg) {
+	cur := a.modal
+	if cur == nil || cur.kind != modalRemoteDir || cur.remoteGen != m.gen || a.remoteGen != m.gen {
+		return
+	}
+	cur.drives = m.drives
 }
 
 // loadRemoteDirCmd 异步列出远程目录的子目录。
@@ -377,6 +412,22 @@ func (a *App) handleRemoteDirKey(k tea.KeyMsg) tea.Cmd {
 		if parent := remoteParent(m.dir); parent != m.dir {
 			return a.remoteEnterDir(parent)
 		}
+	case "tab", "shift+tab":
+		if m.isWindows && len(m.drives) > 0 {
+			cur := strings.ToUpper(m.dir[:1])
+			idx := 0
+			for i, d := range m.drives {
+				if d == cur+":" {
+					idx = i
+				}
+			}
+			if k.String() == "shift+tab" {
+				idx = (idx - 1 + len(m.drives)) % len(m.drives)
+			} else {
+				idx = (idx + 1) % len(m.drives)
+			}
+			return a.remoteEnterDir(m.drives[idx] + "/")
+		}
 	case "s":
 		return a.remotePick(m.dir)
 	case "enter", " ":
@@ -388,6 +439,9 @@ func (a *App) handleRemoteDirKey(k tea.KeyMsg) tea.Cmd {
 // remoteDirRows 返回目录列表可见行数（渲染与命中检测共用）。
 func (a *App) remoteDirRows() int {
 	rows := a.height - 14
+	if a.modal != nil && a.modal.kind == modalRemoteDir && a.modal.isWindows {
+		rows-- // 盘符标签占一行
+	}
 	if rows < 5 {
 		rows = 5
 	}
@@ -395,6 +449,46 @@ func (a *App) remoteDirRows() int {
 		rows = 14
 	}
 	return rows
+}
+
+// remoteDirFirstLine 返回目录列表首行在弹窗中的行号（含边框与上下内边距）。
+func remoteDirFirstLine(m *modal) int {
+	if m != nil && m.isWindows {
+		return 7 // 边框+内边距+标题+空行+路径+盘符标签+空行
+	}
+	return 6 // 边框+内边距+标题+空行+路径+空行
+}
+
+// remoteDriveTabAt 把鼠标坐标映射到盘符标签；命中返回标签下标。
+func (a *App) remoteDriveTabAt(x, y int) (int, bool) {
+	m := a.modal
+	if m == nil || m.kind != modalRemoteDir || !m.isWindows || len(m.drives) == 0 {
+		return 0, false
+	}
+	lines := a.modalBoxLines()
+	if len(lines) == 0 {
+		return 0, false
+	}
+	boxW := 0
+	for _, l := range lines {
+		if w := strWidth(l); w > boxW {
+			boxW = w
+		}
+	}
+	x0 := (a.width - boxW) / 2
+	y0 := (a.height - len(lines)) / 2
+	if y-y0 != 5 || x < x0 || x >= x0+boxW {
+		return 0, false
+	}
+	plain := ansi.Strip(lines[5])
+	col := x - x0
+	for i, d := range m.drives {
+		start, ok := displayColumn(plain, d)
+		if ok && col >= start && col < start+strWidth(d) {
+			return i, true
+		}
+	}
+	return 0, false
 }
 
 // remoteDirRowAt 把鼠标坐标映射到目录列表行；命中返回条目下标。
@@ -419,8 +513,8 @@ func (a *App) remoteDirRowAt(x, y int) (int, bool) {
 	if x < x0 || x >= x0+boxW {
 		return 0, false
 	}
-	// 边框(1) + 标题(1) + 空行(1) + 路径(1) + 空行(1) = 列表首行。
-	const first = 5
+	// 边框(1) + 标题(1) + 空行(1) + 路径(1) + [盘符标签(1)] + 空行(1) = 列表首行。
+	first := remoteDirFirstLine(m)
 	rows := a.remoteDirRows()
 	if rel < first || rel >= first+rows {
 		return 0, false
