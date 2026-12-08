@@ -1,5 +1,5 @@
 # gitc installer (Windows)
-# Usage: irm https://ssk-wh.github.io/gitc/i.ps1 | iex
+# Usage: irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 $ErrorActionPreference = 'Stop'
 try {
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12

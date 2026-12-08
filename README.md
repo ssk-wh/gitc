@@ -46,13 +46,13 @@
 Linux / macOS：
 
 ```bash
-curl -fsSL https://ssk-wh.github.io/gitc/i | bash
+curl -fsSL https://ssk-wh.github.io/gitc/install | bash
 ```
 
 Windows（PowerShell）：
 
 ```powershell
-irm https://ssk-wh.github.io/gitc/i.ps1 | iex
+irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 ```
 
 安装脚本会从 GitHub Releases 下载对应平台二进制，校验 SHA256，并写入 PATH。可用 `GITC_VERSION` 指定版本、`GITC_MIRROR` 指定镜像。
