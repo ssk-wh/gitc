@@ -1070,17 +1070,10 @@ func (a *App) contentColumnLines(width, height int) []string {
 	if end > len(lines) {
 		end = len(lines)
 	}
-	for i, ln := range lines[a.content.offset:end] {
-		abs := a.content.offset + i
-		rendered := colorizeDiffLine(ln, width)
-		if a.content.err == "" && !a.content.loading && a.hunkIdx >= 0 && a.hunkIdx < len(a.contentHunks) {
-			h := a.contentHunks[a.hunkIdx]
-			if abs >= h.start && abs < h.end {
-				// 当前 hunk 用淡背景高亮，但保留新增/删除的绿/红前景色。
-				rendered = colorizeDiffRow(ln, width)
-			}
-		}
-		out = append(out, rendered)
+	for _, ln := range lines[a.content.offset:end] {
+		// 不做整行背景高亮：新增/删除统一保持绿/红前景色，
+		// 当前 hunk 由标题里的 [hunk x/y] 标识。
+		out = append(out, colorizeDiffLine(ln, width))
 	}
 	for len(out) < height {
 		out = append(out, "")
@@ -1637,21 +1630,6 @@ func (a *App) viewDetailOverlay() string {
 	return a.withOverlayScrollbar(b.String(), len(lines), off, viewH)
 }
 
-// diffBaseStyle 返回 diff 行的基础前景样式。
-func diffBaseStyle(line string) lipgloss.Style {
-	switch {
-	case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++"):
-		return styleGood
-	case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---"):
-		return styleBad
-	case strings.HasPrefix(line, "@@"):
-		return styleCyan
-	case strings.HasPrefix(line, "commit "), strings.HasPrefix(line, "diff --git"), strings.HasPrefix(line, "index "), strings.HasPrefix(line, "+++"), strings.HasPrefix(line, "---"):
-		return styleBold
-	}
-	return lipgloss.NewStyle().Foreground(colorFg)
-}
-
 // colorizeDiffLine 为 diff/详情行着色。
 func colorizeDiffLine(line string, width int) string {
 	l := truncate(line, width)
@@ -1666,15 +1644,6 @@ func colorizeDiffLine(line string, width int) string {
 		return styleBold.Render(l)
 	}
 	return l
-}
-
-// colorizeDiffRow 给当前 hunk 行加淡背景，同时保留 diff 前景色。
-func colorizeDiffRow(line string, width int) string {
-	plain := ansi.Strip(line)
-	if width > 1 {
-		plain = ansi.Truncate(plain, width-1, "")
-	}
-	return diffBaseStyle(line).Background(colorRowBg).Render(padRight(plain, width))
 }
 
 // viewHelp 渲染帮助覆盖层。
