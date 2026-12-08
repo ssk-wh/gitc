@@ -758,12 +758,22 @@ func (a *App) saveProjectCache() {
 		filterLabel:  a.branchFilterLabel,
 		truncated:    a.truncated,
 		logComplete:  !a.loadingLog && !a.logFailed && !a.truncated && len(a.commits) <= maxCachedCommits,
+		commands:     append([]commandEntry(nil), a.commands...),
+		logs:         append([]string(nil), a.logs...),
+		cmdOffset:    a.cmdOffset,
 	}
 }
 
 // restoreProjectCache 用缓存立即渲染项目，返回需要异步加载的文件命令。
 func (a *App) restoreProjectCache(root string) (tea.Cmd, bool, bool) {
 	c, ok := a.projectCache[root]
+	if ok {
+		// 命令历史按项目保存：切回该项目时恢复，而不是从空开始。
+		a.commands = append([]commandEntry(nil), c.commands...)
+		a.logs = append([]string(nil), c.logs...)
+		a.cmdOffset = c.cmdOffset
+		a.clampCmdOffset()
+	}
 	if !ok || (len(c.commits) == 0 && len(c.refs) == 0) {
 		return nil, false, false
 	}

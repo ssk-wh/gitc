@@ -204,6 +204,10 @@ type projectCache struct {
 	filterLabel  string
 	truncated    bool
 	logComplete  bool
+	// 每个项目自己的命令历史（切换项目时保留，切回来恢复）。
+	commands  []commandEntry
+	logs      []string
+	cmdOffset int
 }
 
 // projectRow 是项目区树形视图中的一行。
