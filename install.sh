@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # gitc 一键安装（Linux / macOS）
-# 用法：curl -fsSL https://raw.githubusercontent.com/ssk-wh/gitc/master/install.sh | bash
+# 用法：curl -fsSL https://ssk-wh.github.io/gitc/install | bash
 set -euo pipefail
 
 REPO="${GITC_REPO:-ssk-wh/gitc}"

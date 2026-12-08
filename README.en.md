@@ -46,13 +46,13 @@ Context menus, inline search, commit details and copy feedback:
 Linux / macOS:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/ssk-wh/gitc/master/install.sh | bash
+curl -fsSL https://ssk-wh.github.io/gitc/install | bash
 ```
 
 Windows (PowerShell):
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -c "irm https://raw.githubusercontent.com/ssk-wh/gitc/master/install.ps1 | iex"
+irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 ```
 
 The installer downloads the matching binary from GitHub Releases, verifies its SHA256, and adds it to PATH. Use `GITC_VERSION` to pin a version and `GITC_MIRROR` to use a mirror.
