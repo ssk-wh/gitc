@@ -97,7 +97,9 @@ func main() {
 	// -C 支持本地路径和 ssh 规范（user@host:/path）。
 	repo, err := git.OpenLocation(*dir)
 	if err != nil {
-		if *check || git.IsRemoteSpec(*dir) {
+		// 只有真正的“不是 git 仓库”才进入初始化引导；
+		// 版本过低、缺少 git、权限问题等直接展示原因，避免误导。
+		if *check || git.IsRemoteSpec(*dir) || !git.IsNotRepoError(err) {
 			fmt.Fprintln(os.Stderr, "gitc:", err)
 			os.Exit(2)
 		}

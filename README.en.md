@@ -14,7 +14,7 @@
 - **Fast**: a single Go binary with streaming history loading. First frame in a 10k-commit repository takes under 50ms.
 - **Practical**: floating context menus, hover/click support, persistent branch colors, clear markers for today's commits, HEAD and worktree state.
 - **Focused**: command history only records actions you initiated. Every slow Git call runs asynchronously, so the UI never blocks.
-- **Portable**: Windows / macOS / Linux. The only runtime dependency is the system `git` (>= 2.23) — no Node, Python or database.
+- **Portable**: Windows / macOS / Linux. The only runtime dependency is the system `git` (>= 2.20) — no Node, Python or database.
 
 ## Preview
 

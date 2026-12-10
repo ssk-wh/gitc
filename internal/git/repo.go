@@ -18,7 +18,7 @@ import (
 )
 
 // MinVersion 是支持的最低 git 版本。
-const MinVersion = "2.23"
+const MinVersion = "2.20"
 
 // Repo 表示一个已发现的 git 仓库。
 type Repo struct {
@@ -142,6 +142,17 @@ func VersionAtLeast(v, min string) bool {
 		}
 	}
 	return true
+}
+
+// IsNotRepoError 判断错误是否确实是“当前目录不是 git 仓库”。
+// 版本过低、缺少 git、权限（dubious ownership）等属于其它问题，不能当成非仓库。
+func IsNotRepoError(err error) bool {
+	if err == nil {
+		return false
+	}
+	s := strings.ToLower(err.Error())
+	return strings.Contains(s, "not a git repository") ||
+		strings.Contains(s, "not a git dir")
 }
 
 func buildEnv() []string {
