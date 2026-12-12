@@ -40,9 +40,12 @@ func (a *App) saveConfig() {
 	a.cfg.CommandH = a.cmdH
 	a.cfg.Theme = a.themeName
 	a.cfg.Colors = a.themeColors
-	// 项目列表由各仓库的 .gitc-workspace 管理，不写入全局配置，避免跨仓库污染
+	// 项目列表由各仓库的 .gitc-workspace 管理，不写入全局配置，避免跨仓库污染；
+	// 只记录最近使用的项目，供下次在非仓库目录启动时恢复。
 	a.cfg.Projects = nil
-	a.cfg.LastProject = ""
+	if a.currentPath != "" {
+		a.cfg.LastProject = a.currentPath
+	}
 	_ = config.Save(a.cfg)
 }
 

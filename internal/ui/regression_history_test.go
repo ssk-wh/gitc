@@ -72,7 +72,8 @@ func TestSearchWheelScrollsResults(t *testing.T) {
 }
 
 // TestSaveConfigDoesNotPersistProjects 回归 0a75686：项目列表由各仓库的
-// .gitc-workspace 管理，saveConfig 不能把项目路径写进全局配置，避免跨仓库污染。
+// .gitc-workspace 管理，saveConfig 不能把项目列表写进全局配置；
+// 只允许记录最近使用的单个项目（LastProject）。
 func TestSaveConfigDoesNotPersistProjects(t *testing.T) {
 	isolateConfig(t)
 	a, _ := newFakeApp(t)
@@ -88,8 +89,10 @@ func TestSaveConfigDoesNotPersistProjects(t *testing.T) {
 	if len(got.Projects) != 0 {
 		t.Fatalf("全局配置仍写入项目列表: %+v", got.Projects)
 	}
-	if got.LastProject != "" {
-		t.Fatalf("全局配置仍写入 LastProject: %q", got.LastProject)
+	// LastProject 现在用于“非仓库目录启动时恢复上次项目”，
+	// 必须更新为当前项目而不是旧值。
+	if got.LastProject != a.currentPath {
+		t.Fatalf("LastProject = %q, want %q", got.LastProject, a.currentPath)
 	}
 }
 

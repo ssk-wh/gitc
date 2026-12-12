@@ -11,6 +11,7 @@ import (
 // Onboarding 在非 Git 仓库目录启动时显示的最小引导界面。
 type Onboarding struct {
 	dir    string
+	reason string
 	sel    int
 	err    string
 	done   bool
@@ -21,6 +22,9 @@ type Onboarding struct {
 func NewOnboarding(dir string, onInit func(string) error) Onboarding {
 	return Onboarding{dir: dir, onInit: onInit}
 }
+
+// SetReason 设置非仓库的具体原因（如位于父级仓库的子目录）。
+func (m *Onboarding) SetReason(s string) { m.reason = s }
 
 // Done 表示用户已经在当前目录初始化了仓库。
 func (m Onboarding) Done() bool { return m.done }
@@ -66,7 +70,12 @@ func (m Onboarding) View() string {
 	b.WriteString(styleTitle.Render(i18n.S("当前目录不是 Git 仓库", "not a Git repository")))
 	b.WriteString("\n")
 	b.WriteString(styleDim.Render(m.dir))
-	b.WriteString("\n\n")
+	b.WriteString("\n")
+	if m.reason != "" {
+		b.WriteString(styleBad.Render(m.reason))
+		b.WriteString("\n")
+	}
+	b.WriteString("\n")
 	opts := []string{
 		i18n.S("在当前目录初始化仓库（git init）", "initialize a repository here (git init)"),
 		i18n.S("退出", "quit"),

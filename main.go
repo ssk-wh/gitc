@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -49,6 +51,13 @@ func main() {
 	exportStats := flag.Bool("export-stats", false, "导出本地统计 JSON（脱敏）")
 	flag.Usage = usage
 	flag.Parse()
+	explicitC := false
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "C" {
+			explicitC = true
+		}
+	})
+	userCfg := config.Load()
 
 	if *showVersion {
 		fmt.Println("gitc", displayVersion())
@@ -68,12 +77,12 @@ func main() {
 		}
 		return
 	}
-	cfgLang := config.Load().Lang
+	cfgLang := userCfg.Lang
 	if *lang != "" {
 		i18n.Set(*lang)
-		if cfg := config.Load(); cfg.Lang != *lang {
-			cfg.Lang = *lang
-			_ = config.Save(cfg)
+		if userCfg.Lang != *lang {
+			userCfg.Lang = *lang
+			_ = config.Save(userCfg)
 		}
 	} else if cfgLang != "" {
 		i18n.Set(cfgLang)
@@ -95,7 +104,8 @@ func main() {
 	}
 
 	// -C 支持本地路径和 ssh 规范（user@host:/path）。
-	repo, err := git.OpenLocation(*dir)
+	// 未显式指定 -C 且当前目录不是仓库时，回退到上次使用的项目。
+	repo, err := openStartupRepo(*dir, explicitC || *check, userCfg.LastProject)
 	if err != nil {
 		// 只有真正的“不是 git 仓库”才进入初始化引导；
 		// 版本过低、缺少 git、权限问题等直接展示原因，避免误导。
@@ -103,9 +113,22 @@ func main() {
 			fmt.Fprintln(os.Stderr, "gitc:", err)
 			os.Exit(2)
 		}
-		runOnboarding(*dir)
+		reason := ""
+		if errors.Is(err, git.ErrNotRepoRoot) {
+			reason = i18n.S(
+				"该目录位于某个 Git 仓库的子目录中，gitc 只支持从仓库根目录启动",
+				"this directory is inside a Git repository; gitc must start from the repository root")
+		}
+		runOnboarding(*dir, reason)
 		return
 	}
+	// 记录最近使用的项目，供下次在非仓库目录启动时恢复。
+	if spec := repo.RemoteSpec(); spec != "" {
+		userCfg.LastProject = spec
+	} else {
+		userCfg.LastProject = repo.RootPath()
+	}
+	_ = config.Save(userCfg)
 	if *check {
 		runCheck(repo)
 		return
@@ -120,11 +143,10 @@ func main() {
 	ui.SetVersion(version)
 	app := ui.New(repo)
 	repo.SetCommandHook(app.LogCommand)
-	cfg := config.Load()
 	if *theme != "" {
-		cfg.Theme = *theme
+		userCfg.Theme = *theme
 	}
-	app.SetConfig(cfg)
+	app.SetConfig(userCfg)
 	p := tea.NewProgram(app, tea.WithAltScreen(), tea.WithMouseAllMotion())
 	go func() {
 		for m := range app.Msgs() {
@@ -146,8 +168,37 @@ func main() {
 	}
 }
 
+// openStartupRepo 打开启动目录；若它不是仓库且未显式指定 -C，
+// 则回退到上次使用的本地项目。
+func openStartupRepo(dir string, explicit bool, last string) (*git.Repo, error) {
+	repo, err := git.OpenLocation(dir)
+	if err == nil {
+		return repo, nil
+	}
+	if !git.IsNotRepoError(err) || explicit {
+		return nil, err
+	}
+	// 位于父级仓库的子目录时不回退：应提示这里不是仓库，而不是悄悄打开父仓库。
+	if errors.Is(err, git.ErrNotRepoRoot) {
+		return nil, err
+	}
+	if last == "" || git.IsRemoteSpec(last) {
+		return nil, err
+	}
+	// 上次项目就是当前目录时不必重复尝试。
+	if absDir, e := filepath.Abs(dir); e == nil {
+		if absLast, e2 := filepath.Abs(last); e2 == nil && absDir == absLast {
+			return nil, err
+		}
+	}
+	if r2, err2 := git.OpenLocation(last); err2 == nil {
+		return r2, nil
+	}
+	return nil, err
+}
+
 // runOnboarding 在非 Git 仓库目录提供 git init 引导。
-func runOnboarding(dir string) {
+func runOnboarding(dir, reason string) {
 	m := ui.NewOnboarding(dir, func(d string) error {
 		out, err := exec.Command("git", "-C", d, "init").CombinedOutput()
 		if err != nil {
@@ -155,6 +206,7 @@ func runOnboarding(dir string) {
 		}
 		return nil
 	})
+	m.SetReason(reason)
 	final, err := tea.NewProgram(m).Run()
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "gitc:", err)

@@ -20,6 +20,10 @@ import (
 // MinVersion 是支持的最低 git 版本。
 const MinVersion = "2.20"
 
+// ErrNotRepoRoot 表示当前目录位于某个仓库的子目录中，但自身不是仓库根目录。
+// gitc 不向上级目录寻找仓库，避免误把父级仓库当成当前项目。
+var ErrNotRepoRoot = errors.New("当前目录不是 git 仓库（位于父级仓库的子目录中）")
+
 // Repo 表示一个已发现的 git 仓库。
 type Repo struct {
 	Root      string // 工作区根目录
@@ -105,7 +109,23 @@ func Open(dir string) (*Repo, error) {
 	r.Root = lines[0]
 	r.GitDir = resolvePath(r.Root, lines[1])
 	r.CommonDir = resolvePath(r.Root, lines[2])
+	if !sameDir(abs, r.Root) {
+		return nil, fmt.Errorf("%w（仓库根目录：%s）", ErrNotRepoRoot, r.Root)
+	}
 	return r, nil
+}
+
+// sameDir 判断两个路径是否指向同一目录（兼容符号链接与大小写）。
+func sameDir(a, b string) bool {
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	ai, err1 := os.Stat(a)
+	bi, err2 := os.Stat(b)
+	if err1 == nil && err2 == nil {
+		return os.SameFile(ai, bi)
+	}
+	return false
 }
 
 // ParseVersion 从 "git version 2.43.0.windows.1" 提取 "2.43.0"。
@@ -149,6 +169,9 @@ func VersionAtLeast(v, min string) bool {
 func IsNotRepoError(err error) bool {
 	if err == nil {
 		return false
+	}
+	if errors.Is(err, ErrNotRepoRoot) {
+		return true
 	}
 	s := strings.ToLower(err.Error())
 	return strings.Contains(s, "not a git repository") ||
