@@ -121,8 +121,32 @@ jobs:
           # 只上传资产，不修改 Release 正文（正文由 prepare 生成一次）
           gh release upload "$RELEASE_TAG" dist/* --clobber
 
-  checksums:
+  packages:
     needs: build
+    runs-on: macos-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+    steps:
+      - name: Build macOS pkg
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download "$RELEASE_TAG" --dir dist --pattern 'gitc-darwin-*' --clobber
+          ver="${RELEASE_TAG#v}"
+          for arch in amd64 arm64; do
+            root="pkgroot-$arch"
+            rm -rf "$root"
+            mkdir -p "$root/usr/local/bin"
+            install -m 0755 "dist/gitc-darwin-$arch" "$root/usr/local/bin/gitc"
+            pkgbuild --root "$root" --identifier "com.ssk-wh.gitc" --version "$ver" --install-location "/" "dist/gitc-darwin-$arch.pkg"
+          done
+          gh release upload "$RELEASE_TAG" dist/*.pkg --clobber
+
+  checksums:
+    needs: [build, packages]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

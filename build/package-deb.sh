@@ -27,7 +27,7 @@ Architecture: ${ARCH}
 Maintainer: ssk-wh <ssk-wh@users.noreply.github.com>
 Section: utils
 Priority: optional
-Depends: git (>= 2.23)
+Depends: git (>= 2.20)
 Homepage: https://github.com/ssk-wh/gitc
 Description: terminal Git workspace
  A fast, keyboard-and-mouse Git workspace for the terminal:
@@ -35,5 +35,5 @@ Description: terminal Git workspace
 EOF
 
 mkdir -p "$OUT"
-dpkg-deb --root-owner-group --build "$PKG" "$OUT/gitc_${VER}_${ARCH}.deb" >/dev/null
-echo "已生成: $OUT/gitc_${VER}_${ARCH}.deb"
+dpkg-deb --root-owner-group --build "$PKG" "$OUT/gitc-linux-${ARCH}.deb" >/dev/null
+echo "已生成: $OUT/gitc-linux-${ARCH}.deb（版本 $VER）"

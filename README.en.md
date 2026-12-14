@@ -57,7 +57,13 @@ irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 
 The installer downloads the matching binary from GitHub Releases, verifies its SHA256, and adds it to PATH. Use `GITC_VERSION` to pin a version and `GITC_MIRROR` to use a mirror.
 
-On Windows you can also download `gitc-setup-windows-amd64.exe` from the release and **double-click to install** (it fetches the latest build, verifies SHA256 and adds it to the user PATH).
+Each release ships **installers** per platform:
+
+- Windows: `gitc-setup-windows-{amd64,arm64}.exe` — double-click to install (fetches the latest build, verifies SHA256, adds it to the user PATH);
+- Linux: `gitc-linux-{amd64,arm64}.deb` — install with `sudo dpkg -i` or a package manager;
+- macOS: `gitc-darwin-{amd64,arm64}.pkg` — double-click to install into `/usr/local/bin`.
+
+> Raw single-file binaries remain in the release for the install scripts and `gitc --update`; regular users should download the installer.
 
 > **Note**: `GITC_MIRROR` points to a third-party mirror. Third-party mirrors are not trusted sources and may alter downloads; please use them with caution. gitc connects to GitHub directly by default and never routes through a third party.
 
