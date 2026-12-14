@@ -102,10 +102,14 @@ jobs:
           mkdir -p dist
           ext=""
           if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
-          out="dist/gitc-${GOOS}-${GOARCH}${ext}"
+          out="dist/gitc-${RELEASE_TAG}-${GOOS}-${GOARCH}${ext}"
           go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" .
+          # 兼容别名：安装脚本与旧版 gitc --update 仍按不带版本号的名字下载
+          cp "$out" "dist/gitc-${GOOS}-${GOARCH}${ext}"
           if [ "$GOOS" = "windows" ]; then
-            go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "dist/gitc-setup-windows-${GOARCH}.exe" ./cmd/gitc-setup
+            setup="dist/gitc-setup-${RELEASE_TAG}-windows-${GOARCH}.exe"
+            go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$setup" ./cmd/gitc-setup
+            cp "$setup" "dist/gitc-setup-windows-${GOARCH}.exe"
           fi
           if [ "$GOOS" = "linux" ]; then
             bash build/package-deb.sh "$out" "$GOARCH" "$RELEASE_TAG" dist
@@ -134,14 +138,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download "$RELEASE_TAG" --dir dist --pattern 'gitc-darwin-*' --clobber
+          gh release download "$RELEASE_TAG" --dir dist --pattern "gitc-${RELEASE_TAG}-darwin-*" --clobber
           ver="${RELEASE_TAG#v}"
           for arch in amd64 arm64; do
             root="pkgroot-$arch"
             rm -rf "$root"
             mkdir -p "$root/usr/local/bin"
-            install -m 0755 "dist/gitc-darwin-$arch" "$root/usr/local/bin/gitc"
-            pkgbuild --root "$root" --identifier "com.ssk-wh.gitc" --version "$ver" --install-location "/" "dist/gitc-darwin-$arch.pkg"
+            install -m 0755 "dist/gitc-${RELEASE_TAG}-darwin-$arch" "$root/usr/local/bin/gitc"
+            pkgbuild --root "$root" --identifier "com.ssk-wh.gitc" --version "$ver" --install-location "/" "dist/gitc-${RELEASE_TAG}-darwin-$arch.pkg"
           done
           gh release upload "$RELEASE_TAG" dist/*.pkg --clobber
 

@@ -35,5 +35,5 @@ Description: terminal Git workspace
 EOF
 
 mkdir -p "$OUT"
-dpkg-deb --root-owner-group --build "$PKG" "$OUT/gitc-linux-${ARCH}.deb" >/dev/null
-echo "已生成: $OUT/gitc-linux-${ARCH}.deb（版本 $VER）"
+dpkg-deb --root-owner-group --build "$PKG" "$OUT/gitc-${TAG}-linux-${ARCH}.deb" >/dev/null
+echo "已生成: $OUT/gitc-${TAG}-linux-${ARCH}.deb"
