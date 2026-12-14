@@ -28,11 +28,11 @@ const (
 )
 
 // MirrorHint 是网络失败时的镜像设置提示。
-// 必须明确告知第三方镜像不可信，避免用户在不了解风险的情况下把更新链路交给第三方。
+// 需要提示第三方镜像并非可信来源，提醒用户自行承担风险。
 func MirrorHint() string {
 	return i18n.S(
-		"无法访问 GitHub？可设 GITC_MIRROR 用镜像；第三方镜像不可信，风险自负",
-		"GitHub unreachable? Set GITC_MIRROR to use a mirror (third-party mirrors are untrusted)",
+		"无法访问 GitHub？可设 GITC_MIRROR 使用镜像；第三方镜像非可信来源，请您注意风险",
+		"GitHub unreachable? Set GITC_MIRROR to use a mirror; third-party mirrors are not trusted sources — please use them with caution",
 	)
 }
 

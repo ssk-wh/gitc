@@ -57,7 +57,7 @@ irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 
 The installer downloads the matching binary from GitHub Releases, verifies its SHA256, and adds it to PATH. Use `GITC_VERSION` to pin a version and `GITC_MIRROR` to use a mirror.
 
-> **Warning**: `GITC_MIRROR` points to a third-party mirror. Third parties are untrusted and may alter downloads. Verify the mirror's safety yourself and make sure you understand the risk. gitc connects to GitHub directly by default and never routes through a third party.
+> **Note**: `GITC_MIRROR` points to a third-party mirror. Third-party mirrors are not trusted sources and may alter downloads; please use them with caution. gitc connects to GitHub directly by default and never routes through a third party.
 
 ### Other options
 

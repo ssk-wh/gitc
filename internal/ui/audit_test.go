@@ -535,7 +535,7 @@ func TestUpdateCheckShowsPersistentToast(t *testing.T) {
 func TestManualUpdateCheckFailureShowsMirrorHint(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.Update(updateCheckMsg{manual: true, err: errors.New("dial tcp: i/o timeout")})
-	if !a.toastErr || !strings.Contains(a.toast, "GITC_MIRROR") || !strings.Contains(a.toast, "第三方镜像不可信") {
+	if !a.toastErr || !strings.Contains(a.toast, "GITC_MIRROR") || !strings.Contains(a.toast, "第三方镜像非可信") {
 		t.Fatalf("手动检查失败提示 = %q", a.toast)
 	}
 	if a.toastTTL != 6*time.Second {
