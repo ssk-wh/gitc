@@ -104,13 +104,16 @@ jobs:
           if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
           out="dist/gitc-${RELEASE_TAG}-${GOOS}-${GOARCH}${ext}"
           go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" .
-          # 兼容别名：安装脚本与旧版 gitc --update 仍按不带版本号的名字下载
-          cp "$out" "dist/gitc-${GOOS}-${GOARCH}${ext}"
           if [ "$GOOS" = "windows" ]; then
-            # Windows 用户下载的是安装器；核心二进制改用 gitc-core-* 命名。
-            mv "$out" "dist/gitc-core-${RELEASE_TAG}-windows-${GOARCH}.exe"
+            # Windows 只发布一个自包含安装器：把 gitc 二进制嵌进去，不再上传核心 exe。
+            mkdir -p cmd/gitc-setup/payload
+            cp "$out" cmd/gitc-setup/payload/gitc.exe
             installer="dist/gitc-${RELEASE_TAG}-windows-${GOARCH}.exe"
-            go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$installer" ./cmd/gitc-setup
+            go build -tags installer_payload -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$installer" ./cmd/gitc-setup
+            rm -rf cmd/gitc-setup/payload "$out"
+          else
+            # 兼容别名：安装脚本与旧版 gitc --update 仍按不带版本号的名字下载
+            cp "$out" "dist/gitc-${GOOS}-${GOARCH}${ext}"
           fi
           if [ "$GOOS" = "linux" ]; then
             bash build/package-deb.sh "$out" "$GOARCH" "$RELEASE_TAG" dist

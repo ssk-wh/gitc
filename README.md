@@ -59,11 +59,11 @@ irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 
 Release 页面提供各平台的**安装包**：
 
-- Windows：`gitc-{版本}-windows-{amd64,arm64}.exe`，双击安装（下载最新版、校验 SHA256、写入用户 PATH）；
+- Windows：`gitc-{版本}-windows-{amd64,arm64}.exe`，**双击安装**（自包含安装器：内置 gitc、写入用户 PATH，装完即可在 PowerShell 运行 `gitc`）；
 - Linux：`gitc-{版本}-linux-{amd64,arm64}.deb`，用 `sudo dpkg -i` 或软件商店安装；
 - macOS：`gitc-{版本}-darwin-{amd64,arm64}.pkg`，双击安装到 `/usr/local/bin`。
 
-> 所有产物文件名都带版本号。Windows 的 `gitc-<版本>-windows-<架构>.exe` 是安装器；未打包的核心二进制为 `gitc-core-<版本>-windows-<架构>.exe`（以及不带版本号的兼容别名），供安装脚本和 `gitc --update` 使用，普通用户下载安装器即可。
+> 所有产物文件名都带版本号。Windows 只提供自包含安装器 `gitc-<版本>-windows-<架构>.exe`（内置 gitc 二进制，不再单独发布核心 exe）；`gitc --update` 会下载安装器并解出其中的二进制完成自更新。Linux/macOS 仍保留单文件二进制供安装脚本与自动更新使用。
 
 > **注意**：`GITC_MIRROR` 指向的是第三方镜像，第三方镜像非可信来源，可能篡改下载内容，请您注意风险。gitc 默认直连 GitHub，不经过任何第三方。
 

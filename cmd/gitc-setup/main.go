@@ -23,8 +23,10 @@ var version = "dev"
 
 func main() {
 	var (
-		dir    = flag.String("dir", "", "安装目录（默认 %LOCALAPPDATA%\\gitc\\bin）")
-		dryRun = flag.Bool("dry-run", false, "只下载并校验，不安装")
+		dir     = flag.String("dir", "", "安装目录（默认 %LOCALAPPDATA%\\gitc\\bin）")
+		dryRun  = flag.Bool("dry-run", false, "只下载并校验，不安装")
+		silent  = flag.Bool("silent", false, "静默安装（不等待回车）")
+		extract = flag.String("extract", "", "把内置的 gitc 二进制解出到指定路径（供自动更新使用）")
 	)
 	flag.Usage = func() {
 		fmt.Fprintf(flag.CommandLine.Output(), "gitc-setup %s\n\n双击运行即可安装 gitc。\n\n", version)
@@ -32,6 +34,16 @@ func main() {
 	}
 	flag.Parse()
 	i18n.Set(i18n.Detect())
+
+	if *extract != "" {
+		if len(embeddedPayload) == 0 {
+			fatal(i18n.S("当前安装器没有内置二进制", "this installer has no embedded payload"))
+		}
+		if err := os.WriteFile(*extract, embeddedPayload, 0o755); err != nil {
+			fatal(err.Error())
+		}
+		return
+	}
 
 	if runtime.GOOS != "windows" {
 		fatal(i18n.S("gitc-setup 只支持 Windows；其他平台请使用 install 脚本", "gitc-setup is for Windows; use the install script elsewhere"))
@@ -56,23 +68,32 @@ func main() {
 	defer os.RemoveAll(tmpDir)
 	tmpFile := filepath.Join(tmpDir, "gitc.exe")
 
-	say(i18n.S("正在下载 ", "downloading ") + asset + " …")
-	if err := fetch(client, base+"/"+asset, tmpFile); err != nil {
-		fatal(i18n.S("下载失败: ", "download failed: ") + err.Error())
-	}
-	sums := filepath.Join(tmpDir, "SHA256SUMS")
-	if err := fetch(client, base+"/SHA256SUMS", sums); err == nil {
-		if err := verifySHA(sums, asset, tmpFile); err != nil {
+	if len(embeddedPayload) > 0 {
+		say(i18n.S("使用内置安装包", "using embedded package"))
+		if err := os.WriteFile(tmpFile, embeddedPayload, 0o755); err != nil {
 			fatal(err.Error())
 		}
-		say(i18n.S("SHA256 校验通过", "SHA256 verified"))
 	} else {
-		say(i18n.S("警告: 未获取到 SHA256SUMS，跳过校验", "warning: SHA256SUMS unavailable, skipping verification"))
+		say(i18n.S("正在下载 ", "downloading ") + asset + " …")
+		if err := fetch(client, base+"/"+asset, tmpFile); err != nil {
+			fatal(i18n.S("下载失败: ", "download failed: ") + err.Error())
+		}
+		sums := filepath.Join(tmpDir, "SHA256SUMS")
+		if err := fetch(client, base+"/SHA256SUMS", sums); err == nil {
+			if err := verifySHA(sums, asset, tmpFile); err != nil {
+				fatal(err.Error())
+			}
+			say(i18n.S("SHA256 校验通过", "SHA256 verified"))
+		} else {
+			say(i18n.S("警告: 未获取到 SHA256SUMS，跳过校验", "warning: SHA256SUMS unavailable, skipping verification"))
+		}
 	}
 
 	if *dryRun {
 		say(i18n.S("试运行完成，未安装任何文件", "dry run complete; nothing installed"))
-		pause()
+		if !*silent {
+			pause()
+		}
 		return
 	}
 
@@ -103,7 +124,9 @@ func main() {
 		}
 	}
 	say(i18n.S("完成。打开新终端后运行 gitc", "done. open a new terminal and run gitc"))
-	pause()
+	if !*silent {
+		pause()
+	}
 }
 
 func envOr(key, def string) string {

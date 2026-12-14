@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"runtime"
@@ -49,6 +50,8 @@ type Options struct {
 	Client   *http.Client
 	Out      io.Writer
 	NowStamp string // 旧文件后缀，测试可固定
+	// ExtractPayload 从 Windows 安装器中解出 gitc 二进制（测试可替换）。
+	ExtractPayload func(installer, out string) error
 }
 
 func (o *Options) fill() {
@@ -78,6 +81,9 @@ func (o *Options) fill() {
 	}
 	if o.NowStamp == "" {
 		o.NowStamp = fmt.Sprintf("%d", time.Now().UnixNano())
+	}
+	if o.ExtractPayload == nil {
+		o.ExtractPayload = extractInstallerPayload
 	}
 }
 
@@ -123,7 +129,7 @@ func Run(ctx context.Context, opts Options) error {
 		fmt.Fprintf(opts.Out, "当前为本地构建（未注入版本），最新版本 %s\n", tag)
 	}
 
-	asset := assetName(opts.GOOS, opts.GOARCH)
+	asset := assetName(opts.GOOS, opts.GOARCH, tag)
 	if asset == "" {
 		return fmt.Errorf("不支持的平台: %s/%s", opts.GOOS, opts.GOARCH)
 	}
@@ -154,6 +160,16 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	fmt.Fprintln(opts.Out, "SHA256 校验通过")
 
+	if opts.GOOS == "windows" {
+		// Windows 下载到的是安装器，需要解出真正的 gitc.exe 再替换自身。
+		bin := tmpName + ".payload"
+		if err := opts.ExtractPayload(tmpName, bin); err != nil {
+			return fmt.Errorf("解压安装器失败: %w", err)
+		}
+		tmpName = bin
+		defer os.Remove(bin)
+	}
+
 	if err := os.Chmod(tmpName, 0o755); err != nil && runtime.GOOS != "windows" {
 		return err
 	}
@@ -165,7 +181,7 @@ func Run(ctx context.Context, opts Options) error {
 }
 
 // assetName 返回当前平台对应的 Release 资产名。
-func assetName(goos, goarch string) string {
+func assetName(goos, goarch, tag string) string {
 	switch goarch {
 	case "amd64", "arm64":
 	default:
@@ -173,11 +189,24 @@ func assetName(goos, goarch string) string {
 	}
 	switch goos {
 	case "windows":
-		return "gitc-windows-" + goarch + ".exe"
+		// Windows 的版本化产物是安装器，内部嵌入 gitc 二进制。
+		return "gitc-" + tag + "-windows-" + goarch + ".exe"
 	case "linux", "darwin":
-		return "gitc-" + goos + "-" + goarch
+		// 非 Windows 仍使用带版本号的二进制；安装脚本/旧版 updater 用无版本号别名。
+		return "gitc-" + tag + "-" + goos + "-" + goarch
 	}
 	return ""
+}
+
+// extractInstallerPayload 调用 Windows 安装器的 --extract 解出 gitc 二进制。
+func extractInstallerPayload(installer, out string) error {
+	c := exec.Command(installer, "--extract", out)
+	c.WaitDelay = 5 * time.Second
+	b, err := c.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(b)))
+	}
+	return nil
 }
 
 func normalize(v string) string {

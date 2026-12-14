@@ -18,3 +18,6 @@ tmp/
 bash.exe.stackdump
 /.gitc-workspace
 /.claude/worktrees/
+
+# 安装器构建时嵌入的二进制
+/cmd/gitc-setup/payload/

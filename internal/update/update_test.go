@@ -51,16 +51,16 @@ func TestIsNewer(t *testing.T) {
 }
 
 func TestAssetName(t *testing.T) {
-	if got := assetName("windows", "amd64"); got != "gitc-windows-amd64.exe" {
+	if got := assetName("windows", "amd64", "v1.2.3"); got != "gitc-v1.2.3-windows-amd64.exe" {
 		t.Errorf("windows asset = %q", got)
 	}
-	if got := assetName("linux", "arm64"); got != "gitc-linux-arm64" {
+	if got := assetName("linux", "arm64", "v1.2.3"); got != "gitc-v1.2.3-linux-arm64" {
 		t.Errorf("linux asset = %q", got)
 	}
-	if got := assetName("plan9", "amd64"); got != "" {
+	if got := assetName("plan9", "amd64", "v1.2.3"); got != "" {
 		t.Errorf("unsupported os should be empty, got %q", got)
 	}
-	if got := assetName("linux", "386"); got != "" {
+	if got := assetName("linux", "386", "v1.2.3"); got != "" {
 		t.Errorf("unsupported arch should be empty, got %q", got)
 	}
 }
@@ -76,7 +76,8 @@ func TestTagFromURL(t *testing.T) {
 
 func TestRunUpdatesExecutable(t *testing.T) {
 	content := []byte("new-binary-content")
-	asset := assetName(runtime.GOOS, runtime.GOARCH)
+	tag := "v9.9.9"
+	asset := assetName(runtime.GOOS, runtime.GOARCH, tag)
 	if asset == "" {
 		t.Skip("unsupported test platform")
 	}
@@ -107,14 +108,15 @@ func TestRunUpdatesExecutable(t *testing.T) {
 	}
 	var out bytes.Buffer
 	err := Run(context.Background(), Options{
-		Repo:     "ssk-wh/gitc",
-		Current:  "v0.1.0",
-		ExePath:  exe,
-		BaseURL:  srv.URL,
-		APIBase:  srv.URL,
-		Client:   srv.Client(),
-		Out:      &out,
-		NowStamp: "test",
+		Repo:           "ssk-wh/gitc",
+		Current:        "v0.1.0",
+		ExePath:        exe,
+		BaseURL:        srv.URL,
+		APIBase:        srv.URL,
+		Client:         srv.Client(),
+		Out:            &out,
+		NowStamp:       "test",
+		ExtractPayload: func(_, dst string) error { return os.WriteFile(dst, content, 0o755) },
 	})
 	if err != nil {
 		t.Fatalf("Run: %v\n%s", err, out.String())
@@ -173,7 +175,8 @@ func TestRunAlreadyLatest(t *testing.T) {
 
 func TestRunDevVersionUpdates(t *testing.T) {
 	content := []byte("dev-update")
-	asset := assetName(runtime.GOOS, runtime.GOARCH)
+	tag := "v2.0.0"
+	asset := assetName(runtime.GOOS, runtime.GOARCH, tag)
 	sum := sha256.Sum256(content)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
@@ -197,6 +200,7 @@ func TestRunDevVersionUpdates(t *testing.T) {
 	if err := Run(context.Background(), Options{
 		Repo: "ssk-wh/gitc", Current: "", ExePath: exe,
 		BaseURL: srv.URL, APIBase: srv.URL, Client: srv.Client(), Out: &out,
+		ExtractPayload: func(_, dst string) error { return os.WriteFile(dst, content, 0o755) },
 	}); err != nil {
 		t.Fatal(err)
 	}

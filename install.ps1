@@ -62,22 +62,16 @@ $Arch = switch ($env:PROCESSOR_ARCHITECTURE) {
     default { throw "Unsupported architecture: $env:PROCESSOR_ARCHITECTURE" }
 }
 
-function Install-Binary([string]$src) {
-    New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-    $dest = Join-Path $BinDir 'gitc.exe'
-    Copy-Item -Force $src $dest
-    # Only the default directory updates the user PATH.
-    if (-not $env:GITC_INSTALL_DIR) {
-        $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
-        if (-not $userPath) { $userPath = '' }
-        if ($userPath -notlike "*$BinDir*") {
-            [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $BinDir), 'User')
-            Write-Host "Added $BinDir to user PATH (open a new terminal to apply)"
-        }
+function Install-WithSetup([string]$setup) {
+    # 安装器内置 gitc 二进制，负责复制与写入用户 PATH。
+    if ($env:GITC_INSTALL_DIR) {
+        & $setup --dir $BinDir --silent
+    } else {
+        & $setup --silent
     }
+    if ($LASTEXITCODE -ne 0) { throw "installer exited with $LASTEXITCODE" }
     $env:Path = "$BinDir;$env:Path"
-    Write-Host "Installed: $dest"
-    & $dest --version
+    & (Join-Path $BinDir 'gitc.exe') --version
 }
 
 $tmp = Join-Path $env:TEMP ('gitc-' + [guid]::NewGuid().ToString('N'))
@@ -92,7 +86,7 @@ try {
         throw 'Cannot resolve the latest release tag; set GITC_VERSION and retry.'
     }
 
-    $name = "gitc-windows-$Arch.exe"
+    $name = "gitc-$tag-windows-$Arch.exe"
     $base = "https://github.com/$Repo/releases/download/$tag"
     $file = Join-Path $tmp 'gitc.exe'
     Write-Host "Downloading $name ($tag)..."
@@ -116,7 +110,7 @@ try {
         Write-Host "SHA256 check skipped: $($_.Exception.Message)"
     }
 
-    Install-Binary $file
+    Install-WithSetup $file
 } finally {
     Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
 }
