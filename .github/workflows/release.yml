@@ -107,9 +107,10 @@ jobs:
           # 兼容别名：安装脚本与旧版 gitc --update 仍按不带版本号的名字下载
           cp "$out" "dist/gitc-${GOOS}-${GOARCH}${ext}"
           if [ "$GOOS" = "windows" ]; then
-            setup="dist/gitc-setup-${RELEASE_TAG}-windows-${GOARCH}.exe"
-            go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$setup" ./cmd/gitc-setup
-            cp "$setup" "dist/gitc-setup-windows-${GOARCH}.exe"
+            # Windows 用户下载的是安装器；核心二进制改用 gitc-core-* 命名。
+            mv "$out" "dist/gitc-core-${RELEASE_TAG}-windows-${GOARCH}.exe"
+            installer="dist/gitc-${RELEASE_TAG}-windows-${GOARCH}.exe"
+            go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$installer" ./cmd/gitc-setup
           fi
           if [ "$GOOS" = "linux" ]; then
             bash build/package-deb.sh "$out" "$GOARCH" "$RELEASE_TAG" dist

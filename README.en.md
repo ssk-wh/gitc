@@ -59,11 +59,11 @@ The installer downloads the matching binary from GitHub Releases, verifies its S
 
 Each release ships **installers** per platform:
 
-- Windows: `gitc-setup-{version}-windows-{amd64,arm64}.exe` — double-click to install (fetches the latest build, verifies SHA256, adds it to the user PATH);
+- Windows: `gitc-{version}-windows-{amd64,arm64}.exe` — double-click to install (fetches the latest build, verifies SHA256, adds it to the user PATH);
 - Linux: `gitc-{version}-linux-{amd64,arm64}.deb` — install with `sudo dpkg -i` or a package manager;
 - macOS: `gitc-{version}-darwin-{amd64,arm64}.pkg` — double-click to install into `/usr/local/bin`.
 
-> Every artifact name includes the version (e.g. `gitc-v1.3.5-windows-amd64.exe`). Raw single-file binaries (plus unversioned compatibility aliases) remain in the release for the install scripts and `gitc --update`; regular users should download the installer.
+> Every artifact name includes the version. On Windows, `gitc-<version>-windows-<arch>.exe` is the installer; the raw core binary is `gitc-core-<version>-windows-<arch>.exe` (plus an unversioned compatibility alias) for the install scripts and `gitc --update`.
 
 > **Note**: `GITC_MIRROR` points to a third-party mirror. Third-party mirrors are not trusted sources and may alter downloads; please use them with caution. gitc connects to GitHub directly by default and never routes through a third party.
 
