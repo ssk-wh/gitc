@@ -71,7 +71,7 @@ func (o *Options) fill() {
 		o.APIBase = "https://api.github.com"
 	}
 	if o.Client == nil {
-		o.Client = &http.Client{Timeout: timeout}
+		o.Client = NewHTTPClient(timeout)
 	}
 	if o.Out == nil {
 		o.Out = os.Stdout

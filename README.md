@@ -57,6 +57,8 @@ irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 
 安装脚本会从 GitHub Releases 下载对应平台二进制，校验 SHA256，并写入 PATH。可用 `GITC_VERSION` 指定版本、`GITC_MIRROR` 指定镜像。
 
+Windows 也可以直接下载 Release 里的 `gitc-setup-windows-amd64.exe`，**双击安装**（自动下载最新版、校验 SHA256、写入用户 PATH，无需命令行）。
+
 > **注意**：`GITC_MIRROR` 指向的是第三方镜像，第三方镜像非可信来源，可能篡改下载内容，请您注意风险。gitc 默认直连 GitHub，不经过任何第三方。
 
 ### 其他方式
