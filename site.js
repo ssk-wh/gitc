@@ -31,13 +31,14 @@
     },
   }[lang];
 
+  // 优先提供安装包；旧版本没有安装包时回退到单文件二进制。
   const platforms = [
-    { id: "windows-amd64", label: "Windows x64", asset: "gitc-windows-amd64.exe" },
-    { id: "windows-arm64", label: "Windows ARM64", asset: "gitc-windows-arm64.exe" },
-    { id: "macos-amd64", label: "macOS Intel", asset: "gitc-darwin-amd64" },
-    { id: "macos-arm64", label: "macOS Apple Silicon", asset: "gitc-darwin-arm64" },
-    { id: "linux-amd64", label: "Linux x64", asset: "gitc-linux-amd64" },
-    { id: "linux-arm64", label: "Linux ARM64", asset: "gitc-linux-arm64" },
+    { id: "windows-amd64", label: "Windows x64", asset: "gitc-setup-windows-amd64.exe", fallback: "gitc-windows-amd64.exe" },
+    { id: "windows-arm64", label: "Windows ARM64", asset: "gitc-setup-windows-arm64.exe", fallback: "gitc-windows-arm64.exe" },
+    { id: "macos-amd64", label: "macOS Intel", asset: "gitc-darwin-amd64.pkg", fallback: "gitc-darwin-amd64" },
+    { id: "macos-arm64", label: "macOS Apple Silicon", asset: "gitc-darwin-arm64.pkg", fallback: "gitc-darwin-arm64" },
+    { id: "linux-amd64", label: "Linux x64", asset: "gitc-linux-amd64.deb", fallback: "gitc-linux-amd64" },
+    { id: "linux-arm64", label: "Linux ARM64", asset: "gitc-linux-arm64.deb", fallback: "gitc-linux-arm64" },
   ];
 
   const state = { releases: [], latest: null, version: "", platform: "linux-amd64", ready: false };
@@ -75,8 +76,13 @@
 
   function assetFor(release, pid) {
     if (!release || !Array.isArray(release.assets)) return null;
-    const want = platformById(pid).asset.toLowerCase();
-    return release.assets.find((a) => (a.name || "").toLowerCase() === want) || null;
+    const p = platformById(pid);
+    const names = [p.asset, p.fallback].filter(Boolean).map((n) => n.toLowerCase());
+    for (const name of names) {
+      const hit = release.assets.find((a) => (a.name || "").toLowerCase() === name);
+      if (hit) return hit;
+    }
+    return null;
   }
 
   function setLink(el, href) {
