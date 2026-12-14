@@ -33,8 +33,8 @@
 
   // 优先提供带版本号的安装包；旧版本/API 受限时回退到单文件二进制。
   const platforms = [
-    { id: "windows-amd64", label: "Windows x64", asset: "gitc-setup-%TAG%-windows-amd64.exe", alt: "gitc-%TAG%-windows-amd64.exe", legacy: "gitc-windows-amd64.exe" },
-    { id: "windows-arm64", label: "Windows ARM64", asset: "gitc-setup-%TAG%-windows-arm64.exe", alt: "gitc-%TAG%-windows-arm64.exe", legacy: "gitc-windows-arm64.exe" },
+    { id: "windows-amd64", label: "Windows x64", asset: "gitc-%TAG%-windows-amd64.exe", alt: "gitc-core-%TAG%-windows-amd64.exe", legacy: "gitc-windows-amd64.exe" },
+    { id: "windows-arm64", label: "Windows ARM64", asset: "gitc-%TAG%-windows-arm64.exe", alt: "gitc-core-%TAG%-windows-arm64.exe", legacy: "gitc-windows-arm64.exe" },
     { id: "macos-amd64", label: "macOS Intel", asset: "gitc-%TAG%-darwin-amd64.pkg", alt: "gitc-%TAG%-darwin-amd64", legacy: "gitc-darwin-amd64" },
     { id: "macos-arm64", label: "macOS Apple Silicon", asset: "gitc-%TAG%-darwin-arm64.pkg", alt: "gitc-%TAG%-darwin-arm64", legacy: "gitc-darwin-arm64" },
     { id: "linux-amd64", label: "Linux x64", asset: "gitc-%TAG%-linux-amd64.deb", alt: "gitc-%TAG%-linux-amd64", legacy: "gitc-linux-amd64" },
