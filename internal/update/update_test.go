@@ -54,8 +54,11 @@ func TestAssetName(t *testing.T) {
 	if got := assetName("windows", "amd64", "v1.2.3"); got != "gitc-v1.2.3-windows-amd64.exe" {
 		t.Errorf("windows asset = %q", got)
 	}
-	if got := assetName("linux", "arm64", "v1.2.3"); got != "gitc-v1.2.3-linux-arm64" {
+	if got := assetName("linux", "arm64", "v1.2.3"); got != "gitc-v1.2.3-linux-arm64.deb" {
 		t.Errorf("linux asset = %q", got)
+	}
+	if got := assetName("darwin", "amd64", "v1.2.3"); got != "gitc-v1.2.3-darwin-amd64.pkg" {
+		t.Errorf("darwin asset = %q", got)
 	}
 	if got := assetName("plan9", "amd64", "v1.2.3"); got != "" {
 		t.Errorf("unsupported os should be empty, got %q", got)

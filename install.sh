@@ -74,19 +74,37 @@ if [ -z "$tag" ]; then
   die "无法获取最新 release 版本号；可设置 GITC_VERSION 为某个 release tag 后重试"
 fi
 if [ -n "$tag" ]; then
-  name="gitc-${os}-${arch}"
+  case "$os" in
+    linux) pkg="gitc-${tag}-linux-${arch}.deb" ;;
+    darwin) pkg="gitc-${tag}-darwin-${arch}.pkg" ;;
+  esac
   base="https://github.com/$REPO/releases/download/$tag"
-  say "下载 $name ($tag)…"
-  if download "$base/$name" "$tmp/$name"; then
+  say "下载 $pkg ($tag)…"
+  if download "$base/$pkg" "$tmp/$pkg"; then
     if download "$base/SHA256SUMS" "$tmp/SHA256SUMS"; then
       ( cd "$tmp"
         if command -v sha256sum >/dev/null 2>&1; then
-          grep " $name\$" SHA256SUMS | sha256sum -c -
+          grep " $pkg\$" SHA256SUMS | sha256sum -c -
         else
-          grep " $name\$" SHA256SUMS | shasum -a 256 -c -
+          grep " $pkg\$" SHA256SUMS | shasum -a 256 -c -
         fi )
     fi
-    install_binary "$tmp/$name"
+    root="$tmp/root"
+    mkdir -p "$root"
+    case "$os" in
+      linux)
+        command -v dpkg-deb >/dev/null 2>&1 || die "需要 dpkg-deb 解压 deb 安装包（Debian/Ubuntu/UOS 自带）"
+        dpkg-deb -x "$tmp/$pkg" "$root" >/dev/null
+        bin="$root/usr/bin/gitc"
+        ;;
+      darwin)
+        command -v pkgutil >/dev/null 2>&1 || die "需要 pkgutil 解压 pkg 安装包"
+        pkgutil --expand-full "$tmp/$pkg" "$root"
+        bin="$(find "$root" -type f -name gitc | head -1)"
+        ;;
+    esac
+    [ -n "$bin" ] && [ -f "$bin" ] || die "安装包中未找到 gitc 二进制"
+    install_binary "$bin"
     exit 0
   fi
   die "release 下载失败。可设置 GITC_VERSION 指定版本，或设置 GITC_MIRROR 使用镜像后重试。提示：第三方镜像非可信来源，可能篡改下载内容，请您注意风险"

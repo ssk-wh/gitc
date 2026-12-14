@@ -83,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        goos: [linux, darwin, windows]
+        goos: [linux, windows]
         goarch: [amd64, arm64]
     env:
       CGO_ENABLED: 0
@@ -106,17 +106,18 @@ jobs:
           go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" .
           if [ "$GOOS" = "windows" ]; then
             # Windows 只发布一个自包含安装器：把 gitc 二进制嵌进去，不再上传核心 exe。
+            core="$(mktemp)"
+            cp "$out" "$core"
             mkdir -p cmd/gitc-setup/payload
-            cp "$out" cmd/gitc-setup/payload/gitc.exe
-            installer="dist/gitc-${RELEASE_TAG}-windows-${GOARCH}.exe"
-            go build -tags installer_payload -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$installer" ./cmd/gitc-setup
-            rm -rf cmd/gitc-setup/payload "$out"
-          else
-            # 兼容别名：安装脚本与旧版 gitc --update 仍按不带版本号的名字下载
-            cp "$out" "dist/gitc-${GOOS}-${GOARCH}${ext}"
+            cp "$core" cmd/gitc-setup/payload/gitc.exe
+            go build -tags installer_payload -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" ./cmd/gitc-setup
+            rm -f "$core"
+            rm -rf cmd/gitc-setup/payload
           fi
           if [ "$GOOS" = "linux" ]; then
+            # Linux 只发布 deb 安装包，不再上传裸二进制。
             bash build/package-deb.sh "$out" "$GOARCH" "$RELEASE_TAG" dist
+            rm -f "$out"
           fi
           ls -lh dist
       - name: Upload to release
@@ -137,19 +138,27 @@ jobs:
       GH_REPO: ${{ github.repository }}
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
+        with:
+          go-version: '1.27'
       - name: Build macOS pkg
         shell: bash
+        env:
+          CGO_ENABLED: 0
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download "$RELEASE_TAG" --dir dist --pattern "gitc-${RELEASE_TAG}-darwin-*" --clobber
           ver="${RELEASE_TAG#v}"
           for arch in amd64 arm64; do
+            bin="dist/.gitc-darwin-$arch"
+            GOOS=darwin GOARCH="$arch" go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$bin" .
             root="pkgroot-$arch"
             rm -rf "$root"
             mkdir -p "$root/usr/local/bin"
-            install -m 0755 "dist/gitc-${RELEASE_TAG}-darwin-$arch" "$root/usr/local/bin/gitc"
+            install -m 0755 "$bin" "$root/usr/local/bin/gitc"
             pkgbuild --root "$root" --identifier "com.ssk-wh.gitc" --version "$ver" --install-location "/" "dist/gitc-${RELEASE_TAG}-darwin-$arch.pkg"
+            rm -f "$bin"
           done
           gh release upload "$RELEASE_TAG" dist/*.pkg --clobber
 

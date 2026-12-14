@@ -83,7 +83,10 @@ func (o *Options) fill() {
 		o.NowStamp = fmt.Sprintf("%d", time.Now().UnixNano())
 	}
 	if o.ExtractPayload == nil {
-		o.ExtractPayload = extractInstallerPayload
+		goos := o.GOOS
+		o.ExtractPayload = func(installer, out string) error {
+			return extractInstallerPayload(goos, installer, out)
+		}
 	}
 }
 
@@ -160,15 +163,14 @@ func Run(ctx context.Context, opts Options) error {
 	}
 	fmt.Fprintln(opts.Out, "SHA256 校验通过")
 
-	if opts.GOOS == "windows" {
-		// Windows 下载到的是安装器，需要解出真正的 gitc.exe 再替换自身。
-		bin := tmpName + ".payload"
-		if err := opts.ExtractPayload(tmpName, bin); err != nil {
-			return fmt.Errorf("解压安装器失败: %w", err)
-		}
-		tmpName = bin
-		defer os.Remove(bin)
+	// 各平台下载到的都是安装包（Windows exe / Linux deb / macOS pkg），
+	// 需要先解出真正的 gitc 二进制再替换自身。
+	bin := tmpName + ".payload"
+	if err := opts.ExtractPayload(tmpName, bin); err != nil {
+		return fmt.Errorf("解压安装包失败: %w", err)
 	}
+	tmpName = bin
+	defer os.Remove(bin)
 
 	if err := os.Chmod(tmpName, 0o755); err != nil && runtime.GOOS != "windows" {
 		return err
@@ -189,24 +191,97 @@ func assetName(goos, goarch, tag string) string {
 	}
 	switch goos {
 	case "windows":
-		// Windows 的版本化产物是安装器，内部嵌入 gitc 二进制。
+		// Windows 的版本化产物是自包含安装器（内部嵌入 gitc）。
 		return "gitc-" + tag + "-windows-" + goarch + ".exe"
-	case "linux", "darwin":
-		// 非 Windows 仍使用带版本号的二进制；安装脚本/旧版 updater 用无版本号别名。
-		return "gitc-" + tag + "-" + goos + "-" + goarch
+	case "linux":
+		return "gitc-" + tag + "-linux-" + goarch + ".deb"
+	case "darwin":
+		return "gitc-" + tag + "-darwin-" + goarch + ".pkg"
 	}
 	return ""
 }
 
-// extractInstallerPayload 调用 Windows 安装器的 --extract 解出 gitc 二进制。
-func extractInstallerPayload(installer, out string) error {
-	c := exec.Command(installer, "--extract", out)
-	c.WaitDelay = 5 * time.Second
-	b, err := c.CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(b)))
+// extractInstallerPayload 从各平台安装包中解出 gitc 二进制。
+func extractInstallerPayload(goos, installer, out string) error {
+	switch goos {
+	case "windows":
+		c := exec.Command(installer, "--extract", out)
+		c.WaitDelay = 5 * time.Second
+		b, err := c.CombinedOutput()
+		if err != nil {
+			return fmt.Errorf("%v: %s", err, strings.TrimSpace(string(b)))
+		}
+		return nil
+	case "linux":
+		dir := out + ".dir"
+		defer os.RemoveAll(dir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		c := exec.Command("dpkg-deb", "-x", installer, dir)
+		if b, err := c.CombinedOutput(); err != nil {
+			return fmt.Errorf("dpkg-deb: %v: %s", err, strings.TrimSpace(string(b)))
+		}
+		return copyPayload(filepath.Join(dir, "usr", "bin", "gitc"), out)
+	case "darwin":
+		dir := out + ".dir"
+		defer os.RemoveAll(dir)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return err
+		}
+		c := exec.Command("pkgutil", "--expand-full", installer, dir)
+		if b, err := c.CombinedOutput(); err != nil {
+			return fmt.Errorf("pkgutil: %v: %s", err, strings.TrimSpace(string(b)))
+		}
+		payload, err := findFile(dir, "gitc")
+		if err != nil {
+			return err
+		}
+		return copyPayload(payload, out)
 	}
-	return nil
+	return fmt.Errorf("不支持的平台: %s", goos)
+}
+
+// copyPayload 复制解出的二进制并赋予可执行权限。
+func copyPayload(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.Create(dst)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	if err := out.Close(); err != nil {
+		return err
+	}
+	return os.Chmod(dst, 0o755)
+}
+
+// findFile 在目录中查找指定文件名。
+func findFile(root, name string) (string, error) {
+	var found string
+	err := filepath.Walk(root, func(p string, info fs.FileInfo, err error) error {
+		if err != nil || found != "" || info == nil || info.IsDir() {
+			return nil
+		}
+		if info.Name() == name {
+			found = p
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if found == "" {
+		return "", fmt.Errorf("安装包中未找到 %s", name)
+	}
+	return found, nil
 }
 
 func normalize(v string) string {

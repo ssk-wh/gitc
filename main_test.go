@@ -45,7 +45,7 @@ func TestOpenStartupRepoFallback(t *testing.T) {
 	if err != nil {
 		t.Fatalf("应回退到上次项目: %v", err)
 	}
-	if filepath.Clean(last.RootPath()) != filepath.Clean(repo) {
+	if !sameFilePath(last.RootPath(), repo) {
 		t.Fatalf("回退到了 %q", last.RootPath())
 	}
 	// 显式 -C 不回落。
@@ -71,4 +71,17 @@ func TestOpenRejectsParentRepo(t *testing.T) {
 	if _, err := git.Open(repo); err != nil {
 		t.Fatalf("仓库根目录应可打开: %v", err)
 	}
+}
+
+// sameFilePath 兼容 macOS 的 /var -> /private/var 符号链接。
+func sameFilePath(a, b string) bool {
+	if filepath.Clean(a) == filepath.Clean(b) {
+		return true
+	}
+	ai, err1 := os.Stat(a)
+	bi, err2 := os.Stat(b)
+	if err1 == nil && err2 == nil {
+		return os.SameFile(ai, bi)
+	}
+	return false
 }
