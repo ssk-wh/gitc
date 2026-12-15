@@ -51,12 +51,6 @@ func main() {
 	exportStats := flag.Bool("export-stats", false, "导出本地统计 JSON（脱敏）")
 	flag.Usage = usage
 	flag.Parse()
-	explicitC := false
-	flag.Visit(func(f *flag.Flag) {
-		if f.Name == "C" {
-			explicitC = true
-		}
-	})
 	userCfg := config.Load()
 
 	if *showVersion {
@@ -105,7 +99,7 @@ func main() {
 
 	// -C 支持本地路径和 ssh 规范（user@host:/path）。
 	// 未显式指定 -C 且当前目录不是仓库时，回退到上次使用的项目。
-	repo, err := openStartupRepo(*dir, explicitC || *check, userCfg.LastProject)
+	repo, err := openStartupRepo(*dir, *check, userCfg.LastProject)
 	if err != nil {
 		// 只有真正的“不是 git 仓库”才进入初始化引导；
 		// 版本过低、缺少 git、权限问题等直接展示原因，避免误导。
@@ -168,20 +162,28 @@ func main() {
 	}
 }
 
-// openStartupRepo 打开启动目录；若它不是仓库且未显式指定 -C，
-// 则回退到上次使用的本地项目。
-func openStartupRepo(dir string, explicit bool, last string) (*git.Repo, error) {
+// openStartupRepo 决定启动时打开哪个项目：
+//   - 当前目录是 Git 仓库根 → 打开该仓库；
+//   - 当前目录不是 Git 仓库（含父级仓库的子目录，不向上发现）→ 打开上次使用的本地项目
+//     （连同该项目保存的项目列表）；
+//   - 首次使用且不在 Git 仓库内（没有可用的上次项目）→ 返回非仓库错误，进入初始化引导。
+//
+// strict 为 true（--check 等非交互场景）时不回退，直接返回非仓库错误。
+func openStartupRepo(dir string, strict bool, last string) (*git.Repo, error) {
 	repo, err := git.OpenLocation(dir)
 	if err == nil {
 		return repo, nil
 	}
-	if !git.IsNotRepoError(err) || explicit {
+	if !git.IsNotRepoError(err) || strict {
 		return nil, err
 	}
-	// 位于父级仓库的子目录时不回退：应提示这里不是仓库，而不是悄悄打开父仓库。
-	if errors.Is(err, git.ErrNotRepoRoot) {
-		return nil, err
+	// 目录必须真实存在：显式传入不存在的路径时报错，而不是回退。
+	if !git.IsRemoteSpec(dir) {
+		if fi, statErr := os.Stat(dir); statErr != nil || !fi.IsDir() {
+			return nil, err
+		}
 	}
+	// 远程项目需要当次输入密码（不落盘），无法静默恢复，仍按首次使用处理。
 	if last == "" || git.IsRemoteSpec(last) {
 		return nil, err
 	}

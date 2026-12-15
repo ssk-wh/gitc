@@ -20,7 +20,11 @@ func initRepoDir(t *testing.T) string {
 	return dir
 }
 
-// 非仓库目录启动时回退到上次项目；显式 -C 或上次项目不可用则报错。
+// 启动目录判定：
+//   - Git 仓库根 → 打开该仓库；
+//   - 非 Git 目录（含父级仓库的子目录，不向上发现）→ 回退到上次项目（本地/远程）；
+//   - 首次使用且非 Git → 返回非仓库错误进入初始化引导；
+//   - 严格模式（--check）或目录不存在 → 不回退。
 func TestOpenStartupRepoFallback(t *testing.T) {
 	repo := initRepoDir(t)
 	sub := filepath.Join(repo, "sub")
@@ -32,29 +36,42 @@ func TestOpenStartupRepoFallback(t *testing.T) {
 	if _, err := openStartupRepo(repo, false, ""); err != nil {
 		t.Fatalf("仓库根目录应能打开: %v", err)
 	}
-	// 子目录不是仓库根：显式 -C 时应失败。
+	// 子目录不是仓库根：严格模式应失败。
 	if _, err := openStartupRepo(sub, true, repo); err == nil {
 		t.Fatal("子目录不应被当作仓库")
 	}
-	// 父级仓库的子目录：即使上次项目是该父仓库，也应提示非仓库而不是打开它。
-	if _, err := openStartupRepo(sub, false, repo); !git.IsNotRepoError(err) || !errors.Is(err, git.ErrNotRepoRoot) {
-		t.Fatalf("子目录应提示为非仓库（不回落）: %v", err)
+	// 非 Git 目录（包括父级仓库的子目录）→ 打开上次项目，不能向上打开父仓库本身。
+	for _, dir := range []string{plain, sub} {
+		last, err := openStartupRepo(dir, false, repo)
+		if err != nil {
+			t.Fatalf("%s 应回退到上次项目: %v", dir, err)
+		}
+		if !sameFilePath(last.RootPath(), repo) {
+			t.Fatalf("%s 回退到了 %q", dir, last.RootPath())
+		}
 	}
-	// 非仓库目录 + 上次项目 → 回退。
-	last, err := openStartupRepo(plain, false, repo)
-	if err != nil {
-		t.Fatalf("应回退到上次项目: %v", err)
+	// 首次使用且非 Git 目录 → 非仓库错误（进入初始化引导）。
+	if _, err := openStartupRepo(plain, false, ""); !git.IsNotRepoError(err) {
+		t.Fatalf("首次非仓库应返回非仓库错误: %v", err)
 	}
-	if !sameFilePath(last.RootPath(), repo) {
-		t.Fatalf("回退到了 %q", last.RootPath())
+	if _, err := openStartupRepo(sub, false, ""); !git.IsNotRepoError(err) || !errors.Is(err, git.ErrNotRepoRoot) {
+		t.Fatalf("首次子目录应返回子目录非仓库错误: %v", err)
 	}
-	// 显式 -C 不回落。
+	// 严格模式（--check）不回落。
 	if _, err := openStartupRepo(plain, true, repo); err == nil {
-		t.Fatal("显式 -C 非仓库不应回退")
+		t.Fatal("严格模式非仓库不应回退")
 	}
 	// 上次项目不存在时保持非仓库错误。
 	if _, err := openStartupRepo(plain, false, filepath.Join(plain, "nope")); !git.IsNotRepoError(err) {
 		t.Fatalf("应返回非仓库错误: %v", err)
+	}
+	// 不存在的启动目录不回退。
+	if _, err := openStartupRepo(filepath.Join(plain, "missing"), false, repo); err == nil {
+		t.Fatal("不存在的目录不应回退")
+	}
+	// 上次项目是远程仓库时需要密码，不能静默恢复，仍按非仓库处理。
+	if _, err := openStartupRepo(plain, false, "pcfan@10.0.0.8:/srv/repo"); !git.IsNotRepoError(err) {
+		t.Fatalf("远程上次项目应返回非仓库错误: %v", err)
 	}
 }
 
