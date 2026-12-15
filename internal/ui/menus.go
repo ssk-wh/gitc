@@ -147,11 +147,39 @@ func (a *App) branchMenuTitle(it *sideItem) string {
 	return kind + " " + it.ref.Name
 }
 
+// isCurrentBranch 判断本地分支是否为当前检出分支。
+func (a *App) isCurrentBranch(ref git.Ref) bool {
+	if ref.Kind != git.RefLocal {
+		return false
+	}
+	if ref.Head {
+		return true
+	}
+	return a.status.Branch != "" && ref.Name == a.status.Branch
+}
+
+// pullMenuChoices 拉取当前分支最新提交：普通 merge 与 rebase 两种方式。
+func (a *App) pullMenuChoices() []choice {
+	return []choice{
+		{label: i18n.S("拉取最新提交", "pull latest"), action: func(a *App) tea.Cmd {
+			return a.pullWith(false)
+		}},
+		{label: i18n.S("拉取最新提交（rebase）", "pull latest (rebase)"), action: func(a *App) tea.Cmd {
+			return a.pullWith(true)
+		}},
+	}
+}
+
 func (a *App) branchMenuChoices(it *sideItem) []choice {
 	ref := it.ref
 	switch it.kind {
 	case sideBranch:
-		out := []choice{
+		out := []choice{}
+		if a.isCurrentBranch(ref) {
+			// 拉取只作用于当前分支，只在当前分支菜单里显示。
+			out = append(out, a.pullMenuChoices()...)
+		}
+		out = append(out, []choice{
 			{label: i18n.S("检出该分支", "checkout"), action: func(a *App) tea.Cmd {
 				if ref.Head {
 					a.setToast(i18n.S("已在当前分支", "already on this branch"), false)
@@ -206,7 +234,7 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 				})
 				return nil
 			}},
-		}
+		}...)
 		if !ref.Head {
 			out = append(out, choice{label: i18n.S("对比与当前分支", "compare with current"), action: func(a *App) tea.Cmd {
 				return a.compareBranchCmd(ref)
@@ -254,7 +282,12 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 		}})
 		return out
 	case sideRemote:
-		return []choice{
+		out := []choice{}
+		if a.status.Upstream != "" && ref.Name == a.status.Upstream {
+			// 该远端分支就是当前分支的上游时，可直接拉取。
+			out = append(out, a.pullMenuChoices()...)
+		}
+		out = append(out, []choice{
 			{label: i18n.S("检出/创建跟踪分支 "+ref.Name, "checkout tracking "+ref.Name), action: func(a *App) tea.Cmd {
 				return a.sidebarEnter(&sideItem{kind: sideRemote, ref: ref})
 			}},
@@ -286,7 +319,8 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 			{label: i18n.S("复制名称", "copy name"), action: func(a *App) tea.Cmd {
 				return a.copyToClipboard(ref.Name)
 			}},
-		}
+		}...)
+		return out
 	case sideTag:
 		return a.tagMenuChoices(ref)
 	case sideProject:

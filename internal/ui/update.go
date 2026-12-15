@@ -1964,11 +1964,20 @@ func (a *App) fetch(prune bool) tea.Cmd {
 }
 
 func (a *App) pull() tea.Cmd {
+	return a.pullWith(false)
+}
+
+// pullWith 拉取当前分支；rebase 为 true 时使用 git pull --rebase。
+func (a *App) pullWith(rebase bool) tea.Cmd {
 	if a.busy {
 		return a.busyToast()
 	}
-	return a.runProgressOp("pull", func(ctx context.Context, progress func(string)) (string, error) {
-		return a.svc.Pull(ctx, false, progress)
+	name := "pull"
+	if rebase {
+		name = "pull --rebase"
+	}
+	return a.runProgressOp(name, func(ctx context.Context, progress func(string)) (string, error) {
+		return a.svc.Pull(ctx, rebase, progress)
 	})
 }
 

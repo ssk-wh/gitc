@@ -45,6 +45,7 @@ func (a *App) paletteCommands() []paletteCommand {
 			return a.runOp("reset HEAD", func(ctx context.Context) (string, error) { return a.svc.UnstageAll(ctx) })
 		}},
 		{i18n.S("拉取", "pull"), "p", "pull lq", func(a *App) tea.Cmd { return a.pull() }},
+		{i18n.S("拉取（rebase）", "pull (rebase)"), "p", "pull rebase lq", func(a *App) tea.Cmd { return a.pullWith(true) }},
 		{i18n.S("推送", "push"), "P", "push ts", func(a *App) tea.Cmd { return a.push() }},
 		{i18n.S("抓取", "fetch"), "f", "fetch zq", func(a *App) tea.Cmd { return a.fetch(false) }},
 		{i18n.S("抓取并清理远端分支", "fetch --prune"), "F", "fetch prune zqql", func(a *App) tea.Cmd { return a.fetch(true) }},
