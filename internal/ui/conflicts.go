@@ -36,7 +36,8 @@ func (a *App) openConflictPanel() tea.Cmd {
 	for _, path := range files {
 		p := path
 		choices = append(choices, choice{
-			label: truncate(p, 50),
+			submenu: true,
+			label:   truncate(p, 50),
 			action: func(a *App) tea.Cmd {
 				a.chooseConflictResolution(p)
 				return nil

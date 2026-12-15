@@ -2291,6 +2291,47 @@ func TestBranchMenuPullEntries(t *testing.T) {
 	}
 }
 
+// TestChoiceSubmenuIndicator 需要下一级确认/输入/子菜单的菜单项带“…”标识，直接执行的项不带。
+func TestChoiceSubmenuIndicator(t *testing.T) {
+	// 纯文本规则：带 submenu 追加“…”，已有省略号的不要重复追加。
+	for _, c := range []struct {
+		in   choice
+		want string
+	}{
+		{choice{label: "重置(reset)", submenu: true}, "重置(reset)…"},
+		{choice{label: "复制完整 sha"}, "复制完整 sha"},
+		{choice{label: "新建 worktree…", submenu: true}, "新建 worktree…"},
+		{choice{label: "commit...", submenu: true}, "commit..."},
+	} {
+		if got := choiceLabel(c.in); got != c.want {
+			t.Errorf("choiceLabel(%q, submenu=%v) = %q，期望 %q", c.in.label, c.in.submenu, got, c.want)
+		}
+	}
+
+	// 提交右键菜单：重置/合并等有下一级，复制类没有。
+	a, _ := newFakeApp(t)
+	labels := map[string]choice{}
+	for _, c := range a.commitMenuChoices(&git.Commit{Hash: "aaaaaaaaaaaa1111", Short: "aaaaaaa", Subject: "x"}) {
+		labels[c.label] = c
+	}
+	if c, ok := labels["重置(reset)"]; !ok || !c.submenu || !strings.HasSuffix(choiceLabel(c), "…") {
+		t.Fatalf("重置菜单项应带下一级标识: %+v", labels["重置(reset)"])
+	}
+	if c, ok := labels["复制完整 sha"]; !ok || c.submenu {
+		t.Fatalf("复制类菜单项不应带下一级标识: %+v", labels["复制完整 sha"])
+	}
+
+	// 渲染结果中确实出现“…”标识。
+	a.choose("menu", []choice{
+		{submenu: true, label: "重置(reset)"},
+		{label: "复制完整 sha"},
+	})
+	rendered := strings.Join(a.modalBoxLines(), "\n")
+	if !strings.Contains(rendered, "重置(reset)…") || strings.Contains(rendered, "复制完整 sha…") {
+		t.Fatalf("菜单渲染的下一级标识不正确:\n%s", rendered)
+	}
+}
+
 // TestBranchMenuPushVisibility 分支已推送时不再显示推送/强制推送。
 func TestBranchMenuPushVisibility(t *testing.T) {
 	labels := func(a *App, ref git.Ref) string {

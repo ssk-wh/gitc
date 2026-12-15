@@ -2128,7 +2128,7 @@ func (a *App) modalBoxLines() []string {
 				marker = "› "
 				style = styleSel
 			}
-			line := fmt.Sprintf("%s%d. %s", marker, i+1, c.label)
+			line := fmt.Sprintf("%s%d. %s", marker, i+1, choiceLabel(c))
 			if c.desc != "" {
 				line += "  " + styleDim.Render(c.desc)
 			}

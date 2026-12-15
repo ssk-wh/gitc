@@ -32,7 +32,7 @@ func (a *App) openHealthCheck() {
 	if len(conflicts) > 0 {
 		label := fmt.Sprintf(i18n.S("冲突文件：%d 个", "%d conflicted files"), len(conflicts))
 		desc := truncate(strings.Join(conflicts, ", "), 60)
-		choices = append(choices, choice{label: label, desc: desc, action: func(a *App) tea.Cmd {
+		choices = append(choices, choice{submenu: true, label: label, desc: desc, action: func(a *App) tea.Cmd {
 			return a.openConflictPanel()
 		}})
 	}
