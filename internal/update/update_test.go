@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ssk-wh/gitc/internal/i18n"
 )
@@ -261,5 +263,37 @@ func TestLatestTagFromAtom(t *testing.T) {
 	}
 	if tag != "v4.5.6" {
 		t.Fatalf("tag = %q, 期望 v4.5.6", tag)
+	}
+}
+
+// TestProgressWriterInteractiveSingleLine 终端下载进度应在同一行用 \r 刷新，
+// 只在结束时换行；非终端只在结束时打印一行。
+func TestProgressWriterInteractiveSingleLine(t *testing.T) {
+	var out bytes.Buffer
+	pw := &progressWriter{w: io.Discard, out: &out, total: 1000, interactive: true}
+	_, _ = pw.Write(make([]byte, 100))
+	pw.last = time.Time{}
+	_, _ = pw.Write(make([]byte, 400))
+	pw.done()
+	s := out.String()
+	if strings.Count(s, "\n") != 1 || !strings.HasSuffix(s, "\n") {
+		t.Fatalf("交互进度应只在结束时换行一次: %q", s)
+	}
+	if strings.Count(s, "\r") < 3 {
+		t.Fatalf("交互进度应使用 \\r 原地刷新: %q", s)
+	}
+	if strings.Contains(strings.TrimSuffix(s, "\n"), "\n") {
+		t.Fatalf("交互进度中间不应换行: %q", s)
+	}
+
+	var plain bytes.Buffer
+	pw2 := &progressWriter{w: io.Discard, out: &plain, total: 1000, interactive: false}
+	_, _ = pw2.Write(make([]byte, 100))
+	pw2.last = time.Time{}
+	_, _ = pw2.Write(make([]byte, 400))
+	pw2.done()
+	ps := plain.String()
+	if strings.Count(ps, "\n") != 1 || strings.Contains(ps, "\r") {
+		t.Fatalf("非终端进度应只输出一行: %q", ps)
 	}
 }

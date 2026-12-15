@@ -428,36 +428,83 @@ func withMirror(u, mirror string) []string {
 }
 
 type progressWriter struct {
-	w       io.Writer
-	out     io.Writer
-	total   int64
-	written int64
-	last    time.Time
+	w           io.Writer
+	out         io.Writer
+	total       int64
+	written     int64
+	last        time.Time
+	interactive bool // 终端输出：同一行用 \r 覆盖刷新；非终端只在结束时打印一行
+	lastWidth   int  // 上次输出的显示宽度，用于清除残留字符
 }
 
 func (p *progressWriter) Write(b []byte) (int, error) {
 	n, err := p.w.Write(b)
 	p.written += int64(n)
 	if p.total > 0 && (p.last.IsZero() || time.Since(p.last) >= 100*time.Millisecond) {
-		p.print()
+		p.print(false)
 		p.last = time.Now()
 	}
 	return n, err
 }
 
-func (p *progressWriter) print() {
+// progressText 生成当前进度文本。
+func (p *progressWriter) progressText() string {
 	if p.total > 0 {
-		fmt.Fprintf(p.out, "\n下载 %5.1f%%  %s / %s", 100*float64(p.written)/float64(p.total), humanBytes(p.written), humanBytes(p.total))
-	} else {
-		fmt.Fprintf(p.out, "\n下载 %s", humanBytes(p.written))
+		return fmt.Sprintf("下载 %5.1f%%  %s / %s", 100*float64(p.written)/float64(p.total), humanBytes(p.written), humanBytes(p.total))
 	}
+	return fmt.Sprintf("下载 %s", humanBytes(p.written))
+}
+
+// displayWidth 计算终端显示宽度（中文等宽字符按 2 列）。
+func displayWidth(s string) int {
+	w := 0
+	for _, r := range s {
+		if r >= 0x2e80 {
+			w += 2
+		} else {
+			w++
+		}
+	}
+	return w
+}
+
+func (p *progressWriter) print(final bool) {
+	line := p.progressText()
+	if !p.interactive {
+		if final {
+			fmt.Fprintln(p.out, line)
+		}
+		return
+	}
+	width := displayWidth(line)
+	pad := p.lastWidth - width
+	if pad < 0 {
+		pad = 0
+	}
+	if width > p.lastWidth {
+		p.lastWidth = width
+	}
+	if final {
+		fmt.Fprint(p.out, "\r"+line+strings.Repeat(" ", pad)+"\n")
+		return
+	}
+	fmt.Fprint(p.out, "\r"+line+strings.Repeat(" ", pad))
 }
 
 func (p *progressWriter) done() {
 	if p.written > 0 {
-		p.print()
-		fmt.Fprintln(p.out)
+		p.print(true)
 	}
+}
+
+// isTerminalWriter 判断输出是否为交互式终端（字符设备）。
+func isTerminalWriter(w io.Writer) bool {
+	f, ok := w.(*os.File)
+	if !ok {
+		return false
+	}
+	fi, err := f.Stat()
+	return err == nil && fi.Mode()&os.ModeCharDevice != 0
 }
 
 func humanBytes(n int64) string {
@@ -496,7 +543,7 @@ func downloadFile(ctx context.Context, opts Options, url, dst string) error {
 			resp.Body.Close()
 			return err
 		}
-		pw := &progressWriter{w: f, out: opts.Out, total: resp.ContentLength}
+		pw := &progressWriter{w: f, out: opts.Out, total: resp.ContentLength, interactive: isTerminalWriter(opts.Out)}
 		_, copyErr := io.Copy(pw, resp.Body)
 		resp.Body.Close()
 		closeErr := f.Close()
