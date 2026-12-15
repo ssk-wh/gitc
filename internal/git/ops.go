@@ -808,8 +808,11 @@ func (r *Repo) Fetch(ctx context.Context, prune bool, progress func(string)) (st
 // Pull 拉取当前分支；rebase 为 true 时使用 --rebase。
 func (r *Repo) Pull(ctx context.Context, rebase bool, progress func(string)) (string, error) {
 	args := []string{"pull", "--progress"}
+	// 显式指定合并方式，避免新版本 git 在分支分叉且未配置 pull.rebase 时直接报错。
 	if rebase {
 		args = append(args, "--rebase")
+	} else {
+		args = append(args, "--no-rebase")
 	}
 	return r.runProgress(ctx, args, progress)
 }
