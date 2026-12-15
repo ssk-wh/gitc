@@ -966,6 +966,7 @@ func TestErrorHint(t *testing.T) {
 		"SSL certificate problem: unable to get local issuer certificate",
 		"fatal: Unable to create '.git/index.lock': File exists",
 		"error: Your local changes would be overwritten",
+		"fatal: cannot set up tracking information; starting point 'origin/feature' is not a branch",
 	} {
 		if errorHint(msg) == "" {
 			t.Errorf("errorHint(%q) 为空", msg)

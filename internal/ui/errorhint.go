@@ -38,6 +38,9 @@ func errorHint(msg string) string {
 		return i18n.S(" — SSL 证书校验失败，检查代理/证书设置", " — SSL certificate verification failed")
 	case strings.Contains(lower, "detached head"):
 		return i18n.S(" — 当前处于分离 HEAD 状态", " — HEAD is detached")
+	case strings.Contains(lower, "is not a branch"), strings.Contains(lower, "cannot set up tracking information"):
+		return i18n.S(" — remote.origin.fetch 可能未映射该分支，先执行 git config remote.origin.fetch '+refs/heads/*:refs/remotes/origin/*' 并 git fetch 后重试",
+			" — remote fetch config may not cover this branch; set remote.origin.fetch to '+refs/heads/*:refs/remotes/origin/*', fetch, and retry")
 	}
 	return ""
 }
