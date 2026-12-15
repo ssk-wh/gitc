@@ -328,12 +328,18 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			a.setToast(firstLine(m.err.Error())+errorHint(m.err.Error()), true)
 		} else {
 			switch {
-			case strings.HasPrefix(m.name, "commit"):
-				stats.Record("commit", 0, true)
-			case strings.HasPrefix(m.name, "push"):
-				stats.Record("push", 0, true)
+			case strings.HasPrefix(m.name, "squash"):
+				// 合并只改本地，明确告知未推送且可撤销。
+				a.setToast(i18n.S("已合并为本地提交（未推送），按 U 可撤销", "squashed into one local commit (not pushed); press U to undo"), false)
+			default:
+				switch {
+				case strings.HasPrefix(m.name, "commit"):
+					stats.Record("commit", 0, true)
+				case strings.HasPrefix(m.name, "push"):
+					stats.Record("push", 0, true)
+				}
+				a.setToast(i18n.S("完成: ", "done: ")+m.name, false)
 			}
-			a.setToast(i18n.S("完成: ", "done: ")+m.name, false)
 		}
 		cmds := []tea.Cmd{a.refreshCmd(false), a.reloadLogCmd()}
 		if strings.HasPrefix(m.name, "worktree") || strings.HasPrefix(m.name, "remove worktree") {

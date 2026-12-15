@@ -622,12 +622,13 @@ func (a *App) openSquashPrompt(svc git.Service, hashes []string, head, parent, m
 			return nil
 		}
 		a.confirm(fmt.Sprintf(i18n.S("确认合并 %d 个提交", "confirm squash of %d commits"), n),
-			fmt.Sprintf(i18n.S("将 %s 到 %s 合并为一个提交；已推送时需强推。", "Squash %s..%s; a pushed branch needs force-push."), shortSHA(hashes[n-1]), shortSHA(head)),
+			fmt.Sprintf(i18n.S("合并只在本地改写历史，不会推送；合并前 HEAD 为 %s，可用 U 撤销或手动 reset 回去。已推送过的分支如需同步，需你手动强推。", "Squash rewrites history locally only and never pushes. Pre-squash HEAD is %s; press U to undo or reset manually. An already pushed branch needs a manual force-push to sync."), shortSHA(head)),
 			"git reset --soft "+shortSHA(parent)+" && git commit", true, func(a *App) tea.Cmd {
 				return a.runOp(fmt.Sprintf("squash %d commits", n), func(ctx context.Context) (string, error) {
 					return svc.Squash(ctx, head, parent, v)
 				})
 			})
+		a.modal.undoable = true
 		return nil
 	})
 }

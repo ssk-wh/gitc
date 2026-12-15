@@ -91,7 +91,7 @@ func isUndoableOp(name string) bool {
 	if strings.HasPrefix(name, "checkout -b") {
 		return false
 	}
-	for _, p := range []string{"reset", "checkout", "revert", "merge", "rebase", "cherry-pick", "pull"} {
+	for _, p := range []string{"reset", "checkout", "revert", "merge", "rebase", "cherry-pick", "pull", "squash"} {
 		if strings.HasPrefix(name, p) {
 			return true
 		}

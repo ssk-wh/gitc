@@ -1050,6 +1050,7 @@ func TestUndoableOpFiltering(t *testing.T) {
 		{"checkout main", true},
 		{"reset --hard abc", true},
 		{"merge main", true},
+		{"squash 2 commits", true},
 		{"add -A", false},
 	}
 	for _, c := range cases {

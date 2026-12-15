@@ -77,6 +77,8 @@ type modal struct {
 	body    string
 	command string
 	danger  bool
+	// undoable 表示该确认操作执行后可用 U 撤销；danger 时提示语随之改为“可用 U 撤销”。
+	undoable bool
 
 	input     textinput.Model
 	input2    textinput.Model

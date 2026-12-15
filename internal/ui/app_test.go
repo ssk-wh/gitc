@@ -1997,6 +1997,41 @@ func TestCommitSquashMenuAndPlan(t *testing.T) {
 	}
 }
 
+// TestSquashConfirmLocalOnlyUndoable 合并提交只在本地改写：弹窗说明不推送、可撤销，
+// 操作进入撤销栈，完成后提示未推送。
+func TestSquashConfirmLocalOnlyUndoable(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.undoStack = nil
+	a.openSquashPrompt(a.svc, []string{"bbbbbbbbbbbb2222", "aaaaaaaaaaaa1111"}, "aaaaaaaaaaaa1111", "cccccccccccc3333", "old")
+	if a.modal == nil || a.modal.kind != modalText {
+		t.Fatalf("未打开合并信息编辑框: %+v", a.modal)
+	}
+	_ = a.modal.onSubmit(a, "new")
+	if a.modal == nil || a.modal.kind != modalConfirm {
+		t.Fatalf("未打开合并确认框: %+v", a.modal)
+	}
+	for _, want := range []string{"不会推送", "U 撤销", "aaaaaaa", "手动强推"} {
+		if !strings.Contains(a.modal.body, want) {
+			t.Fatalf("合并确认文案缺少 %q: %q", want, a.modal.body)
+		}
+	}
+	if !a.modal.undoable {
+		t.Fatal("合并确认应标记为可撤销")
+	}
+	lines := strings.Join(a.modalBoxLines(), "\n")
+	if strings.Contains(lines, "此操作不可撤销") || !strings.Contains(lines, "可用 U 撤销") {
+		t.Fatalf("合并确认渲染的撤销提示不正确:\n%s", lines)
+	}
+	op := firstOperationCmd(t, a.modal.onConfirm(a))
+	if len(a.undoStack) != 1 || a.undoStack[0].Name != "squash 2 commits" || a.undoStack[0].Head != "aaaaaaaaaaaa1111" {
+		t.Fatalf("合并操作未正确记录撤销快照: %+v", a.undoStack)
+	}
+	a.Update(op())
+	if !strings.Contains(a.toast, "未推送") || !strings.Contains(a.toast, "U") {
+		t.Fatalf("合并完成提示 = %q", a.toast)
+	}
+}
+
 // TestCommitEditMessagePrompt 读取提交信息后应打开可编辑弹窗。
 func TestCommitEditMessagePrompt(t *testing.T) {
 	a, _ := newFakeApp(t)

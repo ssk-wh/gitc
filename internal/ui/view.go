@@ -1991,7 +1991,11 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString("\n")
 		}
 		if m.danger {
-			body.WriteString(styleBad.Render(i18n.S("此操作不可撤销", "this cannot be undone")))
+			if m.undoable {
+				body.WriteString(styleGood.Render(i18n.S("可用 U 撤销", "press U to undo")))
+			} else {
+				body.WriteString(styleBad.Render(i18n.S("此操作不可撤销", "this cannot be undone")))
+			}
 			body.WriteString("\n")
 		}
 		body.WriteString("\n")
