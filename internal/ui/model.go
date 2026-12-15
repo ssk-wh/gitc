@@ -68,6 +68,8 @@ type choice struct {
 	label  string
 	desc   string
 	action func(*App) tea.Cmd
+	// submenu 表示执行后还有下一级（确认框、输入框或子菜单），渲染时追加“…”。
+	submenu bool
 }
 
 // modal 是当前模态框。

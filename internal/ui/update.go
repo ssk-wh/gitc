@@ -510,7 +510,8 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			h := fields[0]
 			choices = append(choices, choice{
-				label: truncate(line, 60),
+				submenu: true,
+				label:   truncate(line, 60),
 				action: func(a *App) tea.Cmd {
 					a.confirm(i18n.S("回到 "+shortSHA(h), "reset to "+shortSHA(h)),
 						i18n.S("将 reset --hard 到该记录；未提交改动会先备份到 stash", "reset --hard to this entry; uncommitted changes are backed up first"),
@@ -1374,13 +1375,13 @@ func (a *App) handleGraphKey(k tea.KeyMsg) (cmd tea.Cmd, handled bool) {
 			return nil, true
 		}
 		a.choose(i18n.S("重置当前分支到 "+c.Short, "reset current branch to "+c.Short), []choice{
-			{label: i18n.S("软重置", "soft"), desc: i18n.S("保留索引与工作区", "keep index and worktree"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("软重置", "soft"), desc: i18n.S("保留索引与工作区", "keep index and worktree"), action: func(a *App) tea.Cmd {
 				return a.doReset(c.Hash, git.ResetSoft)
 			}},
-			{label: i18n.S("混合重置", "mixed"), desc: i18n.S("保留工作区，清空索引", "keep worktree, reset index"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("混合重置", "mixed"), desc: i18n.S("保留工作区，清空索引", "keep worktree, reset index"), action: func(a *App) tea.Cmd {
 				return a.doReset(c.Hash, git.ResetMixed)
 			}},
-			{label: i18n.S("硬重置", "hard"), desc: i18n.S("丢弃索引与工作区改动（危险）", "discard all changes (dangerous)"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("硬重置", "hard"), desc: i18n.S("丢弃索引与工作区改动（危险）", "discard all changes (dangerous)"), action: func(a *App) tea.Cmd {
 				return a.doReset(c.Hash, git.ResetHard)
 			}},
 		})
@@ -1421,11 +1422,11 @@ func (a *App) commitActions(c *git.Commit) []choice {
 		return out
 	}
 	out = append(out,
-		choice{label: i18n.S("在此提交新建分支并检出", "new branch here & checkout"), action: func(a *App) tea.Cmd {
+		choice{submenu: true, label: i18n.S("在此提交新建分支并检出", "new branch here & checkout"), action: func(a *App) tea.Cmd {
 			a.newBranchPrompt(c.Hash)
 			return nil
 		}},
-		choice{label: i18n.S("检出此提交（分离 HEAD）", "checkout this commit (detached)"), action: func(a *App) tea.Cmd {
+		choice{submenu: true, label: i18n.S("检出此提交（分离 HEAD）", "checkout this commit (detached)"), action: func(a *App) tea.Cmd {
 			a.confirm(i18n.S("检出 "+c.Short, "checkout "+c.Short),
 				i18n.S("将进入分离 HEAD 状态，可随时检出其他分支返回。", "Detached HEAD; checkout a branch to return."),
 				"git checkout "+c.Hash, false, func(a *App) tea.Cmd {
@@ -1435,7 +1436,7 @@ func (a *App) commitActions(c *git.Commit) []choice {
 				})
 			return nil
 		}},
-		choice{label: i18n.S("在此提交打标签", "tag this commit"), action: func(a *App) tea.Cmd {
+		choice{submenu: true, label: i18n.S("在此提交打标签", "tag this commit"), action: func(a *App) tea.Cmd {
 			a.handleGraphKey(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'t'}})
 			return nil
 		}},
@@ -1971,6 +1972,16 @@ func (a *App) pull() tea.Cmd {
 func (a *App) pullWith(rebase bool) tea.Cmd {
 	if a.busy {
 		return a.busyToast()
+	}
+	if a.status.Detached || a.status.Branch == "" {
+		a.setToast(i18n.S("分离 HEAD 状态下无法拉取", "cannot pull on detached HEAD"), true)
+		return nil
+	}
+	if a.status.Upstream == "" {
+		// 没有上游时 git pull 可能按 remote 的默认 fetch 配置拉到别的分支，直接拒绝。
+		a.setToast(i18n.S("当前分支没有上游分支，无法拉取；请先右键当前分支 → 设为当前分支上游",
+			"branch has no upstream; right-click the branch and set upstream first"), true)
+		return nil
 	}
 	name := "pull"
 	if rebase {
@@ -2594,7 +2605,7 @@ func (a *App) choiceMenuBox() ([]string, int, int) {
 		if i == m.sel {
 			marker = "› "
 		}
-		label := fmt.Sprintf("%s%d. %s", marker, i+1, c.label)
+		label := fmt.Sprintf("%s%d. %s", marker, i+1, choiceLabel(c))
 		if c.desc != "" && w >= 56 {
 			label += "  " + c.desc
 		}

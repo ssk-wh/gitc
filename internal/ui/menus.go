@@ -13,6 +13,15 @@ import (
 	"github.com/ssk-wh/gitc/internal/sanitize"
 )
 
+// choiceLabel 返回菜单项的显示文本；需要下一级确认/输入/子菜单的项追加“…”标识。
+func choiceLabel(c choice) string {
+	label := c.label
+	if c.submenu && !strings.HasSuffix(label, "…") && !strings.HasSuffix(label, "...") {
+		label += "…"
+	}
+	return label
+}
+
 // openContextMenu 为当前面板的选中项弹出上下文菜单（键盘 b / 鼠标右键）。
 func (a *App) openContextMenu() tea.Cmd {
 	switch a.pane {
@@ -113,13 +122,13 @@ func (a *App) tagMenuChoices(ref git.Ref) []choice {
 				return a.svc.Checkout(ctx, refIdentity(ref))
 			})
 		}},
-		{label: i18n.S("推送标签到 origin", "push tag"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("推送标签到 origin", "push tag"), action: func(a *App) tea.Cmd {
 			return a.pushTag(ref)
 		}},
-		{label: i18n.S("删除标签", "delete tag"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("删除标签", "delete tag"), action: func(a *App) tea.Cmd {
 			return a.sidebarDelete(&sideItem{kind: sideTag, ref: ref})
 		}},
-		{label: i18n.S("删除远端标签（origin）", "delete remote tag (origin)"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("删除远端标签（origin）", "delete remote tag (origin)"), action: func(a *App) tea.Cmd {
 			a.confirm(i18n.S("删除远端标签 "+name, "delete remote tag "+name),
 				i18n.S("会从 origin 删除该标签，不可恢复。", "Deletes the tag from origin; this cannot be undone."),
 				"git push origin :refs/tags/"+name, true, func(a *App) tea.Cmd {
@@ -189,34 +198,34 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 					return a.svc.Checkout(ctx, ref.Name)
 				})
 			}},
-			{label: i18n.S("基于该分支新建并检出", "new branch here"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("基于该分支新建并检出", "new branch here"), action: func(a *App) tea.Cmd {
 				start := ref.Name
 				a.newBranchPrompt(start)
 				return nil
 			}},
-			{label: i18n.S("重命名", "rename"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("重命名", "rename"), action: func(a *App) tea.Cmd {
 				a.renameBranchPrompt(ref)
 				return nil
 			}},
-			{label: i18n.S("删除（安全）", "delete (safe)"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("删除（安全）", "delete (safe)"), action: func(a *App) tea.Cmd {
 				return a.sidebarDelete(&sideItem{kind: sideBranch, ref: ref})
 			}},
-			{label: i18n.S("强制删除", "force delete"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("强制删除", "force delete"), action: func(a *App) tea.Cmd {
 				a.forceDeleteBranch(ref)
 				return nil
 			}},
-			{label: i18n.S("合并到当前分支", "merge into current"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("合并到当前分支", "merge into current"), action: func(a *App) tea.Cmd {
 				a.mergePrompt(ref)
 				return nil
 			}},
-			{label: i18n.S("将当前分支变基到该分支", "rebase current onto this"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("将当前分支变基到该分支", "rebase current onto this"), action: func(a *App) tea.Cmd {
 				a.rebasePrompt(ref)
 				return nil
 			}},
 			{label: i18n.S("只看该分支的提交", "show commits of this branch"), action: func(a *App) tea.Cmd {
 				return a.setBranchFilter(refIdentity(ref), "", ref.Name)
 			}},
-			{label: i18n.S("设为当前分支上游", "set as upstream"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("设为当前分支上游", "set as upstream"), action: func(a *App) tea.Cmd {
 				cur := a.status.Branch
 				if cur == "" {
 					a.setToast(i18n.S("当前为分离 HEAD，无法设置上游", "detached HEAD; cannot set upstream"), true)
@@ -236,7 +245,7 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 			}},
 		}...)
 		if !ref.Head {
-			out = append(out, choice{label: i18n.S("对比与当前分支", "compare with current"), action: func(a *App) tea.Cmd {
+			out = append(out, choice{submenu: true, label: i18n.S("对比与当前分支", "compare with current"), action: func(a *App) tea.Cmd {
 				return a.compareBranchCmd(ref)
 			}})
 		}
@@ -264,7 +273,7 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 						return a.svc.RunGitArgs(ctx, []string{"push", "origin", name})
 					})
 				}},
-				choice{label: i18n.S("强制推送（--force-with-lease）", "force push (with-lease)"), action: func(a *App) tea.Cmd {
+				choice{submenu: true, label: i18n.S("强制推送（--force-with-lease）", "force push (with-lease)"), action: func(a *App) tea.Cmd {
 					name := ref.Name
 					a.confirm(i18n.S("强制推送 "+name, "force push "+name),
 						i18n.S("将覆盖远端分支，使用 --force-with-lease 保护。", "Overwrites remote branch using --force-with-lease."),
@@ -291,18 +300,18 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 			{label: i18n.S("检出/创建跟踪分支 "+ref.Name, "checkout tracking "+ref.Name), action: func(a *App) tea.Cmd {
 				return a.sidebarEnter(&sideItem{kind: sideRemote, ref: ref})
 			}},
-			{label: i18n.S("合并到当前分支", "merge into current"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("合并到当前分支", "merge into current"), action: func(a *App) tea.Cmd {
 				a.mergePrompt(ref)
 				return nil
 			}},
-			{label: i18n.S("将当前分支变基到该分支", "rebase current onto this"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("将当前分支变基到该分支", "rebase current onto this"), action: func(a *App) tea.Cmd {
 				a.rebasePrompt(ref)
 				return nil
 			}},
 			{label: i18n.S("对比与当前分支", "compare with current"), action: func(a *App) tea.Cmd {
 				return a.compareBranchCmd(ref)
 			}},
-			{label: i18n.S("设为当前分支上游", "set as upstream"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("设为当前分支上游", "set as upstream"), action: func(a *App) tea.Cmd {
 				cur := a.status.Branch
 				if cur == "" {
 					a.setToast(i18n.S("当前为分离 HEAD，无法设置上游", "detached HEAD; cannot set upstream"), true)
@@ -313,7 +322,7 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 					return a.svc.SetUpstream(ctx, cur, target)
 				})
 			}},
-			{label: i18n.S("删除远端分支", "delete remote branch"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("删除远端分支", "delete remote branch"), action: func(a *App) tea.Cmd {
 				return a.sidebarDelete(&sideItem{kind: sideRemote, ref: ref})
 			}},
 			{label: i18n.S("复制名称", "copy name"), action: func(a *App) tea.Cmd {
@@ -342,7 +351,7 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 	case sideStash:
 		st := it.stash
 		return []choice{
-			{label: i18n.S("查看内容", "view"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("查看内容", "view"), action: func(a *App) tea.Cmd {
 				return a.openStashDiff(st)
 			}},
 			{label: i18n.S("应用", "apply"), action: func(a *App) tea.Cmd {
@@ -355,7 +364,7 @@ func (a *App) branchMenuChoices(it *sideItem) []choice {
 					return a.svc.StashPop(ctx, st.Hash)
 				})
 			}},
-			{label: i18n.S("删除", "drop"), action: func(a *App) tea.Cmd {
+			{submenu: true, label: i18n.S("删除", "drop"), action: func(a *App) tea.Cmd {
 				return a.stashAction(st, "drop")
 			}},
 		}
@@ -413,19 +422,19 @@ func (a *App) commitMenuChoices(c *git.Commit) []choice {
 	}
 	if a.filter == "" && a.searchResults == nil {
 		if n := a.commitSelectionCount(); n >= 2 {
-			out = append(out, choice{label: fmt.Sprintf(i18n.S("合并 %d 个提交", "squash %d commits"), n), action: func(a *App) tea.Cmd {
+			out = append(out, choice{submenu: true, label: fmt.Sprintf(i18n.S("合并 %d 个提交", "squash %d commits"), n), action: func(a *App) tea.Cmd {
 				return a.squashPrompt()
 			}})
 		}
 	}
 	out = append(out, []choice{
-		{label: i18n.S("查看提交详情", "view details"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("查看提交详情", "view details"), action: func(a *App) tea.Cmd {
 			return a.openCommitDetail(c.Hash)
 		}},
-		{label: i18n.S("编辑提交信息（改写历史）", "edit commit message"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("编辑提交信息（改写历史）", "edit commit message"), action: func(a *App) tea.Cmd {
 			return a.loadCommitMessageCmd(c.Hash)
 		}},
-		{label: i18n.S("检出此提交（分离 HEAD）", "checkout detached"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("检出此提交（分离 HEAD）", "checkout detached"), action: func(a *App) tea.Cmd {
 			a.confirm(i18n.S("检出 "+c.Short, "checkout "+c.Short),
 				i18n.S("将进入分离 HEAD 状态。", "Detached HEAD."), "git checkout "+c.Hash, false,
 				func(a *App) tea.Cmd {
@@ -435,27 +444,27 @@ func (a *App) commitMenuChoices(c *git.Commit) []choice {
 				})
 			return nil
 		}},
-		{label: i18n.S("在此提交新建分支并检出", "new branch here"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("在此提交新建分支并检出", "new branch here"), action: func(a *App) tea.Cmd {
 			a.newBranchPrompt(c.Hash)
 			return nil
 		}},
-		{label: i18n.S("打标签", "tag"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("打标签", "tag"), action: func(a *App) tea.Cmd {
 			a.tagPrompt(c)
 			return nil
 		}},
-		{label: i18n.S("摘取提交(cherry-pick)", "cherry-pick"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("摘取提交(cherry-pick)", "cherry-pick"), action: func(a *App) tea.Cmd {
 			a.cherryPickPrompt(c)
 			return nil
 		}},
-		{label: i18n.S("撤销提交(revert)", "revert"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("撤销提交(revert)", "revert"), action: func(a *App) tea.Cmd {
 			a.revertPrompt(c)
 			return nil
 		}},
-		{label: i18n.S("重置(reset)", "reset"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("重置(reset)", "reset"), action: func(a *App) tea.Cmd {
 			a.choose(i18n.S("重置当前分支到 "+c.Short, "reset current to "+c.Short), []choice{
-				{label: i18n.S("软重置", "soft"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetSoft) }},
-				{label: i18n.S("混合重置", "mixed"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetMixed) }},
-				{label: i18n.S("硬重置", "hard"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetHard) }},
+				{submenu: true, label: i18n.S("软重置", "soft"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetSoft) }},
+				{submenu: true, label: i18n.S("混合重置", "mixed"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetMixed) }},
+				{submenu: true, label: i18n.S("硬重置", "hard"), action: func(a *App) tea.Cmd { return a.doReset(c.Hash, git.ResetHard) }},
 			})
 			return nil
 		}},
@@ -522,7 +531,7 @@ func (a *App) fileNodeMenuChoices(n *fileNode, working bool) []choice {
 		}})
 	}
 	if len(n.entries) > 0 {
-		out = append(out, choice{label: i18n.S("丢弃改动（危险）", "discard changes"), action: func(a *App) tea.Cmd {
+		out = append(out, choice{submenu: true, label: i18n.S("丢弃改动（危险）", "discard changes"), action: func(a *App) tea.Cmd {
 			return a.discardFilePrompt(pick)
 		}})
 	}
@@ -566,7 +575,7 @@ func (a *App) fileMenuChoices(f fileEntry, working bool) []choice {
 			})
 		}})
 		if !f.unmerged {
-			out = append(out, choice{label: i18n.S("丢弃改动（危险）", "discard changes"), action: func(a *App) tea.Cmd {
+			out = append(out, choice{submenu: true, label: i18n.S("丢弃改动（危险）", "discard changes"), action: func(a *App) tea.Cmd {
 				return a.discardFilePrompt(f)
 			}})
 		}
@@ -721,7 +730,7 @@ func (a *App) uncommittedMenuChoices() []choice {
 				return a.svc.UnstageAll(ctx)
 			})
 		}},
-		{label: i18n.S("全部丢弃（危险）", "discard everything (dangerous)"), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("全部丢弃（危险）", "discard everything (dangerous)"), action: func(a *App) tea.Cmd {
 			a.discardAllPrompt()
 			return nil
 		}},
@@ -824,7 +833,7 @@ func (a *App) dirMenuChoices(n *fileNode, working bool) []choice {
 				return a.svc.Unstage(ctx, paths...)
 			})
 		}},
-		choice{label: i18n.S("丢弃该目录全部改动（危险）", "discard directory changes (dangerous)"), action: func(a *App) tea.Cmd {
+		choice{submenu: true, label: i18n.S("丢弃该目录全部改动（危险）", "discard directory changes (dangerous)"), action: func(a *App) tea.Cmd {
 			discard := discardPaths(files)
 			args := strings.Join(discard, " ")
 			a.confirm(i18n.S("丢弃目录 "+n.path+" 的全部改动", "discard all changes under "+n.path),
@@ -871,11 +880,11 @@ func (a *App) openProjectMenu(focus int) {
 		title = i18n.S("项目 "+a.projects[focus].Name, "project "+a.projects[focus].Name)
 	}
 	choices := []choice{
-		{label: i18n.S("添加项目…", "add project..."), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("添加项目…", "add project..."), action: func(a *App) tea.Cmd {
 			a.setToast(i18n.S("请在弹出的系统对话框中选择项目目录…", "choose a project directory in the system dialog..."), false)
 			return a.pickProjectDirCmd()
 		}},
-		{label: i18n.S("添加远程项目（SSH）…", "add remote project (SSH)..."), action: func(a *App) tea.Cmd {
+		{submenu: true, label: i18n.S("添加远程项目（SSH）…", "add remote project (SSH)..."), action: func(a *App) tea.Cmd {
 			return a.addRemoteProjectPrompt()
 		}},
 	}
@@ -912,7 +921,7 @@ func (a *App) openProjectMenu(focus int) {
 		if !isRemoteProject(p.Path) {
 			prunePath := p.Path
 			choices = append(choices,
-				choice{label: i18n.S("新建 worktree…", "new worktree..."), action: func(a *App) tea.Cmd {
+				choice{submenu: true, label: i18n.S("新建 worktree…", "new worktree..."), action: func(a *App) tea.Cmd {
 					a.newWorktreePrompt(p)
 					return nil
 				}},
@@ -992,7 +1001,7 @@ func (a *App) openWorktreeMenu(projectPath string, wt git.Worktree) {
 	if p := a.projectByPath(projectPath); p != nil && !invalid {
 		p := *p
 		choices = append(choices,
-			choice{label: i18n.S("新建 worktree…", "new worktree..."), action: func(a *App) tea.Cmd {
+			choice{submenu: true, label: i18n.S("新建 worktree…", "new worktree..."), action: func(a *App) tea.Cmd {
 				a.newWorktreePrompt(p)
 				return nil
 			}},
@@ -1000,7 +1009,7 @@ func (a *App) openWorktreeMenu(projectPath string, wt git.Worktree) {
 	}
 	if !wt.Main && wt.Path != a.currentPath && !invalid {
 		path := wt.Path
-		choices = append(choices, choice{label: i18n.S("移除 worktree（危险）", "remove worktree (dangerous)"), action: func(a *App) tea.Cmd {
+		choices = append(choices, choice{submenu: true, label: i18n.S("移除 worktree（危险）", "remove worktree (dangerous)"), action: func(a *App) tea.Cmd {
 			a.confirm(i18n.S("移除 worktree "+filepath.Base(path), "remove worktree "+filepath.Base(path)),
 				i18n.S("会删除该工作树目录及其中未提交改动。", "Deletes the worktree directory and its uncommitted changes."),
 				"git worktree remove --force "+path, true, func(a *App) tea.Cmd {
@@ -1151,7 +1160,7 @@ func (a *App) openSectionMenu(section string) {
 	switch section {
 	case "branches":
 		choices = append(choices,
-			choice{label: i18n.S("新建分支", "new branch"), action: func(a *App) tea.Cmd {
+			choice{submenu: true, label: i18n.S("新建分支", "new branch"), action: func(a *App) tea.Cmd {
 				a.newBranchPrompt("HEAD")
 				return nil
 			}},
@@ -1163,7 +1172,7 @@ func (a *App) openSectionMenu(section string) {
 		)
 	case "tags":
 		choices = append(choices,
-			choice{label: i18n.S("在 HEAD 打标签", "tag HEAD"), action: func(a *App) tea.Cmd {
+			choice{submenu: true, label: i18n.S("在 HEAD 打标签", "tag HEAD"), action: func(a *App) tea.Cmd {
 				a.promptText(i18n.S("打标签：第一行标签名，第二行备注（Ctrl+S 创建）", "tag: name on line 1, message on line 2 (Ctrl+S creates)"), "v1.0", "", func(a *App, v string) tea.Cmd {
 					name, msg := parseTagInput(v)
 					if name == "" {
@@ -1178,7 +1187,7 @@ func (a *App) openSectionMenu(section string) {
 		)
 	case "stash":
 		choices = append(choices,
-			choice{label: i18n.S("新建储藏", "new stash"), action: func(a *App) tea.Cmd {
+			choice{submenu: true, label: i18n.S("新建储藏", "new stash"), action: func(a *App) tea.Cmd {
 				return a.stashPrompt()
 			}},
 		)
@@ -1240,7 +1249,7 @@ func (a *App) openInfoHeaderMenu() {
 			choice{label: i18n.S("复制短 sha", "copy short sha"), action: func(a *App) tea.Cmd {
 				return a.copyToClipboard(shortSHA(sha))
 			}},
-			choice{label: i18n.S("查看完整详情", "view full details"), action: func(a *App) tea.Cmd {
+			choice{submenu: true, label: i18n.S("查看完整详情", "view full details"), action: func(a *App) tea.Cmd {
 				return a.openCommitDetail(sha)
 			}},
 		)
