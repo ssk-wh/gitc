@@ -528,6 +528,55 @@ func TestSquashCommits(t *testing.T) {
 	_ = h2
 }
 
+// TestPullMergeAndRebase 验证 Pull 的 merge 与 rebase 两种方式。
+func TestPullMergeAndRebase(t *testing.T) {
+	ctx := context.Background()
+	remote := tempDir(t)
+	runGit(t, remote, "init", "--bare", "-b", "main")
+	_, aDir := newTestRepo(t)
+	commitFile(t, aDir, "a.txt", "1", "base")
+	runGit(t, aDir, "remote", "add", "origin", remote)
+	runGit(t, aDir, "push", "-u", "origin", "main")
+	r := mustRepo(t, aDir)
+
+	// 另一份克隆用来推进远端
+	bDir := tempDir(t)
+	runGit(t, bDir, "clone", remote, ".")
+	runGit(t, bDir, "config", "user.name", "测试用户")
+	runGit(t, bDir, "config", "user.email", "test@example.com")
+	runGit(t, bDir, "config", "commit.gpgsign", "false")
+
+	// merge 拉取：本地与远端分叉，生成合并提交
+	commitFile(t, bDir, "b.txt", "b1", "remote 1")
+	runGit(t, bDir, "push", "origin", "main")
+	commitFile(t, aDir, "a.txt", "2", "local 1")
+	if _, err := r.Pull(ctx, false, nil); err != nil {
+		t.Fatalf("Pull merge: %v", err)
+	}
+	if n := strings.TrimSpace(runGit(t, aDir, "rev-list", "--merges", "--count", "origin/main..HEAD")); n != "1" {
+		t.Fatalf("merge 拉取后合并提交数 = %s，期望 1", n)
+	}
+
+	// rebase 拉取：再次分叉，历史保持线性
+	commitFile(t, bDir, "b.txt", "b2", "remote 2")
+	runGit(t, bDir, "push", "origin", "main")
+	local := commitFile(t, aDir, "c.txt", "c", "local 2")
+	if _, err := r.Pull(ctx, true, nil); err != nil {
+		t.Fatalf("Pull rebase: %v", err)
+	}
+	if n := strings.TrimSpace(runGit(t, aDir, "rev-list", "--merges", "--count", "origin/main..HEAD")); n != "0" {
+		t.Fatalf("rebase 拉取后不应有合并提交，实际 %s", n)
+	}
+	head := strings.TrimSpace(runGit(t, aDir, "rev-parse", "HEAD"))
+	// 合并提交被展平：base <- remote 1 <- remote 2 <- local 1' <- local 2(HEAD)
+	base := strings.TrimSpace(runGit(t, aDir, "rev-parse", "HEAD~2"))
+	remoteHead := strings.TrimSpace(runGit(t, aDir, "rev-parse", "origin/main"))
+	msg := strings.TrimSpace(runGit(t, aDir, "log", "-1", "--format=%s", head))
+	if base != remoteHead || msg != "local 2" {
+		t.Fatalf("rebase 后历史错误: head=%s base=%s remote=%s msg=%q (原 local=%s)\n%s", head, base, remoteHead, msg, local, runGit(t, aDir, "log", "--oneline", "--graph", "--all", "-8"))
+	}
+}
+
 func TestEditCommitMessage(t *testing.T) {
 	_, dir := newTestRepo(t)
 	r := mustRepo(t, dir)

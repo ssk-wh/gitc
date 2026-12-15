@@ -217,6 +217,9 @@ func (f *fakeSvc) Fetch(ctx context.Context, prune bool, progress func(string)) 
 	return f.record("fetch")
 }
 func (f *fakeSvc) Pull(ctx context.Context, rebase bool, progress func(string)) (string, error) {
+	if rebase {
+		return f.record("pull --rebase")
+	}
 	return f.record("pull")
 }
 func (f *fakeSvc) Push(ctx context.Context, opts git.PushOptions, branch string, progress func(string)) (string, error) {
@@ -2238,6 +2241,53 @@ func TestTagPromptTwoLines(t *testing.T) {
 	tv := ansi.Strip(a.View())
 	if !strings.Contains(tv, "标签名：") || !strings.Contains(tv, "备  注：") || !strings.Contains(tv, "备注可留空") {
 		t.Fatalf("标签输入框缺少前缀或备注提示: \n%s", tv)
+	}
+}
+
+// TestBranchMenuPullEntries 当前分支（及其上游远端分支）菜单提供拉取与 rebase 拉取，
+// 其他分支不显示拉取项；两项分别调用普通 pull 与 pull --rebase。
+func TestBranchMenuPullEntries(t *testing.T) {
+	a, svc := newFakeApp(t)
+	find := func(kind sideKind, ref git.Ref, label string) *choice {
+		for _, c := range a.branchMenuChoices(&sideItem{kind: kind, ref: ref}) {
+			if c.label == label {
+				cc := c
+				return &cc
+			}
+		}
+		return nil
+	}
+	cur := git.Ref{Name: "main", FullName: "refs/heads/main", Kind: git.RefLocal, Target: "aaaaaaaaaaaa1111", Head: true, Upstream: "origin/main"}
+	other := git.Ref{Name: "feature/x", FullName: "refs/heads/feature/x", Kind: git.RefLocal, Target: "bbbbbbbbbbbb2222"}
+	upstream := git.Ref{Name: "origin/main", FullName: "refs/remotes/origin/main", Kind: git.RefRemote, Target: "aaaaaaaaaaaa1111"}
+	otherRemote := git.Ref{Name: "origin/feature/x", FullName: "refs/remotes/origin/feature/x", Kind: git.RefRemote, Target: "bbbbbbbbbbbb2222"}
+
+	for _, label := range []string{"拉取最新提交", "拉取最新提交（rebase）"} {
+		if find(sideBranch, cur, label) == nil {
+			t.Fatalf("当前分支菜单缺少 %q", label)
+		}
+		if find(sideRemote, upstream, label) == nil {
+			t.Fatalf("上游远端分支菜单缺少 %q", label)
+		}
+		if find(sideBranch, other, label) != nil {
+			t.Fatalf("非当前分支不应出现 %q", label)
+		}
+		if find(sideRemote, otherRemote, label) != nil {
+			t.Fatalf("非上游远端分支不应出现 %q", label)
+		}
+	}
+
+	// 普通拉取
+	op := firstOperationCmd(t, find(sideBranch, cur, "拉取最新提交").action(a))
+	a.Update(op())
+	if len(svc.calls) != 1 || svc.calls[0] != "pull" {
+		t.Fatalf("普通拉取调用 = %v", svc.calls)
+	}
+	// rebase 拉取
+	op = firstOperationCmd(t, find(sideBranch, cur, "拉取最新提交（rebase）").action(a))
+	a.Update(op())
+	if len(svc.calls) != 2 || svc.calls[1] != "pull --rebase" {
+		t.Fatalf("rebase 拉取调用 = %v", svc.calls)
 	}
 }
 
