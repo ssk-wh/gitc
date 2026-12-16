@@ -4,5 +4,5 @@ package main
 
 import _ "embed"
 
-//go:embed payload/gitc.exe
+//go:embed payload/gitc.exe.gz
 var embeddedPayload []byte

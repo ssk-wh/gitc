@@ -68,15 +68,16 @@ jobs:
     runs-on: ubuntu-latest
     env:
       CGO_ENABLED: 0
+      GOEXPERIMENT: nojsonv2
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.27'
       - name: go vet
-        run: go vet ./...
+        run: go vet -tags nethttpomithttp2 ./...
       - name: go test
-        run: go test ./...
+        run: go test -tags nethttpomithttp2 ./...
 
   build:
     needs: [prepare, test]
@@ -87,6 +88,7 @@ jobs:
         goarch: [amd64, arm64]
     env:
       CGO_ENABLED: 0
+      GOEXPERIMENT: nojsonv2
       GOOS: ${{ matrix.goos }}
       GOARCH: ${{ matrix.goarch }}
       RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
@@ -103,14 +105,15 @@ jobs:
           ext=""
           if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
           out="dist/gitc-${RELEASE_TAG}-${GOOS}-${GOARCH}${ext}"
-          go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" .
+          go build -tags nethttpomithttp2 -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" .
           if [ "$GOOS" = "windows" ]; then
             # Windows 只发布一个自包含安装器：把 gitc 二进制嵌进去，不再上传核心 exe。
             core="$(mktemp)"
             cp "$out" "$core"
             mkdir -p cmd/gitc-setup/payload
-            cp "$core" cmd/gitc-setup/payload/gitc.exe
-            go build -tags installer_payload -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" ./cmd/gitc-setup
+            # gzip 压缩内置的 gitc 二进制，安装包体积可显著减小（运行时解压）
+            gzip -9 -c "$core" > cmd/gitc-setup/payload/gitc.exe.gz
+            go build -tags "installer_payload nethttpomithttp2" -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" ./cmd/gitc-setup
             rm -f "$core"
             rm -rf cmd/gitc-setup/payload
           fi
@@ -146,13 +149,14 @@ jobs:
         shell: bash
         env:
           CGO_ENABLED: 0
+          GOEXPERIMENT: nojsonv2
         run: |
           set -euo pipefail
           mkdir -p dist
           ver="${RELEASE_TAG#v}"
           for arch in amd64 arm64; do
             bin="dist/.gitc-darwin-$arch"
-            GOOS=darwin GOARCH="$arch" go build -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$bin" .
+            GOOS=darwin GOARCH="$arch" go build -tags nethttpomithttp2 -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$bin" .
             root="pkgroot-$arch"
             rm -rf "$root"
             mkdir -p "$root/usr/local/bin"
