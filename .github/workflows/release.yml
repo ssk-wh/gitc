@@ -97,6 +97,12 @@ jobs:
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.27'
+      - name: Install UPX
+        run: |
+          set -euo pipefail
+          curl -fsSL -o /tmp/upx.tar.xz https://github.com/upx/upx/releases/download/v5.3.1/upx-5.3.1-amd64_linux.tar.xz
+          tar -xJf /tmp/upx.tar.xz -C /tmp
+          echo "/tmp/upx-5.3.1-amd64_linux" >> "$GITHUB_PATH"
       - name: Build
         shell: bash
         run: |
@@ -106,6 +112,8 @@ jobs:
           if [ "$GOOS" = "windows" ]; then ext=".exe"; fi
           out="dist/gitc-${RELEASE_TAG}-${GOOS}-${GOARCH}${ext}"
           go build -tags nethttpomithttp2 -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" .
+          # UPX 压缩核心二进制，目标 < 5MB（启动稍慢约 0.1~0.2s，换取体积大幅减小）
+          upx --best --quiet "$out"
           if [ "$GOOS" = "windows" ]; then
             # Windows 只发布一个自包含安装器：把 gitc 二进制嵌进去，不再上传核心 exe。
             core="$(mktemp)"
@@ -114,6 +122,7 @@ jobs:
             # gzip 压缩内置的 gitc 二进制，安装包体积可显著减小（运行时解压）
             gzip -9 -c "$core" > cmd/gitc-setup/payload/gitc.exe.gz
             go build -tags "installer_payload nethttpomithttp2" -trimpath -ldflags "-s -w -X main.version=${RELEASE_TAG}" -o "$out" ./cmd/gitc-setup
+            upx --best --quiet "$out"
             rm -f "$core"
             rm -rf cmd/gitc-setup/payload
           fi

@@ -18,11 +18,33 @@ export GOEXPERIMENT=nojsonv2
 ver="$(git describe --tags --abbrev=0 2>/dev/null || true)"
 [ -n "$ver" ] || ver="dev"
 
+# 可选：找到 UPX 时压缩产物（macOS 暂不压缩，避免破坏代码签名）
+upx_bin=""
+if [ -n "${UPX:-}" ] && [ -x "${UPX}" ]; then
+  upx_bin="$UPX"
+elif command -v upx >/dev/null 2>&1; then
+  upx_bin="$(command -v upx)"
+fi
+
+pack() {
+  local target="$1" goos="$2"
+  if [ "$goos" = "darwin" ]; then
+    return 0
+  fi
+  if [ -n "$upx_bin" ]; then
+    "$upx_bin" --best --quiet "$target"
+  else
+    echo "提示: 未找到 upx，跳过压缩（安装 UPX 后可减至约 3 MB）" >&2
+  fi
+}
+
 build() {
   local goos="$1" goarch="$2" name="gitc"
   [ "$goos" = "windows" ] && name="gitc.exe"
-  GOOS="$goos" GOARCH="$goarch" go build -tags nethttpomithttp2 -trimpath -ldflags "-s -w -X main.version=$ver" -o "$out/gitc-$goos-$goarch/$name" .
-  echo "构建完成: $out/gitc-$goos-$goarch/$name"
+  local target="$out/gitc-$goos-$goarch/$name"
+  GOOS="$goos" GOARCH="$goarch" go build -tags nethttpomithttp2 -trimpath -ldflags "-s -w -X main.version=$ver" -o "$target" .
+  pack "$target" "$goos"
+  echo "构建完成: $target"
 }
 
 if [ "${1:-}" = "all" ]; then
@@ -32,6 +54,8 @@ if [ "${1:-}" = "all" ]; then
   build linux amd64
   build linux arm64
 else
-  go build -tags nethttpomithttp2 -trimpath -ldflags "-s -w -X main.version=$ver" -o "$out/gitc" .
-  echo "构建完成: $out/gitc"
+  target="$out/gitc"
+  go build -tags nethttpomithttp2 -trimpath -ldflags "-s -w -X main.version=$ver" -o "$target" .
+  pack "$target" "$(go env GOOS)"
+  echo "构建完成: $target"
 fi

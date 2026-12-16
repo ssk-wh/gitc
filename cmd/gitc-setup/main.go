@@ -10,15 +10,13 @@ import (
 	"flag"
 	"fmt"
 	"io"
-	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
-	"time"
 
 	"github.com/ssk-wh/gitc/internal/i18n"
-	"github.com/ssk-wh/gitc/internal/update"
 )
 
 var version = "dev"
@@ -62,7 +60,6 @@ func main() {
 		base = fmt.Sprintf("https://github.com/%s/releases/download/%s", repo, tag)
 	}
 
-	client := update.NewHTTPClient(30 * time.Minute)
 	tmpDir, err := os.MkdirTemp("", "gitc-setup-*")
 	if err != nil {
 		fatal(err.Error())
@@ -77,11 +74,11 @@ func main() {
 		}
 	} else {
 		say(i18n.S("正在下载 ", "downloading ") + asset + " …")
-		if err := fetch(client, base+"/"+asset, tmpFile); err != nil {
+		if err := fetch(base+"/"+asset, tmpFile); err != nil {
 			fatal(i18n.S("下载失败: ", "download failed: ") + err.Error())
 		}
 		sums := filepath.Join(tmpDir, "SHA256SUMS")
-		if err := fetch(client, base+"/SHA256SUMS", sums); err == nil {
+		if err := fetch(base+"/SHA256SUMS", sums); err == nil {
 			if err := verifySHA(sums, asset, tmpFile); err != nil {
 				fatal(err.Error())
 			}
@@ -157,8 +154,9 @@ func pause() {
 }
 
 // fetch 下载 url 到 dst；失败时尝试 GITC_MIRROR 前缀。
-func fetch(client *http.Client, url, dst string) error {
-	err := fetchOnce(client, url, dst)
+// 使用 Windows 自带 PowerShell 下载，避免把 net/http 与 TLS 打进安装器（约省 1 MB）。
+func fetch(url, dst string) error {
+	err := fetchOnce(url, dst)
 	if err == nil {
 		return nil
 	}
@@ -167,36 +165,29 @@ func fetch(client *http.Client, url, dst string) error {
 		return err
 	}
 	say(i18n.S("直连失败，尝试镜像…", "direct download failed, trying mirror…"))
-	return fetchOnce(client, strings.TrimRight(mirror, "/")+"/"+url, dst)
+	return fetchOnce(strings.TrimRight(mirror, "/")+"/"+url, dst)
 }
 
-func fetchOnce(client *http.Client, url, dst string) error {
-	req, err := http.NewRequest(http.MethodGet, url, nil)
+func fetchOnce(url, dst string) error {
+	const script = `$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';` +
+		`[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12;` +
+		`Invoke-WebRequest -UseBasicParsing -Uri $env:GITC_DL_URL -OutFile $env:GITC_DL_DST`
+	cmd := exec.Command("powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script)
+	// 通过环境变量传参，避免 URL/路径中的特殊字符被 PowerShell 解析。
+	cmd.Env = append(os.Environ(), "GITC_DL_URL="+url, "GITC_DL_DST="+dst)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		msg := strings.TrimSpace(string(out))
+		if msg != "" {
+			return fmt.Errorf("%v: %s", err, msg)
+		}
+		return err
+	}
+	fi, err := os.Stat(dst)
 	if err != nil {
 		return err
 	}
-	req.Header.Set("User-Agent", "gitc-setup")
-	resp, err := client.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("HTTP %d", resp.StatusCode)
-	}
-	f, err := os.Create(dst)
-	if err != nil {
-		return err
-	}
-	n, copyErr := io.Copy(f, resp.Body)
-	closeErr := f.Close()
-	if copyErr != nil {
-		return copyErr
-	}
-	if closeErr != nil {
-		return closeErr
-	}
-	say(fmt.Sprintf("  %s (%.1f MB)", url, float64(n)/(1<<20)))
+	say(fmt.Sprintf("  %s (%.1f MB)", url, float64(fi.Size())/(1<<20)))
 	return nil
 }
 

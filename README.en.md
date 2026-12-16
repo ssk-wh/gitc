@@ -83,6 +83,8 @@ build/build.ps1     # Windows
 build/build.sh      # macOS / Linux
 ```
 
+Build scripts automatically compress the binary with `upx` when available (about 3 MB); otherwise compression is skipped.
+
 Pushing a `v*` tag runs a dedicated test job (`go vet` / `go test`) in GitHub Actions before building Windows / macOS / Linux (amd64 + arm64) and publishing the release.
 
 ## Quick start
