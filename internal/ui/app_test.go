@@ -45,6 +45,8 @@ type fakeSvc struct {
 	state   git.RepoState
 	stashes []git.Stash
 	calls   []string
+	// workingDiffCalls 记录 WorkingDiff 的调用参数，格式 path:staged:untracked。
+	workingDiffCalls []string
 }
 
 func (f *fakeSvc) Name() string { return "demo" }
@@ -119,6 +121,7 @@ func (f *fakeSvc) CommitDiff(ctx context.Context, sha, path string) (string, err
 }
 
 func (f *fakeSvc) WorkingDiff(ctx context.Context, path string, staged, untracked bool) (string, error) {
+	f.workingDiffCalls = append(f.workingDiffCalls, fmt.Sprintf("%s:%t:%t", path, staged, untracked))
 	return "diff --git a/" + path + " b/" + path + "\n+x\n", nil
 }
 
@@ -3780,6 +3783,119 @@ func TestCommitFileMenuOpenLocal(t *testing.T) {
 	if len(nodeMenu) < 2 {
 		t.Fatalf("提交目录菜单不完整: %+v", nodeMenu)
 	}
+}
+
+// TestWorkingFileEnterOpensDiffOverlay 未提交变更文件回车进入单独 diff 浮层且 Esc 返回。
+func TestWorkingFileEnterOpensDiffOverlay(t *testing.T) {
+	cases := []struct {
+		name      string
+		entry     fileEntry
+		wantTitle string
+		wantCall  string
+	}{
+		{"未暂存", fileEntry{path: "a.txt", status: "M"}, "M a.txt", "a.txt:false:false"},
+		{"已暂存", fileEntry{path: "b.txt", status: "A", staged: true}, "A b.txt  (已暂存)", "b.txt:true:false"},
+		{"未跟踪", fileEntry{path: "new.txt", status: "?", untracked: true}, "? new.txt", "new.txt:false:true"},
+		{"冲突", fileEntry{path: "conflict.txt", status: "U", unmerged: true}, "U conflict.txt", "conflict.txt:false:false"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			a, f := newFakeApp(t)
+			a.filesOwner = "work"
+			a.setFiles([]fileEntry{tc.entry})
+			a.pane = PaneFiles
+			a.fileSel = 0
+			cmd := sendKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+			if a.overlay != overlayDetail || a.detail.kind != "file" {
+				t.Fatalf("未提交文件回车未打开 diff 浮层: overlay=%v detail=%+v", a.overlay, a.detail)
+			}
+			if a.detail.title != tc.wantTitle {
+				t.Fatalf("浮层标题 = %q，期望 %q", a.detail.title, tc.wantTitle)
+			}
+			pump(t, a, cmd)
+			if a.detail.loading {
+				t.Fatal("diff 浮层仍在加载")
+			}
+			if !strings.Contains(strings.Join(a.detail.lines, "\n"), "+x") {
+				t.Fatalf("diff 浮层内容错误: %v", a.detail.lines)
+			}
+			if len(f.workingDiffCalls) == 0 || f.workingDiffCalls[len(f.workingDiffCalls)-1] != tc.wantCall {
+				t.Fatalf("WorkingDiff 参数 = %v，期望末次 %q", f.workingDiffCalls, tc.wantCall)
+			}
+			sendKey(a, tea.KeyMsg{Type: tea.KeyEsc})
+			if a.overlay != overlayNone || a.pane != PaneFiles {
+				t.Fatalf("Esc 未返回文件列表: overlay=%v pane=%v", a.overlay, a.pane)
+			}
+		})
+	}
+}
+
+// TestWorkingFileDoubleClickOpensDiffOverlay 未提交变更文件双击进入单独 diff 浮层。
+func TestWorkingFileDoubleClickOpensDiffOverlay(t *testing.T) {
+	a, f := newFakeApp(t)
+	a.filesOwner = "work"
+	a.setFiles([]fileEntry{{path: "a.txt", status: "M", staged: true}})
+	a.pane = PaneFiles
+	a.fileSel = 0
+	b, ok := a.paneBoxOf(PaneFiles)
+	if !ok {
+		t.Fatal("找不到文件区")
+	}
+	x, y := b.x+2, b.y+1
+	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: x, Y: y})
+	_, cmd := a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: x, Y: y})
+	if a.overlay != overlayDetail || a.detail.kind != "file" {
+		t.Fatalf("未提交文件双击未打开 diff 浮层: overlay=%v detail=%+v", a.overlay, a.detail)
+	}
+	pump(t, a, cmd)
+	if !strings.Contains(strings.Join(a.detail.lines, "\n"), "+x") {
+		t.Fatalf("diff 浮层内容错误: %v", a.detail.lines)
+	}
+	want := "a.txt:true:false"
+	if len(f.workingDiffCalls) == 0 || f.workingDiffCalls[len(f.workingDiffCalls)-1] != want {
+		t.Fatalf("WorkingDiff 参数 = %v，期望末次 %q", f.workingDiffCalls, want)
+	}
+}
+
+// TestWorkingContentEnterAndDoubleClickOpenDiff 内容区对未提交文件回车/双击也打开单独 diff。
+func TestWorkingContentEnterAndDoubleClickOpenDiff(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.filesOwner = "work"
+	a.content = detailModel{title: "M a.txt", entry: fileEntry{path: "a.txt"}, working: true}
+	a.pane = PaneContent
+	cmd := sendKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+	if a.overlay != overlayDetail || a.detail.kind != "file" {
+		t.Fatalf("内容区回车未打开未提交文件 diff: overlay=%v detail=%+v", a.overlay, a.detail)
+	}
+	pump(t, a, cmd)
+	a.closeDetail()
+	b, ok := a.paneBoxOf(PaneContent)
+	if !ok {
+		t.Fatal("找不到内容区")
+	}
+	x, y := b.x+2, b.y+1
+	a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: x, Y: y})
+	_, cmd = a.Update(tea.MouseMsg{Action: tea.MouseActionPress, Button: tea.MouseButtonLeft, X: x, Y: y})
+	if a.overlay != overlayDetail || a.detail.kind != "file" {
+		t.Fatalf("内容区双击未打开未提交文件 diff: overlay=%v detail=%+v", a.overlay, a.detail)
+	}
+	pump(t, a, cmd)
+}
+
+// TestChangesPaneEnterOpensWorkingDiff 工作区改动区回车打开未提交文件 diff。
+func TestChangesPaneEnterOpensWorkingDiff(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.pane = PaneChanges
+	a.rebuildChanges()
+	if len(a.changesRows) == 0 {
+		t.Fatal("工作区改动区为空")
+	}
+	a.changeSel = 0
+	cmd := sendKey(a, tea.KeyMsg{Type: tea.KeyEnter})
+	if a.overlay != overlayDetail || a.detail.kind != "file" {
+		t.Fatalf("改动区回车未打开 diff 浮层: overlay=%v detail=%+v", a.overlay, a.detail)
+	}
+	pump(t, a, cmd)
 }
 
 // TestCommitFileDiffOverlay 提交文件回车进入单独 diff 浮层。

@@ -953,7 +953,10 @@ func (a *App) handleContentKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			return a.stageHunk(), true
 		}
 	}
-	if k.String() == "enter" && a.filesOwner != "work" && a.content.entry.path != "" {
+	if k.String() == "enter" && a.content.entry.path != "" {
+		if a.filesOwner == "work" {
+			return a.openWorkingFileDiff(a.content.entry), true
+		}
 		sha := strings.TrimPrefix(a.filesOwner, "c:")
 		if sha != "" {
 			return a.openCommitFileDiff(sha, a.content.title, a.content.entry.path), true
@@ -1228,9 +1231,7 @@ func (a *App) handleChangesKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			return nil, true
 		}
 		if f != nil {
-			a.pane = PaneContent
-			a.clampContentScroll()
-			return a.loadFileContent(*f, true), true
+			return a.openWorkingFileDiff(*f), true
 		}
 		return nil, true
 	case " ":
@@ -1277,7 +1278,10 @@ func (a *App) handleFilesKey(k tea.KeyMsg) (tea.Cmd, bool) {
 			a.toggleFileDir(n)
 			return nil, true
 		}
-		if f != nil && a.filesOwner != "work" {
+		if f != nil {
+			if a.filesOwner == "work" {
+				return a.openWorkingFileDiff(*f), true
+			}
 			sha := strings.TrimPrefix(a.filesOwner, "c:")
 			return a.openCommitFileDiff(sha, f.status+" "+f.path, f.path), true
 		}
@@ -2978,8 +2982,7 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 				return nil, true
 			}
 			if f := a.selectedChangeEntry(); f != nil {
-				a.pane = PaneContent
-				return a.loadFileContent(*f, true), true
+				return a.openWorkingFileDiff(*f), true
 			}
 		}
 		if !n.dir {
@@ -3008,17 +3011,18 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 		}
 		cmd := a.loadFileContent(*f, a.filesOwner == "work")
 		if !right && a.isDoubleClick("file:"+f.path) {
-			if a.filesOwner != "work" {
-				sha := strings.TrimPrefix(a.filesOwner, "c:")
-				return a.openCommitFileDiff(sha, f.status+" "+f.path, f.path), true
+			if a.filesOwner == "work" {
+				return a.openWorkingFileDiff(*f), true
 			}
-			a.pane = PaneContent
-			a.content.offset = 0
-			a.clampContentScroll()
+			sha := strings.TrimPrefix(a.filesOwner, "c:")
+			return a.openCommitFileDiff(sha, f.status+" "+f.path, f.path), true
 		}
 		return cmd, true
 	case PaneContent:
-		if !right && a.filesOwner != "work" && a.content.entry.path != "" && a.isDoubleClick("content:"+a.content.entry.path) {
+		if !right && a.content.entry.path != "" && a.isDoubleClick("content:"+a.content.entry.path) {
+			if a.filesOwner == "work" {
+				return a.openWorkingFileDiff(a.content.entry), true
+			}
 			sha := strings.TrimPrefix(a.filesOwner, "c:")
 			if sha != "" {
 				return a.openCommitFileDiff(sha, a.content.title, a.content.entry.path), true

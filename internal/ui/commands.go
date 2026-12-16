@@ -1349,6 +1349,20 @@ func (a *App) openCommitDetail(sha string) tea.Cmd {
 	}
 }
 
+// workingFileTitle 生成工作区文件的展示标题。
+func workingFileTitle(f fileEntry) string {
+	title := f.status + " " + f.path
+	if f.staged {
+		title += i18n.S("  (已暂存)", "  (staged)")
+	}
+	return title
+}
+
+// openWorkingFileDiff 打开某个工作区改动文件的单独 diff 浮层。
+func (a *App) openWorkingFileDiff(f fileEntry) tea.Cmd {
+	return a.openFileDiff(workingFileTitle(f), f.path, f.staged, f.untracked)
+}
+
 func (a *App) openFileDiff(title, path string, staged, untracked bool) tea.Cmd {
 	key := fmt.Sprintf("file:%t:%t:%s", staged, untracked, path)
 	gen := a.beginDetail(key)
@@ -1504,10 +1518,7 @@ func (a *App) loadFileContent(f fileEntry, working bool) tea.Cmd {
 	a.contentGen++
 	gen := a.contentGen
 	svc := a.svc
-	title := f.status + " " + f.path
-	if f.staged {
-		title += i18n.S("  (已暂存)", "  (staged)")
-	}
+	title := workingFileTitle(f)
 	if working && strings.HasSuffix(f.path, "/") {
 		a.content = detailModel{title: title, entry: f, working: true, lines: []string{
 			i18n.S("未跟踪目录：空格暂存整个目录，d 丢弃", "untracked directory: space to stage, d to discard"),
