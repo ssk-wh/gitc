@@ -318,6 +318,9 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if errors.Is(m.err, context.Canceled) {
 			a.setToast(i18n.S("已取消", "cancelled"), false)
 		} else if m.err != nil {
+			if strings.HasPrefix(m.name, "remove worktree") {
+				a.pendingRemoveWorktreePath, a.pendingRemoveWorktreeProject = "", ""
+			}
 			// 失败/取消的操作不应留下误导性的撤销记录。
 			if !a.undoSuppress && len(a.undoStack) > 0 {
 				if e := a.undoStack[len(a.undoStack)-1]; e.Name == m.name {
@@ -327,6 +330,18 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			a.setToast(firstLine(m.err.Error())+errorHint(m.err.Error()), true)
 		} else {
+			if strings.HasPrefix(m.name, "remove worktree") && a.pendingRemoveWorktreePath != "" {
+				removed, project := a.pendingRemoveWorktreePath, a.pendingRemoveWorktreeProject
+				a.pendingRemoveWorktreePath, a.pendingRemoveWorktreeProject = "", ""
+				if cleanProjectPath(a.currentPath) == cleanProjectPath(removed) {
+					a.setToast(i18n.S("已移除当前 worktree，切换回主项目", "removed current worktree; switched back to main project"), false)
+					if idx := a.projectIndex(project); idx >= 0 {
+						if sw := a.switchProject(idx); sw != nil {
+							return a, sw
+						}
+					}
+				}
+			}
 			switch {
 			case strings.HasPrefix(m.name, "squash"):
 				// 合并只改本地，明确告知未推送且可撤销。

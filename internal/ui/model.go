@@ -407,6 +407,10 @@ type App struct {
 	restoreProjectPath    string
 	restoreWorktreePath   string
 
+	// 移除 worktree 操作完成后，如当前正打开被移除的 worktree 则需要切回项目主路径。
+	pendingRemoveWorktreePath    string
+	pendingRemoveWorktreeProject string
+
 	branchFilter      string
 	branchFilterScope string // "local"/"remote" 表示按本地/远端分组筛选
 	branchFilterLabel string
