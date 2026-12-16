@@ -402,6 +402,11 @@ type App struct {
 	dragMode           int                // 0 无 / 1 左分隔线 / 2 横向分隔线 / 3 抽屉纵向分隔线
 	collapsed          map[string]bool
 
+	// 启动时从 .gitc-workspace 恢复项目区选中行的待定状态（worktree 列表异步加载）。
+	restoreProjectPending bool
+	restoreProjectPath    string
+	restoreWorktreePath   string
+
 	branchFilter      string
 	branchFilterScope string // "local"/"remote" 表示按本地/远端分组筛选
 	branchFilterLabel string
@@ -588,8 +593,56 @@ func (a *App) SetProjects(paths []string, current string) {
 	}
 	a.projects = out
 	a.currentPath = cur
-	a.projectSel = a.projectIndex(cur)
+	a.projectSel = a.currentProjectRowIndex()
+	if a.projectSel < 0 {
+		a.projectSel = 0
+	}
 	a.rebuildSidebar()
+}
+
+// projectRowKey 返回项目区行的稳定标识：项目节点 "p:<path>"，worktree 行 "w:<path>"。
+func projectRowKey(r projectRow) string {
+	if r.worktree != nil {
+		return "w:" + cleanProjectPath(r.worktree.Path)
+	}
+	return "p:" + cleanProjectPath(r.project.Path)
+}
+
+// selectedProjectRowKey 返回当前选中项目区行的稳定标识。
+func (a *App) selectedProjectRowKey() string {
+	rows := a.projectRows()
+	if a.projectSel < 0 || a.projectSel >= len(rows) {
+		return ""
+	}
+	return projectRowKey(rows[a.projectSel])
+}
+
+// findProjectRow 返回满足条件的项目区行下标；找不到返回 -1。
+func (a *App) findProjectRow(match func(projectRow) bool) int {
+	for i, r := range a.projectRows() {
+		if match(r) {
+			return i
+		}
+	}
+	return -1
+}
+
+// findProjectRowByKey 按稳定标识查找项目区行；找不到返回 -1。
+func (a *App) findProjectRowByKey(key string) int {
+	if key == "" {
+		return -1
+	}
+	return a.findProjectRow(func(r projectRow) bool { return projectRowKey(r) == key })
+}
+
+// currentProjectRowIndex 返回当前仓库上下文对应的项目区行下标；找不到返回 -1。
+func (a *App) currentProjectRowIndex() int {
+	return a.findProjectRow(func(r projectRow) bool {
+		if r.worktree != nil {
+			return a.currentPath != "" && cleanProjectPath(r.worktree.Path) == a.currentPath
+		}
+		return r.project.Path == a.currentProjectPath && a.currentPath == r.project.Path
+	})
 }
 
 // projectIndex 返回路径对应的项目下标。
@@ -955,12 +1008,28 @@ func (a *App) rebuildSidebar() {
 				return
 			}
 		}
+		// 原选中分支已被删除或列表变化：优先回退到当前分支，保持有效选中项。
+		if a.status.Branch != "" {
+			headKey := "b:" + a.status.Branch
+			for i, it := range items {
+				if it.key == headKey {
+					a.sideSel = i
+					a.sideSelKey = it.key
+					return
+				}
+			}
+		}
 	}
 	if a.sideSel >= len(items) {
 		a.sideSel = len(items) - 1
 	}
 	if a.sideSel < 0 {
 		a.sideSel = 0
+	}
+	if len(items) > 0 && a.sideSel < len(items) {
+		a.sideSelKey = items[a.sideSel].key
+	} else {
+		a.sideSelKey = ""
 	}
 }
 
@@ -1666,11 +1735,18 @@ func (a *App) projectViewHeight() int {
 	return h
 }
 
-// ensureProjectVisible 修正项目区滚动。
-func (a *App) ensureProjectVisible() {
-	rows := a.projectRows()
+// clampProjectSelection 把项目区选中行修正到有效范围：
+// 越界时优先回退到当前仓库所在项目行，避免默认落到最底部项目。
+func (a *App) clampProjectSelection(rows []projectRow) {
 	if len(rows) == 0 {
 		a.projectSel, a.projectOff = 0, 0
+		return
+	}
+	if a.projectSel >= 0 && a.projectSel < len(rows) {
+		return
+	}
+	if i := a.currentProjectRowIndex(); i >= 0 && i < len(rows) {
+		a.projectSel = i
 		return
 	}
 	if a.projectSel >= len(rows) {
@@ -1679,6 +1755,16 @@ func (a *App) ensureProjectVisible() {
 	if a.projectSel < 0 {
 		a.projectSel = 0
 	}
+}
+
+// ensureProjectVisible 修正项目区滚动。
+func (a *App) ensureProjectVisible() {
+	rows := a.projectRows()
+	if len(rows) == 0 {
+		a.projectSel, a.projectOff = 0, 0
+		return
+	}
+	a.clampProjectSelection(rows)
 	h := a.projectViewHeight()
 	if a.projectSel < a.projectOff {
 		a.projectOff = a.projectSel
@@ -1747,6 +1833,7 @@ func (a *App) moveSidebar(delta int) {
 	}
 	a.sideSelKey = a.sideItems[a.sideSel].key
 	a.ensureSideVisible()
+	a.persistWorkspaceSelection()
 }
 
 // jumpSection 在侧栏中跳到上一个/下一个非空分组。
@@ -1786,6 +1873,7 @@ func (a *App) jumpSection(dir int) {
 	}
 	a.sideSelKey = a.sideItems[a.sideSel].key
 	a.ensureSideVisible()
+	a.persistWorkspaceSelection()
 }
 
 // sidebarLines 生成侧栏显示行（含分组标题）。
@@ -1841,6 +1929,7 @@ func (a *App) toggleSection(section string) {
 					break
 				}
 			}
+			a.persistWorkspaceSelection()
 		}
 	}
 	a.ensureSideVisible()

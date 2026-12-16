@@ -409,6 +409,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.gen != a.worktreesGen {
 			return a, nil
 		}
+		oldSelKey := a.selectedProjectRowKey()
 		changed := false
 		for p, list := range m.list {
 			valid := make([]git.Worktree, 0, len(list))
@@ -430,14 +431,24 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 		}
 		if !changed {
+			if a.restoreProjectPending {
+				a.applyPendingProjectSelection(true)
+			}
 			return a, nil
 		}
-		a.projectSel = a.projectRowIndex(func(r projectRow) bool {
-			if r.worktree != nil {
-				return r.worktree.Path == a.currentPath
+		if a.restoreProjectPending {
+			// 启动恢复的 worktree 行需要在 worktree 列表加载后才能定位。
+			a.applyPendingProjectSelection(true)
+		} else if oldSelKey != "" {
+			// 列表变化导致行下标偏移时，按稳定标识保持当前选中行。
+			if i := a.findProjectRowByKey(oldSelKey); i >= 0 {
+				a.projectSel = i
+			} else if i := a.currentProjectRowIndex(); i >= 0 {
+				a.projectSel = i
 			}
-			return r.project.Path == a.currentProjectPath && a.currentPath == r.project.Path
-		})
+		} else if i := a.currentProjectRowIndex(); i >= 0 {
+			a.projectSel = i
+		}
 		a.ensureProjectVisible()
 		return a, nil
 
@@ -1008,8 +1019,10 @@ func (a *App) currentViewHeight() int {
 func (a *App) move(delta int) tea.Cmd {
 	switch a.pane {
 	case PaneProjects:
+		a.restoreProjectPending = false
 		a.projectSel += delta
 		a.ensureProjectVisible()
+		a.persistWorkspaceSelection()
 		return nil
 	case PaneBranches:
 		a.moveSidebar(delta)
@@ -1141,6 +1154,7 @@ func (a *App) moveToEdge(last bool) tea.Cmd {
 			}
 			a.sideSelKey = a.sideItems[a.sideSel].key
 			a.ensureSideVisible()
+			a.persistWorkspaceSelection()
 			return a.selectBranchTip()
 		}
 	case PaneChanges:
@@ -1740,6 +1754,7 @@ func (a *App) jumpToSection(section string) {
 			a.sideSelKey = it.key
 			a.pane = PaneBranches
 			a.ensureSideVisible()
+			a.persistWorkspaceSelection()
 			return
 		}
 	}
@@ -2859,8 +2874,7 @@ func (a *App) activateProjectRow() tea.Cmd {
 		return a.switchToWorktree(r.project.Path, r.worktree.Path)
 	}
 	if len(a.worktrees[r.project.Path]) > 1 {
-		a.projectCollapsed[r.project.Path] = !a.projectCollapsed[r.project.Path]
-		a.ensureProjectVisible()
+		a.toggleProjectExpanded(r.project.Path)
 		return nil
 	}
 	return a.switchProject(a.projectIndex(r.project.Path))
@@ -2895,6 +2909,7 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 			}
 			return nil, true
 		}
+		a.persistWorkspaceSelection()
 		cmd := a.selectBranchTip()
 		if !right && a.isDoubleClick("side:"+a.sideSelKey) {
 			return a.sidebarEnter(&a.sideItems[a.sideSel]), true
@@ -2910,8 +2925,10 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 			return nil, true
 		}
 		a.pane = PaneProjects
+		a.restoreProjectPending = false
 		a.projectSel = idx
 		a.ensureProjectVisible()
+		a.persistWorkspaceSelection()
 		if right {
 			// 菜单统一由外层右键处理，避免重复打开
 			return nil, true

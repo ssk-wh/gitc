@@ -12,6 +12,12 @@ import (
 type File struct {
 	Version  int      `json:"version"`
 	Projects []string `json:"projects"`
+	// LastProject 是上次选中的项目区行路径（项目节点或 worktree 行）。
+	LastProject string `json:"last_project,omitempty"`
+	// LastWorktree 非空时表示上次选中的是 worktree 行（值为 worktree 路径）。
+	LastWorktree string `json:"last_worktree,omitempty"`
+	// LastBranch 是上次选中的左侧分支区条目 key（如 b:main、r:origin/main）。
+	LastBranch string `json:"last_branch,omitempty"`
 }
 
 // Name 是 workspace 文件名。
@@ -36,9 +42,16 @@ func Load(root string) (File, error) {
 	return f, nil
 }
 
-// Save 写入 workspace 文件。
+// Save 写入 workspace 文件（仅项目列表，清空选中状态）。
 func Save(root string, projects []string) error {
-	f := File{Version: 1, Projects: projects}
+	return Write(root, File{Version: 1, Projects: projects})
+}
+
+// Write 写入完整的 workspace 文件内容。
+func Write(root string, f File) error {
+	if f.Version == 0 {
+		f.Version = 1
+	}
 	b, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err

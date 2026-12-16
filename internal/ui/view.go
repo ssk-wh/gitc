@@ -480,12 +480,7 @@ func (a *App) viewProjectsPanel(width, height int) string {
 	if len(rows) == 0 {
 		a.projectSel, a.projectOff = 0, 0
 	} else {
-		if a.projectSel >= len(rows) {
-			a.projectSel = len(rows) - 1
-		}
-		if a.projectSel < 0 {
-			a.projectSel = 0
-		}
+		a.clampProjectSelection(rows)
 		if a.projectSel < a.projectOff {
 			a.projectOff = a.projectSel
 		}

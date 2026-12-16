@@ -660,25 +660,28 @@ func (a *App) updateCheckCmd(manual bool) tea.Cmd {
 	}
 }
 
-// saveWorkspace 把当前项目列表写入当前仓库的 .gitc-workspace。
-// 远程项目无法写本地文件，跳过。
-func (a *App) saveWorkspace() {
-	root := cleanProjectPath(a.currentProjectPath)
-	if root == "" {
-		root = serviceRoot(a.svc)
+// workspaceFile 生成当前工作区持久化内容（项目列表 + 项目区/分支区选中状态）。
+func (a *App) workspaceFile() workspace.File {
+	f := workspace.File{Version: 1, Projects: a.ProjectPaths()}
+	rows := a.projectRows()
+	if a.projectSel >= 0 && a.projectSel < len(rows) {
+		r := rows[a.projectSel]
+		if r.worktree != nil {
+			wt := cleanProjectPath(r.worktree.Path)
+			f.LastProject = wt
+			f.LastWorktree = wt
+		} else {
+			f.LastProject = cleanProjectPath(r.project.Path)
+		}
 	}
-	if root == "" || isRemoteProject(root) {
-		return
-	}
-	if err := workspace.Save(root, a.ProjectPaths()); err != nil {
-		a.setToast(i18n.S("写入 .gitc-workspace 失败: ", "write .gitc-workspace failed: ")+firstLine(err.Error()), true)
-	}
+	f.LastBranch = a.sideSelKey
+	return f
 }
 
-// saveWorkspaceAll 把当前项目组写入所有项目根目录的 .gitc-workspace。
-func (a *App) saveWorkspaceAll(extra ...string) {
-	paths := a.ProjectPaths()
+// workspaceRoots 返回需要写入 .gitc-workspace 的本地根目录列表。
+func (a *App) workspaceRoots(extra ...string) []string {
 	seen := map[string]bool{}
+	var roots []string
 	all := append([]string(nil), extra...)
 	for _, p := range a.projects {
 		all = append(all, p.Path)
@@ -689,22 +692,177 @@ func (a *App) saveWorkspaceAll(extra ...string) {
 			continue
 		}
 		seen[root] = true
-		if err := workspace.Save(root, paths); err != nil && root == a.currentProjectPath {
+		roots = append(roots, root)
+	}
+	return roots
+}
+
+// saveWorkspace 把当前项目列表与选中状态写入当前仓库的 .gitc-workspace。
+// 远程项目无法写本地文件，跳过。
+func (a *App) saveWorkspace() {
+	root := cleanProjectPath(a.currentProjectPath)
+	if root == "" {
+		root = serviceRoot(a.svc)
+	}
+	if root == "" || isRemoteProject(root) {
+		return
+	}
+	if err := workspace.Write(root, a.workspaceFile()); err != nil {
+		a.setToast(i18n.S("写入 .gitc-workspace 失败: ", "write .gitc-workspace failed: ")+firstLine(err.Error()), true)
+	}
+}
+
+// saveWorkspaceAll 把当前项目组与选中状态写入所有项目根目录的 .gitc-workspace。
+func (a *App) saveWorkspaceAll(extra ...string) {
+	f := a.workspaceFile()
+	for _, root := range a.workspaceRoots(extra...) {
+		if err := workspace.Write(root, f); err != nil && root == a.currentProjectPath {
 			a.setToast(i18n.S("写入 .gitc-workspace 失败: ", "write .gitc-workspace failed: ")+firstLine(err.Error()), true)
 		}
 	}
 }
 
-// loadInitialProjects 启动时优先读取当前仓库的 .gitc-workspace。
+// persistWorkspaceSelection 在项目区/分支区选中项变化后静默持久化选中状态。
+// 只写已存在的本地项目根目录，避免目录被移除或测试假路径时报错。
+func (a *App) persistWorkspaceSelection() {
+	if len(a.projects) == 0 {
+		return
+	}
+	f := a.workspaceFile()
+	for _, root := range a.workspaceRoots() {
+		fi, err := os.Stat(root)
+		if err != nil || !fi.IsDir() {
+			continue
+		}
+		_ = workspace.Write(root, f)
+	}
+}
+
+// toggleProjectExpanded 展开/折叠项目的 worktree 子行，并保持选中行有效。
+func (a *App) toggleProjectExpanded(path string) {
+	path = cleanProjectPath(path)
+	if path == "" {
+		return
+	}
+	a.restoreProjectPending = false
+	oldKey := a.selectedProjectRowKey()
+	a.projectCollapsed[path] = !a.projectCollapsed[path]
+	i := a.findProjectRowByKey(oldKey)
+	if i < 0 {
+		// 选中的 worktree 行随折叠隐藏：回退到所属项目节点。
+		i = a.findProjectRow(func(r projectRow) bool {
+			return r.worktree == nil && cleanProjectPath(r.project.Path) == path
+		})
+	}
+	if i < 0 {
+		i = a.currentProjectRowIndex()
+	}
+	if i >= 0 {
+		a.projectSel = i
+	}
+	a.ensureProjectVisible()
+	a.persistWorkspaceSelection()
+}
+
+// loadInitialProjects 启动时优先读取当前仓库的 .gitc-workspace，
+// 并恢复上次选中的项目区行与分支区条目。
 func (a *App) loadInitialProjects(c config.File) {
 	root := serviceRoot(a.svc)
 	paths := c.Projects
+	var ws workspace.File
+	hasWS := false
 	if !isRemoteProject(root) {
-		if ws, err := workspace.Load(root); err == nil && len(ws.Projects) > 0 {
-			paths = ws.Projects
+		if f, err := workspace.Load(root); err == nil && len(f.Projects) > 0 {
+			paths = f.Projects
+			ws = f
+			hasWS = true
 		}
 	}
 	a.SetProjects(a.resolveWorkspacePaths(root, paths), root)
+	if hasWS {
+		a.restoreWorkspaceSelection(ws)
+	}
+}
+
+// restoreWorkspaceSelection 应用 .gitc-workspace 中保存的选中状态。
+func (a *App) restoreWorkspaceSelection(ws workspace.File) {
+	if ws.LastBranch != "" {
+		a.sideSelKey = ws.LastBranch
+	}
+	if ws.LastProject == "" && ws.LastWorktree == "" {
+		return
+	}
+	a.restoreProjectPath = cleanProjectPath(ws.LastProject)
+	a.restoreWorktreePath = cleanProjectPath(ws.LastWorktree)
+	if a.restoreProjectPath == "" {
+		a.restoreProjectPath = a.restoreWorktreePath
+	}
+	a.restoreProjectPending = true
+	a.applyPendingProjectSelection(false)
+}
+
+// applyPendingProjectSelection 尝试恢复上次选中的项目区行。
+// final 为 true 表示 worktree 列表已加载，可以判定目标 worktree 已不存在并回退。
+func (a *App) applyPendingProjectSelection(final bool) bool {
+	if !a.restoreProjectPending {
+		return false
+	}
+	targetProject := a.restoreProjectPath
+	targetWT := a.restoreWorktreePath
+	if targetWT != "" {
+		if i := a.findProjectRow(func(r projectRow) bool {
+			return r.worktree != nil && cleanProjectPath(r.worktree.Path) == targetWT
+		}); i >= 0 {
+			a.projectSel = i
+			a.restoreProjectPending = false
+			a.ensureProjectVisible()
+			return true
+		}
+		// worktree 列表尚未加载：先定位到所属项目节点，待加载后再尝试 worktree 行。
+		if !final {
+			if i := a.findProjectRow(func(r projectRow) bool {
+				return r.worktree == nil && cleanProjectPath(r.project.Path) == targetProject
+			}); i >= 0 {
+				a.projectSel = i
+				a.ensureProjectVisible()
+			}
+			return false
+		}
+		a.restoreProjectPending = false
+		// worktree 已失效/移除：平滑回退到所属项目节点。
+		if i := a.findProjectRow(func(r projectRow) bool {
+			return r.worktree == nil && cleanProjectPath(r.project.Path) == targetProject
+		}); i >= 0 {
+			a.projectSel = i
+			a.ensureProjectVisible()
+			return true
+		}
+	} else if targetProject != "" {
+		if i := a.findProjectRow(func(r projectRow) bool {
+			return r.worktree == nil && cleanProjectPath(r.project.Path) == targetProject
+		}); i >= 0 {
+			a.projectSel = i
+			a.restoreProjectPending = false
+			a.ensureProjectVisible()
+			return true
+		}
+		// 兼容 last_project 直接保存 worktree 路径的情况。
+		if i := a.findProjectRow(func(r projectRow) bool {
+			return r.worktree != nil && cleanProjectPath(r.worktree.Path) == targetProject
+		}); i >= 0 {
+			a.projectSel = i
+			a.restoreProjectPending = false
+			a.ensureProjectVisible()
+			return true
+		}
+		a.restoreProjectPending = false
+	}
+	// 目标项目已被移除或无效：回退到当前仓库所在项目行。
+	if i := a.currentProjectRowIndex(); i >= 0 {
+		a.projectSel = i
+	}
+	a.ensureProjectVisible()
+	return true
 }
 
 // resolveWorkspacePaths 把 workspace 中的相对路径按仓库根目录解析。
@@ -845,10 +1003,12 @@ func (a *App) switchToWorktree(projectPath, wtPath string) tea.Cmd {
 	}
 	a.currentPath = root
 	a.currentProjectPath = cleanProjectPath(projectPath)
+	a.restoreProjectPending = false
 	a.resetForProject()
 	fileCmd, restored, reloadLog := a.restoreProjectCache(root)
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree != nil && r.worktree.Path == root })
 	a.ensureProjectVisible()
+	a.persistWorkspaceSelection()
 	base := a.loadWorktreesCmd()
 	if restored {
 		a.verifyAfterRestore = true
@@ -927,12 +1087,14 @@ func (a *App) switchProject(idx int) tea.Cmd {
 	}
 	a.currentPath = root
 	a.currentProjectPath = root
+	a.restoreProjectPending = false
 	a.resetForProject()
 	a.SetProjects(paths, root)
 	fileCmd, restored, reloadLog := a.restoreProjectCache(root)
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree == nil && r.project.Path == root })
 	a.ensureProjectVisible()
 	a.saveConfig()
+	a.persistWorkspaceSelection()
 	sessCmd := a.ensureSessionCmd(remoteHostOf(root))
 	if restored {
 		// 先用缓存渲染，由随后的一次刷新校验是否有外部变化。
@@ -950,6 +1112,7 @@ func (a *App) switchProject(idx int) tea.Cmd {
 	a.rebuildSidebar()
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree == nil && r.project.Path == root })
 	a.ensureProjectVisible()
+	a.persistWorkspaceSelection()
 	cmds := []tea.Cmd{a.refreshCmd(true), a.reloadLogCmd(), a.loadProjectBranchesCmd(), a.loadWorktreesCmd()}
 	if sessCmd != nil {
 		cmds = append(cmds, sessCmd)
@@ -1237,6 +1400,7 @@ func (a *App) removeProject(p projectEntry) tea.Cmd {
 		return nil
 	}
 	wasCurrent := p.Path == a.currentProjectPath
+	selKey := a.selectedProjectRowKey()
 	out := make([]projectEntry, 0, len(a.projects))
 	for _, e := range a.projects {
 		if e.Path != p.Path {
@@ -1244,6 +1408,14 @@ func (a *App) removeProject(p projectEntry) tea.Cmd {
 		}
 	}
 	a.projects = out
+	if i := a.findProjectRowByKey(selKey); i >= 0 {
+		a.projectSel = i
+	} else if i := a.currentProjectRowIndex(); i >= 0 {
+		a.projectSel = i
+	} else {
+		a.clampProjectSelection(a.projectRows())
+	}
+	a.ensureProjectVisible()
 	a.saveConfig()
 	a.saveWorkspaceAll(p.Path)
 	a.rebuildSidebar()

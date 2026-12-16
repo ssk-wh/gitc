@@ -25,6 +25,28 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 	}
 }
 
+// TestWriteSelectionRoundTrip 选中状态与项目列表一起持久化。
+func TestWriteSelectionRoundTrip(t *testing.T) {
+	root := t.TempDir()
+	want := File{
+		Version:      1,
+		Projects:     []string{"/repo/a", "/repo/b"},
+		LastProject:  "/repo/b",
+		LastWorktree: "/repo/b-wt",
+		LastBranch:   "b:feature/x",
+	}
+	if err := Write(root, want); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Load(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.LastProject != want.LastProject || got.LastWorktree != want.LastWorktree || got.LastBranch != want.LastBranch {
+		t.Fatalf("选中状态未往返: %+v", got)
+	}
+}
+
 func TestLoadMissing(t *testing.T) {
 	f, err := Load(t.TempDir())
 	if err != nil {

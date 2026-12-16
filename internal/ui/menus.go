@@ -912,8 +912,7 @@ func (a *App) openProjectMenu(focus int) {
 				label = i18n.S("折叠 worktree", "collapse worktrees")
 			}
 			choices = append(choices, choice{label: label, action: func(a *App) tea.Cmd {
-				a.projectCollapsed[p.Path] = expanded
-				a.ensureProjectVisible()
+				a.toggleProjectExpanded(p.Path)
 				return nil
 			}})
 		}
