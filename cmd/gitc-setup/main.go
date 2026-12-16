@@ -3,6 +3,8 @@ package main
 
 import (
 	"bufio"
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"flag"
@@ -39,7 +41,7 @@ func main() {
 		if len(embeddedPayload) == 0 {
 			fatal(i18n.S("当前安装器没有内置二进制", "this installer has no embedded payload"))
 		}
-		if err := os.WriteFile(*extract, embeddedPayload, 0o755); err != nil {
+		if err := extractPayload(embeddedPayload, *extract); err != nil {
 			fatal(err.Error())
 		}
 		return
@@ -70,7 +72,7 @@ func main() {
 
 	if len(embeddedPayload) > 0 {
 		say(i18n.S("使用内置安装包", "using embedded package"))
-		if err := os.WriteFile(tmpFile, embeddedPayload, 0o755); err != nil {
+		if err := extractPayload(embeddedPayload, tmpFile); err != nil {
 			fatal(err.Error())
 		}
 	} else {
@@ -229,6 +231,24 @@ func verifySHA(sumsPath, asset, file string) error {
 		return fmt.Errorf("SHA256 校验失败: want %s, got %s", expected, actual)
 	}
 	return nil
+}
+
+// extractPayload 把内嵌的 gzip 压缩 gitc 二进制解压写入 dst。
+func extractPayload(data []byte, dst string) error {
+	zr, err := gzip.NewReader(bytes.NewReader(data))
+	if err != nil {
+		return fmt.Errorf("内置安装包损坏: %w", err)
+	}
+	defer zr.Close()
+	f, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(f, zr); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
 
 func copyFile(src, dst string) error {

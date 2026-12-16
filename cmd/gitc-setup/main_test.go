@@ -1,6 +1,8 @@
 package main
 
 import (
+	"bytes"
+	"compress/gzip"
 	"crypto/sha256"
 	"encoding/hex"
 	"os"
@@ -32,5 +34,32 @@ func TestVerifySHA(t *testing.T) {
 	}
 	if err := verifySHA(sums, "gitc-windows-arm64.exe", file); err == nil {
 		t.Fatal("缺少资产应报错")
+	}
+}
+
+// TestExtractPayload 内置 gzip 压缩的 gitc 二进制应能正确解压还原。
+func TestExtractPayload(t *testing.T) {
+	orig := []byte("fake gitc binary payload for test")
+	var buf bytes.Buffer
+	zw := gzip.NewWriter(&buf)
+	if _, err := zw.Write(orig); err != nil {
+		t.Fatal(err)
+	}
+	if err := zw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	dst := filepath.Join(t.TempDir(), "gitc.exe")
+	if err := extractPayload(buf.Bytes(), dst); err != nil {
+		t.Fatalf("extractPayload: %v", err)
+	}
+	got, err := os.ReadFile(dst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Equal(got, orig) {
+		t.Fatalf("解压内容不一致: got %q want %q", got, orig)
+	}
+	if err := extractPayload([]byte("not gzip"), dst); err == nil {
+		t.Fatal("非法压缩数据应报错")
 	}
 }

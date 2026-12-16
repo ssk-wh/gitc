@@ -12,7 +12,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/mattn/go-runewidth"
+	"github.com/clipperhouse/displaywidth"
 
 	"github.com/ssk-wh/gitc/internal/git"
 	"github.com/ssk-wh/gitc/internal/graph"
@@ -267,8 +267,8 @@ func (a *App) dividerHighlight(body string, div int, dragging bool) string {
 // replaceColumn 用纯文本层替换某一显示列。
 func replaceColumn(line string, col int, seg string, width int) string {
 	plain := ansi.Strip(line)
-	left := runewidth.Truncate(plain, col, "")
-	left += strings.Repeat(" ", maxInt(0, col-runewidth.StringWidth(left)))
+	left := ansi.Truncate(plain, col, "")
+	left += strings.Repeat(" ", maxInt(0, col-strWidth(left)))
 	tail, _ := stripColumnPrefix(plain, col+1)
 	return padRight(truncate(left+seg+tail, width), width)
 }
@@ -279,8 +279,8 @@ func replaceRowSegment(lines []string, row, x0, w int, seg string, width int) []
 		return lines
 	}
 	plain := ansi.Strip(lines[row])
-	left := runewidth.Truncate(plain, x0, "")
-	left += strings.Repeat(" ", maxInt(0, x0-runewidth.StringWidth(left)))
+	left := ansi.Truncate(plain, x0, "")
+	left += strings.Repeat(" ", maxInt(0, x0-strWidth(left)))
 	tail, _ := stripColumnPrefix(plain, x0+w)
 	lines[row] = padRight(truncate(left+seg+tail, width), width)
 	return lines
@@ -2261,7 +2261,7 @@ func wrapText(s string, w int) string {
 				}
 				continue
 			}
-			rw := runewidth.RuneWidth(r)
+			rw := displaywidth.Rune(r)
 			if width+rw > w {
 				out = append(out, line)
 				line = ""
@@ -2282,7 +2282,7 @@ func stripColumnPrefix(s string, cols int) (string, int) {
 		if removed >= cols {
 			return s[i:], removed
 		}
-		rw := runewidth.RuneWidth(r)
+		rw := displaywidth.Rune(r)
 		if removed+rw > cols {
 			// 宽字符跨越边界：整体丢弃，多删的列由调用方补空格
 			return s[i+len(string(r)):], removed + rw
