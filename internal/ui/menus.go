@@ -1006,12 +1006,21 @@ func (a *App) openWorktreeMenu(projectPath string, wt git.Worktree) {
 			}},
 		)
 	}
-	if !wt.Main && wt.Path != a.currentPath && !invalid {
+	// 当前打开的 worktree 也提供移除入口：确认后先切回父项目主路径再执行删除。
+	if !wt.Main && !invalid {
 		path := wt.Path
+		isCurrent := path == a.currentPath
 		choices = append(choices, choice{submenu: true, label: i18n.S("移除 worktree（危险）", "remove worktree (dangerous)"), action: func(a *App) tea.Cmd {
+			desc := i18n.S("会删除该工作树目录及其中未提交改动。", "Deletes the worktree directory and its uncommitted changes.")
+			if isCurrent {
+				desc = i18n.S("当前正打开该 worktree，移除后会切换到主项目。会删除该工作树目录及其中未提交改动。",
+					"You are viewing this worktree; it will switch back to the main project. The worktree directory and its uncommitted changes will be deleted.")
+			}
 			a.confirm(i18n.S("移除 worktree "+filepath.Base(path), "remove worktree "+filepath.Base(path)),
-				i18n.S("会删除该工作树目录及其中未提交改动。", "Deletes the worktree directory and its uncommitted changes."),
+				desc,
 				"git worktree remove --force "+path, true, func(a *App) tea.Cmd {
+					a.pendingRemoveWorktreePath = path
+					a.pendingRemoveWorktreeProject = projectPath
 					return a.runOp("remove worktree "+filepath.Base(path), func(ctx context.Context) (string, error) {
 						baseSvc, err := a.openRepo(projectPath)
 						if err != nil {

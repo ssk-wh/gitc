@@ -3041,7 +3041,7 @@ func TestSwitchToWorktree(t *testing.T) {
 	}
 }
 
-// TestWorktreeMenu 主 worktree 不能移除，子 worktree 提供切换/移除。
+// TestWorktreeMenu 主 worktree 不能移除，子 worktree（含当前打开的）均提供切换/移除。
 func TestWorktreeMenu(t *testing.T) {
 	a, _ := newFakeApp(t)
 	root, wt := t.TempDir(), t.TempDir()
@@ -3064,6 +3064,48 @@ func TestWorktreeMenu(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("子 worktree 缺少移除项: %+v", a.modal.choices)
+	}
+
+	// 当前正打开的 worktree 也必须提供移除项。
+	a.currentPath = cleanProjectPath(wt)
+	a.openWorktreeMenu(cleanProjectPath(root), git.Worktree{Path: cleanProjectPath(wt)})
+	if _, ok := choiceByLabel(a.modal.choices, "移除 worktree"); !ok {
+		t.Fatalf("当前 worktree 缺少移除项: %+v", a.modal.choices)
+	}
+}
+
+// TestRemoveCurrentWorktreeSwitchesToMain 移除当前打开的 worktree 后应切回父项目。
+func TestRemoveCurrentWorktreeSwitchesToMain(t *testing.T) {
+	a, f := newFakeApp(t)
+	root, wt := t.TempDir(), t.TempDir()
+	rootPath, wtPath := cleanProjectPath(root), cleanProjectPath(wt)
+	f.root = rootPath
+	a.openRepo = func(string) (git.Service, error) { return f, nil }
+	a.SetProjects([]string{root}, root)
+	a.currentPath = wtPath
+	a.currentProjectPath = rootPath
+	a.openWorktreeMenu(rootPath, git.Worktree{Path: wtPath, Branch: "wt"})
+	c, ok := choiceByLabel(a.modal.choices, "移除 worktree")
+	if !ok {
+		t.Fatalf("当前 worktree 菜单缺少移除项: %+v", a.modal.choices)
+	}
+	c.action(a)
+	if a.modal == nil || a.modal.kind != modalConfirm {
+		t.Fatalf("移除 worktree 应弹出二次确认: %+v", a.modal)
+	}
+	op := firstOperationCmd(t, a.modal.onConfirm(a))
+	if a.pendingRemoveWorktreePath != wtPath {
+		t.Fatalf("未记录待切换 worktree: %q", a.pendingRemoveWorktreePath)
+	}
+	a.Update(op())
+	if !hasCall(f.calls, "worktree-remove:"+wtPath) {
+		t.Fatalf("未调用 RemoveWorktree: %v", f.calls)
+	}
+	if cleanProjectPath(a.currentPath) != rootPath {
+		t.Fatalf("移除当前 worktree 后应切回主项目: currentPath=%q", a.currentPath)
+	}
+	if a.pendingRemoveWorktreePath != "" {
+		t.Fatalf("待切换状态未清理: %q", a.pendingRemoveWorktreePath)
 	}
 }
 

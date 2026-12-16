@@ -46,6 +46,10 @@ func (f *fakeSvc) PruneWorktrees(context.Context) (string, error) {
 	return f.record("worktree-prune")
 }
 
+func (f *fakeSvc) RemoveWorktree(ctx context.Context, path string, force bool) (string, error) {
+	return f.record("worktree-remove:" + path)
+}
+
 func (f *fakeSvc) Worktrees(context.Context) ([]git.Worktree, error) {
 	return nil, nil
 }
