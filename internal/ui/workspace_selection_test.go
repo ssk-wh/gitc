@@ -196,6 +196,74 @@ func TestWorkspaceSelectionRestoreMainWorktreeOfOtherProject(t *testing.T) {
 	}
 }
 
+// TestHoverAfterStartupKeepsRestoredSelection 启动恢复后鼠标停在项目区首行，
+// 不得把恢复的选中行改回首行（悬停只做视觉高亮）。
+func TestHoverAfterStartupKeepsRestoredSelection(t *testing.T) {
+	isolateConfig(t)
+	base := t.TempDir()
+	dirA := filepath.Join(base, "projA")
+	dirB := filepath.Join(base, "projB")
+	dirWt := filepath.Join(base, "projB-track")
+	for _, d := range []string{dirA, dirB, dirWt} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workspace.Write(dirA, workspace.File{
+		Version:      1,
+		Projects:     []string{dirA, dirB},
+		LastProject:  cleanProjectPath(dirB),
+		LastWorktree: cleanProjectPath(dirB),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := newStartupApp(t, dirA, selectionRefs())
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	a.Update(worktreesMsg{gen: a.worktreesGen, list: map[string][]git.Worktree{
+		cleanProjectPath(dirA): {{Path: cleanProjectPath(dirA), Branch: "main", Main: true}},
+		cleanProjectPath(dirB): {
+			{Path: cleanProjectPath(dirB), Branch: "main", Main: true},
+			{Path: cleanProjectPath(dirWt), Branch: "track"},
+		},
+	}})
+	want := a.projectSel
+	rows := a.projectRows()
+	if want < 0 || want >= len(rows) || rows[want].worktree == nil {
+		t.Fatalf("启动未恢复到 worktree 行: sel=%d rows=%+v", want, rows)
+	}
+	var projBox paneBox
+	for _, b := range a.paneBoxes() {
+		if b.pane == PaneProjects {
+			projBox = b
+			break
+		}
+	}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: projBox.x + 2, Y: projBox.y + 1})
+	if a.projectSel != want {
+		t.Fatalf("悬停首行改变了启动恢复的选中行: got=%d want=%d", a.projectSel, want)
+	}
+	if a.hoverProject != 0 {
+		t.Fatalf("项目悬停行 = %d，期望 0", a.hoverProject)
+	}
+}
+
+// TestCommitBranchSelectionKeepsSavedWhenEmpty 侧栏重置后 sideSelKey 暂时为空时，
+// 不应清空已保存的分支选中 key（避免切换项目/worktree 丢掉 last_branch）。
+func TestCommitBranchSelectionKeepsSavedWhenEmpty(t *testing.T) {
+	a, _ := newFakeApp(t)
+	a.savedBranchKey = "t:v1.3.7"
+	a.sideSelKey = ""
+	a.commitBranchSelection()
+	if a.savedBranchKey != "t:v1.3.7" {
+		t.Fatalf("空 key 清空了已保存分支: %q", a.savedBranchKey)
+	}
+	a.sideSelKey = "b:dev"
+	a.commitBranchSelection()
+	if a.savedBranchKey != "b:dev" {
+		t.Fatalf("显式分支未保存: %q", a.savedBranchKey)
+	}
+}
+
 // TestWorkspaceSelectionFallbacks 项目/worktree/分支被删除时平滑回退。
 func TestWorkspaceSelectionFallbacks(t *testing.T) {
 	t.Run("项目被删除回退当前项目", func(t *testing.T) {
@@ -362,8 +430,9 @@ func TestWorkspaceRestoreBranchVisible(t *testing.T) {
 	}
 }
 
-// TestHoverDoesNotPollutePersistedSelection 鼠标悬停仍按现有交互移动实时选中，
-// 但不得覆盖持久化的“上次项目/分支”（避免划过高亮污染记忆）。
+// TestHoverDoesNotPollutePersistedSelection 鼠标悬停只做视觉高亮，
+// 不得改变实时选中项，也不得覆盖持久化的“上次项目/分支”
+// （避免启动后鼠标停在列表上或划过高亮覆盖恢复的选中项）。
 func TestHoverDoesNotPollutePersistedSelection(t *testing.T) {
 	isolateConfig(t)
 	base := t.TempDir()
@@ -398,31 +467,39 @@ func TestHoverDoesNotPollutePersistedSelection(t *testing.T) {
 	a.persistWorkspaceSelection()
 	savedBranch := a.savedBranchKey
 
-	// 悬停项目第 2 行：实时选中改变，但持久化仍保留原项目。
+	// 悬停项目第 2 行：只设置悬停高亮，选中项和持久化都保持原项目。
 	projBox := boxes[PaneProjects]
 	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: projBox.x + 2, Y: projBox.y + 1 + 1})
-	if a.projectSel != 1 {
-		t.Fatalf("悬停项目行应实时选中第 2 行: %d", a.projectSel)
+	if a.projectSel != 0 {
+		t.Fatalf("悬停不应改变项目选中行: %d", a.projectSel)
+	}
+	if a.hoverProject != 1 {
+		t.Fatalf("项目悬停行 = %d，期望 1", a.hoverProject)
 	}
 	a.persistWorkspaceSelection()
 	if ws, err := workspace.Load(dirA); err != nil || ws.LastProject != cleanProjectPath(dirA) {
 		t.Fatalf("悬停污染了持久化项目: ws=%+v err=%v", ws, err)
 	}
 
-	// 悬停分支另一项：实时选中改变，但持久化仍保留显式选中的分支。
+	// 悬停分支另一项：选中项和持久化仍保留显式选中的分支。
 	brBox := boxes[PaneBranches]
 	lines := a.sidebarLines()
 	target := -1
+	hoverItem := -1
 	for i, ln := range lines {
 		if ln.itemIdx >= 0 && ln.itemIdx != a.sideSel && ln.itemIdx-a.sideOff >= 0 && ln.itemIdx-a.sideOff < brBox.h-1 {
 			target = i - a.sideOff // 相对 sideOff 的行号
+			hoverItem = ln.itemIdx
 			break
 		}
 	}
 	if target >= 0 {
 		a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: brBox.x + 2, Y: brBox.y + 1 + target})
-		if a.sideSel == 0 {
-			t.Fatal("悬停分支应实时移动选中")
+		if a.sideSel != 0 {
+			t.Fatalf("悬停不应改变分支选中项: %d", a.sideSel)
+		}
+		if a.hoverSide != hoverItem {
+			t.Fatalf("分支悬停项 = %d，期望 %d", a.hoverSide, hoverItem)
 		}
 		a.persistWorkspaceSelection()
 		if ws, err := workspace.Load(dirA); err != nil || ws.LastBranch != savedBranch {

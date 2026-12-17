@@ -569,7 +569,11 @@ func (a *App) viewProjectsPanel(width, height int) string {
 			}
 		}
 		line := marker + cur + padRight(r.label, nameCol) + "  " + r.branch
-		out = append(out, truncate(style.Render(line), width))
+		rendered := truncate(style.Render(line), width)
+		if !selected && i == a.hoverProject {
+			rendered = rowStyled(styleRowHover, rendered, width)
+		}
+		out = append(out, rendered)
 	}
 	for len(out) < height {
 		out = append(out, "")
@@ -637,7 +641,11 @@ func (a *App) viewBranchesPanel(width, height int) string {
 			style = style.Bold(true)
 		}
 		text := truncate(" "+name, width-2)
-		out = append(out, style.Render(marker+" "+text))
+		rendered := style.Render(marker + " " + text)
+		if ln.itemIdx == a.hoverSide && !(ln.itemIdx == a.sideSel && a.pane == PaneBranches) {
+			rendered = rowStyled(styleRowHover, rendered, width)
+		}
+		out = append(out, rendered)
 	}
 	for len(out) < height {
 		out = append(out, "")
