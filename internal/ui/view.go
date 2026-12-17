@@ -488,6 +488,9 @@ func (a *App) viewProjectsPanel(width, height int) string {
 			a.projectOff = a.projectSel - avail + 1
 		}
 	}
+	if maxOff := len(rows) - avail; a.projectOff > maxOff {
+		a.projectOff = maxOff
+	}
 	if a.projectOff < 0 {
 		a.projectOff = 0
 	}
@@ -582,8 +585,11 @@ func (a *App) viewBranchesPanel(width, height int) string {
 	}
 	avail := height - 1
 	lines := a.sidebarLines()
-	if a.sideOff > len(lines) {
-		a.sideOff = len(lines)
+	if maxOff := len(lines) - avail; a.sideOff > maxOff {
+		a.sideOff = maxOff
+	}
+	if a.sideOff < 0 {
+		a.sideOff = 0
 	}
 	out := []string{header}
 	end := a.sideOff + avail

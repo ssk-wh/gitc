@@ -84,6 +84,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		resized := a.width > 0 && (a.width != m.Width || a.height != height)
 		a.width, a.height = m.Width, height
 		a.clampSelection()
+		a.ensureProjectVisible()
 		a.ensureSideVisible()
 		a.ensureFileVisible()
 		a.ensureChangeVisible()
@@ -1037,6 +1038,7 @@ func (a *App) move(delta int) tea.Cmd {
 		a.restoreProjectPending = false
 		a.projectSel += delta
 		a.ensureProjectVisible()
+		a.commitProjectSelection()
 		a.persistWorkspaceSelection()
 		return nil
 	case PaneBranches:
@@ -1169,6 +1171,7 @@ func (a *App) moveToEdge(last bool) tea.Cmd {
 			}
 			a.sideSelKey = a.sideItems[a.sideSel].key
 			a.ensureSideVisible()
+			a.commitBranchSelection()
 			a.persistWorkspaceSelection()
 			return a.selectBranchTip()
 		}
@@ -1769,6 +1772,7 @@ func (a *App) jumpToSection(section string) {
 			a.sideSelKey = it.key
 			a.pane = PaneBranches
 			a.ensureSideVisible()
+			a.commitBranchSelection()
 			a.persistWorkspaceSelection()
 			return
 		}
@@ -2437,12 +2441,14 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 						a.hoverRow = idx
 					}
 				case PaneProjects:
+					// 悬停移动实时选中，但不写入持久化的“上次选中”。
 					idx := a.projectOff + row
 					if rows := a.projectRows(); idx >= 0 && idx < len(rows) && idx != a.projectSel {
 						a.projectSel = idx
 						a.ensureProjectVisible()
 					}
 				case PaneBranches:
+					// 同上：悬停只改变高亮选中项，不持久化，避免鼠标划过覆盖上次点击的分支。
 					idx := a.sideOff + row
 					lines := a.sidebarLines()
 					if idx >= 0 && idx < len(lines) && lines[idx].itemIdx >= 0 {
@@ -2924,6 +2930,7 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 			}
 			return nil, true
 		}
+		a.commitBranchSelection()
 		a.persistWorkspaceSelection()
 		cmd := a.selectBranchTip()
 		if !right && a.isDoubleClick("side:"+a.sideSelKey) {
@@ -2943,6 +2950,7 @@ func (a *App) mouseClick(m tea.MouseMsg, right bool) (tea.Cmd, bool) {
 		a.restoreProjectPending = false
 		a.projectSel = idx
 		a.ensureProjectVisible()
+		a.commitProjectSelection()
 		a.persistWorkspaceSelection()
 		if right {
 			// 菜单统一由外层右键处理，避免重复打开

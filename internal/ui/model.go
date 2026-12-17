@@ -406,6 +406,11 @@ type App struct {
 	restoreProjectPending bool
 	restoreProjectPath    string
 	restoreWorktreePath   string
+	// 启动恢复分支选中项后，首次重建侧栏时将选中项滚入可视区。
+	restoreBranchPending bool
+	// 显式提交的持久化选中项；鼠标悬停只移动实时选中，不污染这两项。
+	savedProjectKey string
+	savedBranchKey  string
 
 	// 移除 worktree 操作完成后，如当前正打开被移除的 worktree 则需要切回项目主路径。
 	pendingRemoveWorktreePath    string
@@ -940,6 +945,7 @@ func (a *App) rememberSelection() {
 
 // rebuildSidebar 重新构建侧栏并保持选中项稳定。
 func (a *App) rebuildSidebar() {
+	defer a.finishSidebarRebuild()
 	key := a.sideSelKey
 	var items []sideItem
 	add := func(it sideItem) { items = append(items, it) }
@@ -1776,6 +1782,9 @@ func (a *App) ensureProjectVisible() {
 	if a.projectSel >= a.projectOff+h {
 		a.projectOff = a.projectSel - h + 1
 	}
+	if maxOff := len(rows) - h; a.projectOff > maxOff {
+		a.projectOff = maxOff
+	}
 	if a.projectOff < 0 {
 		a.projectOff = 0
 	}
@@ -1837,6 +1846,7 @@ func (a *App) moveSidebar(delta int) {
 	}
 	a.sideSelKey = a.sideItems[a.sideSel].key
 	a.ensureSideVisible()
+	a.commitBranchSelection()
 	a.persistWorkspaceSelection()
 }
 
@@ -1877,6 +1887,7 @@ func (a *App) jumpSection(dir int) {
 	}
 	a.sideSelKey = a.sideItems[a.sideSel].key
 	a.ensureSideVisible()
+	a.commitBranchSelection()
 	a.persistWorkspaceSelection()
 }
 
@@ -1933,6 +1944,7 @@ func (a *App) toggleSection(section string) {
 					break
 				}
 			}
+			a.commitBranchSelection()
 			a.persistWorkspaceSelection()
 		}
 	}
@@ -1971,6 +1983,14 @@ func sectionTitle(section string, n int) string {
 	return name
 }
 
+// finishSidebarRebuild 在启动恢复分支选中项后，把选中项滚入可视区一次。
+func (a *App) finishSidebarRebuild() {
+	if a.restoreBranchPending && len(a.sideItems) > 0 {
+		a.ensureSideVisible()
+		a.restoreBranchPending = false
+	}
+}
+
 func (a *App) ensureSideVisible() {
 	lines := a.sidebarLines()
 	if len(lines) == 0 {
@@ -1989,6 +2009,9 @@ func (a *App) ensureSideVisible() {
 	}
 	if target >= a.sideOff+h {
 		a.sideOff = target - h + 1
+	}
+	if maxOff := len(lines) - h; a.sideOff > maxOff {
+		a.sideOff = maxOff
 	}
 	if a.sideOff < 0 {
 		a.sideOff = 0
