@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -228,4 +230,163 @@ func TestWorkspaceSelectionFallbacks(t *testing.T) {
 			t.Fatalf("损坏 workspace 应回退当前项目: projects=%d sel=%d", len(a.projects), a.projectSel)
 		}
 	})
+}
+
+// TestWorkspaceStartupLayoutShowsAllProjects 启动时（尺寸消息到达前）恢复项目选中，
+// 尺寸到达后项目列表必须完整显示，不应因过期的 projectOff 隐藏前面的项目。
+func TestWorkspaceStartupLayoutShowsAllProjects(t *testing.T) {
+	isolateConfig(t)
+	base := t.TempDir()
+	dirs := []string{
+		filepath.Join(base, "ProjA"),
+		filepath.Join(base, "ProjB"),
+		filepath.Join(base, "ProjC"),
+	}
+	for _, d := range dirs {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workspace.Write(dirs[0], workspace.File{
+		Version:     1,
+		Projects:    dirs,
+		LastProject: cleanProjectPath(dirs[1]),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeSvc{root: dirs[0], refs: selectionRefs(), status: git.Status{Branch: "main"}}
+	a := New(f)
+	a.SetConfig(config.File{})
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	rows := a.projectRows()
+	if len(rows) != 3 {
+		t.Fatalf("项目行数 = %d，期望 3", len(rows))
+	}
+	if a.projectSel != 1 {
+		t.Fatalf("启动后项目选中行 = %d，期望 1", a.projectSel)
+	}
+	if a.projectOff != 0 {
+		t.Fatalf("项目列表滚动偏移 = %d，应为 0（全部可见）", a.projectOff)
+	}
+	panel := a.viewProjectsPanel(50, 8)
+	for _, name := range []string{"ProjA", "ProjB", "ProjC"} {
+		if !strings.Contains(panel, name) {
+			t.Fatalf("项目列表缺少 %s（未完整显示）:\n%s", name, panel)
+		}
+	}
+}
+
+// TestWorkspaceRestoreBranchVisible 恢复的分支选中项在列表底部时，首次重建侧栏后应滚入可视区。
+func TestWorkspaceRestoreBranchVisible(t *testing.T) {
+	isolateConfig(t)
+	root := t.TempDir()
+	refs := make([]git.Ref, 0, 25)
+	for i := 0; i < 25; i++ {
+		name := fmt.Sprintf("b%02d", i)
+		refs = append(refs, git.Ref{Name: name, FullName: "refs/heads/" + name, Kind: git.RefLocal, Target: "aaaaaaaaaaaa1111"})
+	}
+	refs[0].Head = true
+	if err := workspace.Write(root, workspace.File{
+		Version:    1,
+		Projects:   []string{root},
+		LastBranch: "b:b24",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeSvc{root: root, refs: refs, status: git.Status{Branch: "b00"}}
+	a := New(f)
+	a.SetConfig(config.File{})
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 24})
+	pump(t, a, a.refreshCmd(false))
+	if a.sideSelKey != "b:b24" {
+		t.Fatalf("恢复的分支 key = %q，期望 b:b24", a.sideSelKey)
+	}
+	lines := a.sidebarLines()
+	idx := -1
+	for i, ln := range lines {
+		if ln.itemIdx == a.sideSel && ln.itemIdx >= 0 {
+			idx = i
+			break
+		}
+	}
+	if idx < 0 {
+		t.Fatalf("未找到选中分支行: key=%q items=%+v", a.sideSelKey, a.sideItems)
+	}
+	h := a.branchViewHeight()
+	if idx < a.sideOff || idx >= a.sideOff+h {
+		t.Fatalf("恢复的选中分支不可见: line=%d off=%d h=%d", idx, a.sideOff, h)
+	}
+	panel := a.viewBranchesPanel(50, h+1)
+	if !strings.Contains(panel, "b24") {
+		t.Fatalf("分支面板未显示恢复的选中项:\n%s", panel)
+	}
+}
+
+// TestHoverDoesNotPollutePersistedSelection 鼠标悬停仍按现有交互移动实时选中，
+// 但不得覆盖持久化的“上次项目/分支”（避免划过高亮污染记忆）。
+func TestHoverDoesNotPollutePersistedSelection(t *testing.T) {
+	isolateConfig(t)
+	base := t.TempDir()
+	dirA, dirB := filepath.Join(base, "A"), filepath.Join(base, "B")
+	for _, d := range []string{dirA, dirB} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workspace.Write(dirA, workspace.File{Version: 1, Projects: []string{dirA, dirB}}); err != nil {
+		t.Fatal(err)
+	}
+	f := &fakeSvc{root: dirA, refs: selectionRefs(), status: git.Status{Branch: "main"}}
+	a := New(f)
+	a.SetConfig(config.File{})
+	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	pump(t, a, a.refreshCmd(false))
+	boxes := map[Pane]paneBox{}
+	for _, b := range a.paneBoxes() {
+		boxes[b.pane] = b
+	}
+
+	// 显式选择项目行 0 与分支 0 并持久化。
+	a.pane = PaneProjects
+	a.projectSel = 0
+	a.commitProjectSelection()
+	a.pane = PaneBranches
+	a.sideOff = 0
+	a.sideSel = 0
+	a.sideSelKey = a.sideItems[0].key
+	a.commitBranchSelection()
+	a.persistWorkspaceSelection()
+	savedBranch := a.savedBranchKey
+
+	// 悬停项目第 2 行：实时选中改变，但持久化仍保留原项目。
+	projBox := boxes[PaneProjects]
+	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: projBox.x + 2, Y: projBox.y + 1 + 1})
+	if a.projectSel != 1 {
+		t.Fatalf("悬停项目行应实时选中第 2 行: %d", a.projectSel)
+	}
+	a.persistWorkspaceSelection()
+	if ws, err := workspace.Load(dirA); err != nil || ws.LastProject != cleanProjectPath(dirA) {
+		t.Fatalf("悬停污染了持久化项目: ws=%+v err=%v", ws, err)
+	}
+
+	// 悬停分支另一项：实时选中改变，但持久化仍保留显式选中的分支。
+	brBox := boxes[PaneBranches]
+	lines := a.sidebarLines()
+	target := -1
+	for i, ln := range lines {
+		if ln.itemIdx >= 0 && ln.itemIdx != a.sideSel && ln.itemIdx-a.sideOff >= 0 && ln.itemIdx-a.sideOff < brBox.h-1 {
+			target = i - a.sideOff // 相对 sideOff 的行号
+			break
+		}
+	}
+	if target >= 0 {
+		a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: brBox.x + 2, Y: brBox.y + 1 + target})
+		if a.sideSel == 0 {
+			t.Fatal("悬停分支应实时移动选中")
+		}
+		a.persistWorkspaceSelection()
+		if ws, err := workspace.Load(dirA); err != nil || ws.LastBranch != savedBranch {
+			t.Fatalf("悬停污染了持久化分支: ws=%+v err=%v saved=%q", ws, err, savedBranch)
+		}
+	}
 }

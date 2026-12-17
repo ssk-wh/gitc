@@ -660,21 +660,39 @@ func (a *App) updateCheckCmd(manual bool) tea.Cmd {
 	}
 }
 
-// workspaceFile 生成当前工作区持久化内容（项目列表 + 项目区/分支区选中状态）。
-func (a *App) workspaceFile() workspace.File {
-	f := workspace.File{Version: 1, Projects: a.ProjectPaths()}
+// commitProjectSelection 把当前项目区选中行记为“显式选择”供持久化。
+func (a *App) commitProjectSelection() {
 	rows := a.projectRows()
 	if a.projectSel >= 0 && a.projectSel < len(rows) {
-		r := rows[a.projectSel]
-		if r.worktree != nil {
-			wt := cleanProjectPath(r.worktree.Path)
-			f.LastProject = wt
-			f.LastWorktree = wt
-		} else {
-			f.LastProject = cleanProjectPath(r.project.Path)
+		a.savedProjectKey = projectRowKey(rows[a.projectSel])
+	}
+}
+
+// commitBranchSelection 把当前分支区选中项记为“显式选择”供持久化。
+func (a *App) commitBranchSelection() {
+	a.savedBranchKey = a.sideSelKey
+}
+
+// workspaceFile 生成当前工作区持久化内容（项目列表 + 项目区/分支区显式选中状态）。
+// 鼠标悬停只改变实时选中，不会写入这里，避免划过列表覆盖上次真正选择。
+func (a *App) workspaceFile() workspace.File {
+	f := workspace.File{Version: 1, Projects: a.ProjectPaths()}
+	key := a.savedProjectKey
+	if key == "" {
+		if i := a.currentProjectRowIndex(); i >= 0 {
+			if rows := a.projectRows(); i < len(rows) {
+				key = projectRowKey(rows[i])
+			}
 		}
 	}
-	f.LastBranch = a.sideSelKey
+	if strings.HasPrefix(key, "w:") {
+		wt := strings.TrimPrefix(key, "w:")
+		f.LastProject = wt
+		f.LastWorktree = wt
+	} else if strings.HasPrefix(key, "p:") {
+		f.LastProject = strings.TrimPrefix(key, "p:")
+	}
+	f.LastBranch = a.savedBranchKey
 	return f
 }
 
@@ -761,6 +779,7 @@ func (a *App) toggleProjectExpanded(path string) {
 		a.projectSel = i
 	}
 	a.ensureProjectVisible()
+	a.commitProjectSelection()
 	a.persistWorkspaceSelection()
 }
 
@@ -782,12 +801,22 @@ func (a *App) loadInitialProjects(c config.File) {
 	if hasWS {
 		a.restoreWorkspaceSelection(ws)
 	}
+	if a.savedProjectKey == "" {
+		a.commitProjectSelection()
+	}
 }
 
 // restoreWorkspaceSelection 应用 .gitc-workspace 中保存的选中状态。
 func (a *App) restoreWorkspaceSelection(ws workspace.File) {
 	if ws.LastBranch != "" {
 		a.sideSelKey = ws.LastBranch
+		a.savedBranchKey = ws.LastBranch
+		a.restoreBranchPending = true
+	}
+	if ws.LastWorktree != "" {
+		a.savedProjectKey = "w:" + cleanProjectPath(ws.LastWorktree)
+	} else if ws.LastProject != "" {
+		a.savedProjectKey = "p:" + cleanProjectPath(ws.LastProject)
 	}
 	if ws.LastProject == "" && ws.LastWorktree == "" {
 		return
@@ -1008,6 +1037,8 @@ func (a *App) switchToWorktree(projectPath, wtPath string) tea.Cmd {
 	fileCmd, restored, reloadLog := a.restoreProjectCache(root)
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree != nil && r.worktree.Path == root })
 	a.ensureProjectVisible()
+	a.commitProjectSelection()
+	a.commitBranchSelection()
 	a.persistWorkspaceSelection()
 	base := a.loadWorktreesCmd()
 	if restored {
@@ -1094,6 +1125,8 @@ func (a *App) switchProject(idx int) tea.Cmd {
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree == nil && r.project.Path == root })
 	a.ensureProjectVisible()
 	a.saveConfig()
+	a.commitProjectSelection()
+	a.commitBranchSelection()
 	a.persistWorkspaceSelection()
 	sessCmd := a.ensureSessionCmd(remoteHostOf(root))
 	if restored {
@@ -1112,6 +1145,8 @@ func (a *App) switchProject(idx int) tea.Cmd {
 	a.rebuildSidebar()
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree == nil && r.project.Path == root })
 	a.ensureProjectVisible()
+	a.commitProjectSelection()
+	a.commitBranchSelection()
 	a.persistWorkspaceSelection()
 	cmds := []tea.Cmd{a.refreshCmd(true), a.reloadLogCmd(), a.loadProjectBranchesCmd(), a.loadWorktreesCmd()}
 	if sessCmd != nil {
@@ -1416,6 +1451,7 @@ func (a *App) removeProject(p projectEntry) tea.Cmd {
 		a.clampProjectSelection(a.projectRows())
 	}
 	a.ensureProjectVisible()
+	a.commitProjectSelection()
 	a.saveConfig()
 	a.saveWorkspaceAll(p.Path)
 	a.rebuildSidebar()
