@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,6 +14,15 @@ import (
 	"github.com/ssk-wh/gitc/internal/git"
 	"github.com/ssk-wh/gitc/internal/workspace"
 )
+
+type worktreeFakeSvc struct {
+	*fakeSvc
+	wts map[string][]git.Worktree
+}
+
+func (f *worktreeFakeSvc) Worktrees(context.Context) ([]git.Worktree, error) {
+	return f.wts[cleanProjectPath(f.root)], nil
+}
 
 func selectionRefs() []git.Ref {
 	return []git.Ref{
@@ -261,6 +271,109 @@ func TestCommitBranchSelectionKeepsSavedWhenEmpty(t *testing.T) {
 	a.commitBranchSelection()
 	if a.savedBranchKey != "b:dev" {
 		t.Fatalf("显式分支未保存: %q", a.savedBranchKey)
+	}
+}
+
+// TestSwitchToWorktreePersistsConfigAndWorkspace 切换到 worktree 后应更新
+// 全局配置的 last_project（记录项目根目录，而非链接 worktree 路径），
+// 并把选中 worktree 写入项目根的 workspace 文件。
+func TestSwitchToWorktreePersistsConfigAndWorkspace(t *testing.T) {
+	isolateConfig(t)
+	base := t.TempDir()
+	proj := filepath.Join(base, "proj")
+	wt := filepath.Join(base, "proj-wt")
+	for _, d := range []string{proj, wt} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workspace.Write(proj, workspace.File{Version: 1, Projects: []string{proj}}); err != nil {
+		t.Fatal(err)
+	}
+	a := newStartupApp(t, proj, selectionRefs())
+	a.openRepo = func(p string) (git.Service, error) {
+		return &fakeSvc{root: p, refs: selectionRefs(), status: git.Status{Branch: "main"}}, nil
+	}
+	a.worktrees[cleanProjectPath(proj)] = []git.Worktree{
+		{Path: cleanProjectPath(proj), Branch: "main", Main: true},
+		{Path: cleanProjectPath(wt), Branch: "track"},
+	}
+	_ = a.switchToWorktree(cleanProjectPath(proj), cleanProjectPath(wt))
+	if got := config.Load().LastProject; got != cleanProjectPath(proj) {
+		t.Fatalf("切换 worktree 后配置 last_project = %q，期望项目根 %q", got, cleanProjectPath(proj))
+	}
+	ws, err := workspace.Load(proj)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws.LastWorktree != cleanProjectPath(wt) {
+		t.Fatalf("项目根 workspace 未记录选中 worktree: %+v", ws)
+	}
+	if _, err := os.Stat(filepath.Join(wt, workspace.Name)); err == nil {
+		t.Fatalf("不应把 workspace 文件写进链接 worktree 根目录")
+	}
+}
+
+// TestStartupFallbackSwitchesToRestoredWorktree 非仓库目录回退启动时，
+// 若 workspace 记录的上次选中是另一项目的 worktree，启动后应切换当前仓库到该
+// worktree，同时不把 worktree 路径当成新项目导致项目列表重复。
+func TestStartupFallbackSwitchesToRestoredWorktree(t *testing.T) {
+	isolateConfig(t)
+	base := t.TempDir()
+	dirA := filepath.Join(base, "projA")
+	dirB := filepath.Join(base, "projB")
+	wt := filepath.Join(base, "projB-wt")
+	for _, d := range []string{dirA, dirB, wt} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workspace.Write(dirA, workspace.File{
+		Version:      1,
+		Projects:     []string{dirA, dirB},
+		LastProject:  cleanProjectPath(wt),
+		LastWorktree: cleanProjectPath(wt),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	wts := map[string][]git.Worktree{
+		cleanProjectPath(dirA): {{Path: cleanProjectPath(dirA), Branch: "main", Main: true}},
+		cleanProjectPath(dirB): {
+			{Path: cleanProjectPath(dirB), Branch: "main", Main: true},
+			{Path: cleanProjectPath(wt), Branch: "track"},
+		},
+	}
+	f := &fakeSvc{root: dirA, refs: selectionRefs(), status: git.Status{Branch: "main"}}
+	a := New(f)
+	a.SetStartupFallback(true)
+	a.openRepo = func(p string) (git.Service, error) {
+		return &worktreeFakeSvc{
+			fakeSvc: &fakeSvc{root: p, refs: selectionRefs(), status: git.Status{Branch: "track"}},
+			wts:     wts,
+		}, nil
+	}
+	a.SetConfig(config.File{})
+	var cmd tea.Cmd
+	_, cmd = a.Update(worktreesMsg{gen: a.worktreesGen, list: map[string][]git.Worktree{
+		cleanProjectPath(dirA): {{Path: cleanProjectPath(dirA), Branch: "main", Main: true}},
+		cleanProjectPath(dirB): {
+			{Path: cleanProjectPath(dirB), Branch: "main", Main: true},
+			{Path: cleanProjectPath(wt), Branch: "track"},
+		},
+	}})
+	pump(t, a, cmd)
+	if a.currentPath != cleanProjectPath(wt) {
+		t.Fatalf("回退启动后当前仓库 = %q，期望切换到 worktree %q", a.currentPath, cleanProjectPath(wt))
+	}
+	if len(a.projects) != 2 {
+		t.Fatalf("项目列表不应把 worktree 当新项目: %+v", a.ProjectPaths())
+	}
+	if got := config.Load().LastProject; got != cleanProjectPath(dirB) {
+		t.Fatalf("配置 last_project = %q，期望项目根 %q", got, cleanProjectPath(dirB))
+	}
+	rows := a.projectRows()
+	if a.projectSel < 0 || a.projectSel >= len(rows) || rows[a.projectSel].worktree == nil || cleanProjectPath(rows[a.projectSel].worktree.Path) != cleanProjectPath(wt) {
+		t.Fatalf("选中行未恢复到目标 worktree: sel=%d rows=%+v", a.projectSel, rows)
 	}
 }
 

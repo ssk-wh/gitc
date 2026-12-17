@@ -99,7 +99,7 @@ func main() {
 
 	// -C 支持本地路径和 ssh 规范（user@host:/path）。
 	// 未显式指定 -C 且当前目录不是仓库时，回退到上次使用的项目。
-	repo, err := openStartupRepo(*dir, *check, userCfg.LastProject)
+	repo, fellBack, err := openStartupRepoEx(*dir, *check, userCfg.LastProject)
 	if err != nil {
 		// 只有真正的“不是 git 仓库”才进入初始化引导；
 		// 版本过低、缺少 git、权限问题等直接展示原因，避免误导。
@@ -136,6 +136,7 @@ func main() {
 
 	ui.SetVersion(version)
 	app := ui.New(repo)
+	app.SetStartupFallback(fellBack)
 	repo.SetCommandHook(app.LogCommand)
 	if *theme != "" {
 		userCfg.Theme = *theme
@@ -170,33 +171,40 @@ func main() {
 //
 // strict 为 true（--check 等非交互场景）时不回退，直接返回非仓库错误。
 func openStartupRepo(dir string, strict bool, last string) (*git.Repo, error) {
+	repo, _, err := openStartupRepoEx(dir, strict, last)
+	return repo, err
+}
+
+// openStartupRepoEx 与 openStartupRepo 相同，额外返回是否经非仓库目录回退打开。
+// 回退启动时 UI 会按 .gitc-workspace 记录的上次选中 worktree 切换当前仓库。
+func openStartupRepoEx(dir string, strict bool, last string) (*git.Repo, bool, error) {
 	repo, err := git.OpenLocation(dir)
 	if err == nil {
-		return repo, nil
+		return repo, false, nil
 	}
 	if !git.IsNotRepoError(err) || strict {
-		return nil, err
+		return nil, false, err
 	}
 	// 目录必须真实存在：显式传入不存在的路径时报错，而不是回退。
 	if !git.IsRemoteSpec(dir) {
 		if fi, statErr := os.Stat(dir); statErr != nil || !fi.IsDir() {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	// 远程项目需要当次输入密码（不落盘），无法静默恢复，仍按首次使用处理。
 	if last == "" || git.IsRemoteSpec(last) {
-		return nil, err
+		return nil, false, err
 	}
 	// 上次项目就是当前目录时不必重复尝试。
 	if absDir, e := filepath.Abs(dir); e == nil {
 		if absLast, e2 := filepath.Abs(last); e2 == nil && absDir == absLast {
-			return nil, err
+			return nil, false, err
 		}
 	}
 	if r2, err2 := git.OpenLocation(last); err2 == nil {
-		return r2, nil
+		return r2, true, nil
 	}
-	return nil, err
+	return nil, false, err
 }
 
 // runOnboarding 在非 Git 仓库目录提供 git init 引导。

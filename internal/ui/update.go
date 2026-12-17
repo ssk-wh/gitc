@@ -448,13 +448,17 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		if !changed {
 			if a.restoreProjectPending {
-				a.applyPendingProjectSelection(true)
+				if cmd := a.finishStartupRestore(); cmd != nil {
+					return a, cmd
+				}
 			}
 			return a, nil
 		}
 		if a.restoreProjectPending {
 			// 启动恢复的 worktree 行需要在 worktree 列表加载后才能定位。
-			a.applyPendingProjectSelection(true)
+			if cmd := a.finishStartupRestore(); cmd != nil {
+				return a, cmd
+			}
 		} else if oldSelKey != "" {
 			// 列表变化导致行下标偏移时，按稳定标识保持当前选中行。
 			if i := a.findProjectRowByKey(oldSelKey); i >= 0 {

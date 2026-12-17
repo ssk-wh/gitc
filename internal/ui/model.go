@@ -414,6 +414,9 @@ type App struct {
 	// 显式提交的持久化选中项；鼠标悬停只移动实时选中，不污染这两项。
 	savedProjectKey string
 	savedBranchKey  string
+	// startupFallback 表示本次启动是当前目录非仓库时回退打开上次项目；
+	// 此时若上次选中了其他 worktree，启动后切换到该 worktree 作为当前仓库。
+	startupFallback bool
 
 	// 移除 worktree 操作完成后，如当前正打开被移除的 worktree 则需要切回项目主路径。
 	pendingRemoveWorktreePath    string

@@ -75,6 +75,20 @@ func TestOpenStartupRepoFallback(t *testing.T) {
 	}
 }
 
+// 非仓库目录回退时应标记 fallback=true，仓库根目录直接打开标记 false。
+func TestOpenStartupRepoExFallbackFlag(t *testing.T) {
+	repo := initRepoDir(t)
+	plain := t.TempDir()
+	r, fb, err := openStartupRepoEx(repo, false, "")
+	if err != nil || fb || !sameFilePath(r.RootPath(), repo) {
+		t.Fatalf("仓库根直接打开异常: root=%v fb=%v err=%v", r, fb, err)
+	}
+	r, fb, err = openStartupRepoEx(plain, false, repo)
+	if err != nil || !fb || !sameFilePath(r.RootPath(), repo) {
+		t.Fatalf("非仓库回退异常: root=%v fb=%v err=%v", r, fb, err)
+	}
+}
+
 // 子目录属于父级仓库时，git.Open 必须拒绝（不向上发现）。
 func TestOpenRejectsParentRepo(t *testing.T) {
 	repo := initRepoDir(t)

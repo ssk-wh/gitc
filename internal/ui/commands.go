@@ -897,6 +897,33 @@ func (a *App) applyPendingProjectSelection(final bool) bool {
 	return true
 }
 
+// finishStartupRestore 完成启动恢复：应用待恢复的项目/worktree 选中行。
+// 若本次是从非仓库目录回退启动，且上次选中的是其他 worktree，则把当前仓库
+// 上下文切到该 worktree（只切当前仓库，不把 worktree 当作新项目加入列表）。
+func (a *App) finishStartupRestore() tea.Cmd {
+	if !a.restoreProjectPending {
+		return nil
+	}
+	a.applyPendingProjectSelection(true)
+	if !a.startupFallback {
+		return nil
+	}
+	a.startupFallback = false
+	rows := a.projectRows()
+	if a.projectSel < 0 || a.projectSel >= len(rows) {
+		return nil
+	}
+	r := rows[a.projectSel]
+	if r.worktree == nil {
+		return nil
+	}
+	wt := cleanProjectPath(r.worktree.Path)
+	if wt == "" || wt == cleanProjectPath(a.currentPath) {
+		return nil
+	}
+	return a.switchToWorktree(r.project.Path, wt)
+}
+
 // resolveWorkspacePaths 把 workspace 中的相对路径按仓库根目录解析。
 func (a *App) resolveWorkspacePaths(root string, paths []string) []string {
 	out := make([]string, 0, len(paths))
@@ -1037,6 +1064,8 @@ func (a *App) switchToWorktree(projectPath, wtPath string) tea.Cmd {
 	a.currentProjectPath = cleanProjectPath(projectPath)
 	a.restoreProjectPending = false
 	a.resetForProject()
+	// 记录最近打开的项目/worktree（非仓库目录启动时按它恢复当前仓库）。
+	a.saveConfig()
 	fileCmd, restored, reloadLog := a.restoreProjectCache(root)
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree != nil && r.worktree.Path == root })
 	a.ensureProjectVisible()

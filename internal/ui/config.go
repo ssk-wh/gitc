@@ -8,6 +8,11 @@ import (
 	"github.com/ssk-wh/gitc/internal/config"
 )
 
+// SetStartupFallback 标记本次启动是否因当前目录不是仓库而回退到上次项目。
+func (a *App) SetStartupFallback(v bool) {
+	a.startupFallback = v
+}
+
 // SetConfig 应用用户配置（主题与布局）。
 func (a *App) SetConfig(c config.File) {
 	a.cfg = c
@@ -43,7 +48,11 @@ func (a *App) saveConfig() {
 	// 项目列表由各仓库的 .gitc-workspace 管理，不写入全局配置，避免跨仓库污染；
 	// 只记录最近使用的项目，供下次在非仓库目录启动时恢复。
 	a.cfg.Projects = nil
-	if a.currentPath != "" {
+	// 记录项目根目录（workspace 文件所在处），而非链接 worktree 路径；
+	// 具体停在哪个 worktree 由 .gitc-workspace 的 last_worktree 记录。
+	if a.currentProjectPath != "" {
+		a.cfg.LastProject = a.currentProjectPath
+	} else if a.currentPath != "" {
 		a.cfg.LastProject = a.currentPath
 	}
 	_ = config.Save(a.cfg)
