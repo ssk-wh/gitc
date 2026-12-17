@@ -156,6 +156,46 @@ func TestWorkspaceSelectionRestoreWorktreeRow(t *testing.T) {
 	}
 }
 
+// TestWorkspaceSelectionRestoreMainWorktreeOfOtherProject 当前打开第一个项目时，
+// 仍应恢复上次选中的另一个项目的 main worktree 行（多项目 + 多 worktree 展开场景）。
+func TestWorkspaceSelectionRestoreMainWorktreeOfOtherProject(t *testing.T) {
+	isolateConfig(t)
+	base := t.TempDir()
+	dirA := filepath.Join(base, "projA")
+	dirB := filepath.Join(base, "projB")
+	dirWt := filepath.Join(base, "projB-track")
+	dirC := filepath.Join(base, "projC")
+	for _, d := range []string{dirA, dirB, dirC, dirWt} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workspace.Write(dirA, workspace.File{
+		Version:      1,
+		Projects:     []string{dirA, dirB, dirC},
+		LastProject:  cleanProjectPath(dirB),
+		LastWorktree: cleanProjectPath(dirB),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	a := newStartupApp(t, dirA, selectionRefs())
+	a.Update(worktreesMsg{gen: a.worktreesGen, list: map[string][]git.Worktree{
+		cleanProjectPath(dirA): {{Path: cleanProjectPath(dirA), Branch: "main", Main: true}},
+		cleanProjectPath(dirB): {
+			{Path: cleanProjectPath(dirB), Branch: "main", Main: true},
+			{Path: cleanProjectPath(dirWt), Branch: "track"},
+		},
+		cleanProjectPath(dirC): {{Path: cleanProjectPath(dirC), Branch: "main", Main: true}},
+	}})
+	rows := a.projectRows()
+	if a.projectSel < 0 || a.projectSel >= len(rows) {
+		t.Fatalf("项目选中行越界: %d/%d", a.projectSel, len(rows))
+	}
+	if rows[a.projectSel].worktree == nil || cleanProjectPath(rows[a.projectSel].worktree.Path) != cleanProjectPath(dirB) {
+		t.Fatalf("未恢复 projB main worktree 行选中: sel=%d rows=%+v", a.projectSel, rows)
+	}
+}
+
 // TestWorkspaceSelectionFallbacks 项目/worktree/分支被删除时平滑回退。
 func TestWorkspaceSelectionFallbacks(t *testing.T) {
 	t.Run("项目被删除回退当前项目", func(t *testing.T) {
