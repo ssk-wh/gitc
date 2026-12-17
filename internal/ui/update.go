@@ -2431,8 +2431,10 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 			default:
 				a.hoverDiv = 0
 			}
-			// 列表 hover：提交列表只做视觉高亮，不改变当前选中。
+			// 列表 hover：只做视觉高亮，不改变当前选中，避免鼠标划过覆盖上次选择/启动恢复的选中项。
 			a.hoverRow = -1
+			a.hoverProject = -1
+			a.hoverSide = -1
 			if p, row, ok := a.hitTest(m.X, m.Y); ok && row >= 0 {
 				switch p {
 				case PaneCommits:
@@ -2441,21 +2443,15 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 						a.hoverRow = idx
 					}
 				case PaneProjects:
-					// 悬停移动实时选中，但不写入持久化的“上次选中”。
 					idx := a.projectOff + row
-					if rows := a.projectRows(); idx >= 0 && idx < len(rows) && idx != a.projectSel {
-						a.projectSel = idx
-						a.ensureProjectVisible()
+					if rows := a.projectRows(); idx >= 0 && idx < len(rows) {
+						a.hoverProject = idx
 					}
 				case PaneBranches:
-					// 同上：悬停只改变高亮选中项，不持久化，避免鼠标划过覆盖上次点击的分支。
 					idx := a.sideOff + row
 					lines := a.sidebarLines()
 					if idx >= 0 && idx < len(lines) && lines[idx].itemIdx >= 0 {
-						if it := a.sideItems[lines[idx].itemIdx]; it.key != a.sideSelKey {
-							a.sideSel = lines[idx].itemIdx
-							a.sideSelKey = it.key
-						}
+						a.hoverSide = lines[idx].itemIdx
 					}
 				case PaneFiles:
 					idx := a.fileOff + row

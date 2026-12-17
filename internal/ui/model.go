@@ -257,6 +257,9 @@ type App struct {
 	graphSel int
 	graphOff int
 	hoverRow int // 提交列表鼠标悬停行；-1 表示无
+	// 项目区/分支区悬停位置只做视觉高亮，不改变选中项，避免鼠标划过覆盖上次选择。
+	hoverProject int // 项目区悬停行下标；-1 表示无
+	hoverSide    int // 分支区悬停条目下标；-1 表示无
 
 	sideSel    int
 	sideOff    int
@@ -688,6 +691,8 @@ func New(svc git.Service) *App {
 		branchColor:      map[string]int{},
 		commitAnchor:     -1,
 		hoverRow:         -1,
+		hoverProject:     -1,
+		hoverSide:        -1,
 		projectBranch:    map[string]string{},
 		projectCache:     map[string]*projectCache{},
 		worktrees:        map[string][]git.Worktree{},

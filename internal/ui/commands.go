@@ -669,8 +669,11 @@ func (a *App) commitProjectSelection() {
 }
 
 // commitBranchSelection 把当前分支区选中项记为“显式选择”供持久化。
+// 切换项目重置侧栏时 sideSelKey 可能暂时为空，此时保留上次保存的分支选中项。
 func (a *App) commitBranchSelection() {
-	a.savedBranchKey = a.sideSelKey
+	if a.sideSelKey != "" {
+		a.savedBranchKey = a.sideSelKey
+	}
 }
 
 // workspaceFile 生成当前工作区持久化内容（项目列表 + 项目区/分支区显式选中状态）。
