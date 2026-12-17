@@ -63,11 +63,12 @@ func Write(root string, f File) error {
 	return nil
 }
 
-// excludeWorkspace 把 workspace 文件名写入 .git/info/exclude，避免它出现在 git status 中。
+// excludeWorkspace 把 workspace 文件名写入仓库公共 .git/info/exclude，避免它出现在 git status 中。
+// 链接 worktree 的 .git 是文件（gitdir: ...），需要沿 commondir 找到主仓库的公共 git 目录。
 func excludeWorkspace(root string) {
-	gitDir := filepath.Join(root, ".git")
-	if st, err := os.Stat(gitDir); err != nil || !st.IsDir() {
-		return // worktree 的 .git 是文件，跳过
+	gitDir := resolveCommonGitDir(root)
+	if gitDir == "" {
+		return
 	}
 	infoDir := filepath.Join(gitDir, "info")
 	if err := os.MkdirAll(infoDir, 0o755); err != nil {
@@ -83,4 +84,43 @@ func excludeWorkspace(root string) {
 	}
 	defer f.Close()
 	_, _ = f.WriteString("\n# gitc workspace\n/" + Name + "\n")
+}
+
+// resolveCommonGitDir 返回 root 所属仓库的公共 git 目录；
+// 普通仓库为 .git 目录，链接 worktree 解析 .git 文件的 gitdir 与 commondir。
+func resolveCommonGitDir(root string) string {
+	gitPath := filepath.Join(root, ".git")
+	st, err := os.Stat(gitPath)
+	if err != nil {
+		return ""
+	}
+	if st.IsDir() {
+		return gitPath
+	}
+	data, err := os.ReadFile(gitPath)
+	if err != nil {
+		return ""
+	}
+	line := strings.TrimSpace(string(data))
+	if !strings.HasPrefix(line, "gitdir:") {
+		return ""
+	}
+	gd := strings.TrimSpace(strings.TrimPrefix(line, "gitdir:"))
+	if gd == "" {
+		return ""
+	}
+	if !filepath.IsAbs(gd) {
+		gd = filepath.Join(root, gd)
+	}
+	gd = filepath.Clean(gd)
+	if cb, err := os.ReadFile(filepath.Join(gd, "commondir")); err == nil {
+		cd := strings.TrimSpace(string(cb))
+		if cd != "" {
+			if !filepath.IsAbs(cd) {
+				cd = filepath.Join(gd, cd)
+			}
+			return filepath.Clean(cd)
+		}
+	}
+	return gd
 }

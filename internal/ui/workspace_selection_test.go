@@ -264,6 +264,46 @@ func TestCommitBranchSelectionKeepsSavedWhenEmpty(t *testing.T) {
 	}
 }
 
+// TestSwitchToWorktreePersistsConfigAndWorkspace 切换到 worktree 后应更新
+// 全局配置的 last_project（非仓库目录启动时据此恢复当前仓库），并把工作区
+// 文件写到 worktree 根目录（链接 worktree 场景）。
+func TestSwitchToWorktreePersistsConfigAndWorkspace(t *testing.T) {
+	isolateConfig(t)
+	base := t.TempDir()
+	proj := filepath.Join(base, "proj")
+	wt := filepath.Join(base, "proj-wt")
+	for _, d := range []string{proj, wt} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := workspace.Write(proj, workspace.File{Version: 1, Projects: []string{proj}}); err != nil {
+		t.Fatal(err)
+	}
+	a := newStartupApp(t, proj, selectionRefs())
+	a.openRepo = func(p string) (git.Service, error) {
+		return &fakeSvc{root: p, refs: selectionRefs(), status: git.Status{Branch: "main"}}, nil
+	}
+	a.worktrees[cleanProjectPath(proj)] = []git.Worktree{
+		{Path: cleanProjectPath(proj), Branch: "main", Main: true},
+		{Path: cleanProjectPath(wt), Branch: "track"},
+	}
+	_ = a.switchToWorktree(cleanProjectPath(proj), cleanProjectPath(wt))
+	if got := config.Load().LastProject; got != cleanProjectPath(wt) {
+		t.Fatalf("切换 worktree 后配置 last_project = %q，期望 %q", got, cleanProjectPath(wt))
+	}
+	ws, err := workspace.Load(wt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ws.LastWorktree != cleanProjectPath(wt) {
+		t.Fatalf("worktree 根目录 workspace 未记录选中 worktree: %+v", ws)
+	}
+	if len(ws.Projects) == 0 || cleanProjectPath(ws.Projects[0]) != cleanProjectPath(proj) {
+		t.Fatalf("worktree 根目录 workspace 项目列表异常: %+v", ws.Projects)
+	}
+}
+
 // TestWorkspaceSelectionFallbacks 项目/worktree/分支被删除时平滑回退。
 func TestWorkspaceSelectionFallbacks(t *testing.T) {
 	t.Run("项目被删除回退当前项目", func(t *testing.T) {

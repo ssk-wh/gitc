@@ -707,6 +707,10 @@ func (a *App) workspaceRoots(extra ...string) []string {
 	for _, p := range a.projects {
 		all = append(all, p.Path)
 	}
+	// 当前打开的是链接 worktree 时也写入其根目录，下一次从非仓库目录启动可直接回到该 worktree。
+	if a.currentPath != "" {
+		all = append(all, a.currentPath)
+	}
 	for _, root := range all {
 		root = cleanProjectPath(root)
 		if root == "" || seen[root] || isRemoteProject(root) {
@@ -1037,6 +1041,8 @@ func (a *App) switchToWorktree(projectPath, wtPath string) tea.Cmd {
 	a.currentProjectPath = cleanProjectPath(projectPath)
 	a.restoreProjectPending = false
 	a.resetForProject()
+	// 记录最近打开的项目/worktree（非仓库目录启动时按它恢复当前仓库）。
+	a.saveConfig()
 	fileCmd, restored, reloadLog := a.restoreProjectCache(root)
 	a.projectSel = a.projectRowIndex(func(r projectRow) bool { return r.worktree != nil && r.worktree.Path == root })
 	a.ensureProjectVisible()

@@ -82,3 +82,37 @@ func TestSaveExcludesWorkspace(t *testing.T) {
 		t.Fatalf("exclude 重复追加: %q", data)
 	}
 }
+
+// TestSaveExcludesWorkspaceLinkedWorktree 链接 worktree 的 .git 是文件，
+// exclude 应写入公共 git 目录（commondir），避免 worktree 内出现未跟踪文件。
+func TestSaveExcludesWorkspaceLinkedWorktree(t *testing.T) {
+	base := t.TempDir()
+	main := filepath.Join(base, "main")
+	wt := filepath.Join(base, "wt")
+	common := filepath.Join(main, ".git")
+	wtGitDir := filepath.Join(common, "worktrees", "wt")
+	for _, d := range []string{filepath.Join(common, "info"), wtGitDir, wt} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(wt, ".git"), []byte("gitdir: "+wtGitDir+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(wtGitDir, "commondir"), []byte("../..\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := Save(wt, []string{"/a"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(wt, Name)); err != nil {
+		t.Fatalf("worktree 内未写入 workspace 文件: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(common, "info", "exclude"))
+	if err != nil {
+		t.Fatalf("公共 exclude 未写入: %v", err)
+	}
+	if !strings.Contains(string(data), "/"+Name) {
+		t.Fatalf("公共 exclude 缺少 workspace 条目: %q", data)
+	}
+}

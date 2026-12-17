@@ -20,6 +20,7 @@ import (
 	"github.com/ssk-wh/gitc/internal/stats"
 	"github.com/ssk-wh/gitc/internal/ui"
 	"github.com/ssk-wh/gitc/internal/update"
+	"github.com/ssk-wh/gitc/internal/workspace"
 )
 
 // version 由 release 构建通过 -ldflags "-X main.version=vX.Y.Z" 注入；
@@ -193,10 +194,43 @@ func openStartupRepo(dir string, strict bool, last string) (*git.Repo, error) {
 			return nil, err
 		}
 	}
-	if r2, err2 := git.OpenLocation(last); err2 == nil {
+	target := resolveFallbackTarget(last)
+	if r2, err2 := git.OpenLocation(target); err2 == nil {
 		return r2, nil
 	}
+	if target != last {
+		if r2, err2 := git.OpenLocation(last); err2 == nil {
+			return r2, nil
+		}
+	}
 	return nil, err
+}
+
+// resolveFallbackTarget 在非仓库目录启动回退到上次项目时，优先使用该项目
+// .gitc-workspace 记录的上次选中项目/worktree（尤其 worktree 行），使启动后
+// 当前仓库就是退出前正在看的项目/worktree；记录缺失或失效时回退到 last。
+func resolveFallbackTarget(last string) string {
+	if last == "" || git.IsRemoteSpec(last) {
+		return last
+	}
+	ws, err := workspace.Load(last)
+	if err != nil {
+		return last
+	}
+	target := strings.TrimSpace(ws.LastWorktree)
+	if target == "" {
+		target = strings.TrimSpace(ws.LastProject)
+	}
+	if target == "" || git.IsRemoteSpec(target) {
+		return last
+	}
+	if abs, e := filepath.Abs(target); e == nil {
+		target = abs
+	}
+	if fi, e := os.Stat(target); e != nil || !fi.IsDir() {
+		return last
+	}
+	return target
 }
 
 // runOnboarding 在非 Git 仓库目录提供 git init 引导。

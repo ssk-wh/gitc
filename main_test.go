@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/ssk-wh/gitc/internal/git"
+	"github.com/ssk-wh/gitc/internal/workspace"
 )
 
 func initRepoDir(t *testing.T) string {
@@ -72,6 +73,46 @@ func TestOpenStartupRepoFallback(t *testing.T) {
 	// 上次项目是远程仓库时需要密码，不能静默恢复，仍按非仓库处理。
 	if _, err := openStartupRepo(plain, false, "pcfan@10.0.0.8:/srv/repo"); !git.IsNotRepoError(err) {
 		t.Fatalf("远程上次项目应返回非仓库错误: %v", err)
+	}
+}
+
+// 非仓库目录回退时，若上次项目的 .gitc-workspace 记录了上次选中的
+// worktree（例如另一个项目的 main worktree），应优先打开该 worktree。
+func TestOpenStartupRepoFallbackUsesWorkspaceWorktree(t *testing.T) {
+	repoA := initRepoDir(t)
+	repoB := initRepoDir(t)
+	plain := t.TempDir()
+	if err := workspace.Write(repoA, workspace.File{
+		Version:      1,
+		Projects:     []string{repoA, repoB},
+		LastProject:  repoB,
+		LastWorktree: repoB,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r, err := openStartupRepo(plain, false, repoA)
+	if err != nil {
+		t.Fatalf("应回退到 workspace 记录的上次 worktree: %v", err)
+	}
+	if !sameFilePath(r.RootPath(), repoB) {
+		t.Fatalf("打开的是 %q，期望 %q", r.RootPath(), repoB)
+	}
+
+	// 记录的 worktree 已失效时回退到 last 项目本身。
+	if err := workspace.Write(repoA, workspace.File{
+		Version:      1,
+		Projects:     []string{repoA, repoB},
+		LastProject:  filepath.Join(plain, "gone"),
+		LastWorktree: filepath.Join(plain, "gone"),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	r, err = openStartupRepo(plain, false, repoA)
+	if err != nil {
+		t.Fatalf("失效 worktree 应回退到 last 项目: %v", err)
+	}
+	if !sameFilePath(r.RootPath(), repoA) {
+		t.Fatalf("打开的是 %q，期望 %q", r.RootPath(), repoA)
 	}
 }
 
