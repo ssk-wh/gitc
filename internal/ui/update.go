@@ -335,7 +335,7 @@ func (a *App) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				removed, project := a.pendingRemoveWorktreePath, a.pendingRemoveWorktreeProject
 				a.pendingRemoveWorktreePath, a.pendingRemoveWorktreeProject = "", ""
 				if cleanProjectPath(a.currentPath) == cleanProjectPath(removed) {
-					a.setToast(i18n.S("已移除当前 worktree，切换回主项目", "removed current worktree; switched back to main project"), false)
+					a.setToast(i18n.S("已删除当前 worktree，切换回主项目", "deleted current worktree; switched back to main project"), false)
 					if idx := a.projectIndex(project); idx >= 0 {
 						if sw := a.switchProject(idx); sw != nil {
 							return a, sw
