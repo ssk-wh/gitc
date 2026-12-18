@@ -142,7 +142,7 @@ jobs:
           # 只上传资产，不修改 Release 正文（正文由 prepare 生成一次）
           gh release upload "$RELEASE_TAG" dist/* --clobber
 
-  packa -m 'Co-Authored-By: deepseek-v4.1-flash <noreply@anthropic.com>'ges:
+  packages:
     needs: build
     # 固定 macOS 15 Arm64 镜像：macos-latest 正迁移到 macOS 26，曾连续排队 15 分钟无 runner 被取消
     runs-on: macos-15
