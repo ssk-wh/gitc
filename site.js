@@ -103,8 +103,8 @@
     const platform = platformById(state.platform);
     const asset = assetFor(release, state.platform);
     const latestAsset = assetFor(latest, state.platform);
-    // GitHub 的 /releases/latest/download/<asset> 即使 API 被限流也能直接下载最新构建。
-    const fallbackLatest = `https://github.com/${REPO}/releases/latest/download/${platform.legacy}`;
+    // API 不可用时不猜资产名（版本化后 fixed 名称可能不存在），直接去 Releases 页。
+    const fallbackLatest = `https://github.com/${REPO}/releases/latest`;
     const latestUrl = latestAsset ? latestAsset.browser_download_url : fallbackLatest;
 
     if (heroDownload) {
