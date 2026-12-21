@@ -31,14 +31,19 @@
     },
   }[lang];
 
+  // 优先提供带版本号的安装包；旧版本未提供安装包时回退到不带版本号的二进制名。
   const platforms = [
-    { id: "windows-amd64", label: "Windows x64", asset: "gitc-windows-amd64.exe" },
-    { id: "windows-arm64", label: "Windows ARM64", asset: "gitc-windows-arm64.exe" },
-    { id: "macos-amd64", label: "macOS Intel", asset: "gitc-darwin-amd64" },
-    { id: "macos-arm64", label: "macOS Apple Silicon", asset: "gitc-darwin-arm64" },
-    { id: "linux-amd64", label: "Linux x64", asset: "gitc-linux-amd64" },
-    { id: "linux-arm64", label: "Linux ARM64", asset: "gitc-linux-arm64" },
+    { id: "windows-amd64", label: "Windows x64", asset: "gitc-%TAG%-windows-amd64.exe", legacy: "gitc-windows-amd64.exe" },
+    { id: "windows-arm64", label: "Windows ARM64", asset: "gitc-%TAG%-windows-arm64.exe", legacy: "gitc-windows-arm64.exe" },
+    { id: "macos-amd64", label: "macOS Intel", asset: "gitc-%TAG%-darwin-amd64.pkg", legacy: "gitc-darwin-amd64" },
+    { id: "macos-arm64", label: "macOS Apple Silicon", asset: "gitc-%TAG%-darwin-arm64.pkg", legacy: "gitc-darwin-arm64" },
+    { id: "linux-amd64", label: "Linux x64", asset: "gitc-%TAG%-linux-amd64.deb", legacy: "gitc-linux-amd64" },
+    { id: "linux-arm64", label: "Linux ARM64", asset: "gitc-%TAG%-linux-arm64.deb", legacy: "gitc-linux-arm64" },
   ];
+
+  function withTag(name, tag) {
+    return tag ? name.replace("%TAG%", tag) : name;
+  }
 
   const state = { releases: [], latest: null, version: "", platform: "linux-amd64", ready: false };
   const $ = (sel) => document.querySelector(sel);
@@ -75,8 +80,16 @@
 
   function assetFor(release, pid) {
     if (!release || !Array.isArray(release.assets)) return null;
-    const want = platformById(pid).asset.toLowerCase();
-    return release.assets.find((a) => (a.name || "").toLowerCase() === want) || null;
+    const p = platformById(pid);
+    const tag = release.tag_name || "";
+    const names = [withTag(p.asset, tag), p.legacy]
+      .filter(Boolean)
+      .map((n) => n.toLowerCase());
+    for (const name of names) {
+      const hit = release.assets.find((a) => (a.name || "").toLowerCase() === name);
+      if (hit) return hit;
+    }
+    return null;
   }
 
   function setLink(el, href) {
@@ -91,7 +104,7 @@
     const asset = assetFor(release, state.platform);
     const latestAsset = assetFor(latest, state.platform);
     // GitHub 的 /releases/latest/download/<asset> 即使 API 被限流也能直接下载最新构建。
-    const fallbackLatest = `https://github.com/${REPO}/releases/latest/download/${platform.asset}`;
+    const fallbackLatest = `https://github.com/${REPO}/releases/latest/download/${platform.legacy}`;
     const latestUrl = latestAsset ? latestAsset.browser_download_url : fallbackLatest;
 
     if (heroDownload) {
