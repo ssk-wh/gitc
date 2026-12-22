@@ -3,9 +3,11 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ssk-wh/gitc/internal/config"
 	"github.com/ssk-wh/gitc/internal/git"
@@ -217,5 +219,37 @@ func TestChoiceMenuSupportsPageUpPageDown(t *testing.T) {
 	a.Update(tea.KeyMsg{Type: tea.KeyPgDown})
 	if a.modal.sel != 24 {
 		t.Fatalf("选择菜单末尾 PageDown 越界: %d", a.modal.sel)
+	}
+}
+
+// TestOverlayBoxWideCharAtBoundaryKeepsRightColumnsAligned 浮层边界切在中文宽字符
+// 中间时，右侧内容必须仍落在原显示列上，不能被整体推右一列。
+func TestOverlayBoxWideCharAtBoundaryKeepsRightColumnsAligned(t *testing.T) {
+	for _, tc := range []struct {
+		name         string
+		base         string
+		x            int
+		box          string
+		wantRight    string
+		wantRightCol int
+	}{
+		// 列：a0 b1 c2 d3 e4 一5-6 二7-8 三9-10 四11-12 五13-14；右边界 10 切在三(9-10)中间。
+		{"右边界落在宽字符中间", "abcde一二三四五", 5, "[BOX]", "四五", 11},
+		// 列：汉0-1(straddle x=1) 字2-3 a4 b5 c6 后7-8 缀9-10；右边界 6 落在 c 后。
+		{"左边界落在宽字符中间", "汉字abc后缀", 1, "[BOX]", "c后缀", 6},
+		// 列：汉0-1(straddle x=1) 字2-3 a4 b5 c6 汉7-8(straddle right=8) 字9-10 尾11-12；box 宽 7。
+		{"左右边界都落在宽字符中间", "汉字abc汉字尾", 1, "1234567", "字尾", 9},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			out := ansi.Strip(overlayBox(tc.base, []string{tc.box}, tc.x, 0, 40))
+			idx := strings.Index(out, tc.wantRight)
+			if idx < 0 {
+				t.Fatalf("右侧内容缺失: out=%q want=%q", out, tc.wantRight)
+			}
+			gotCol := strWidth(out[:idx])
+			if gotCol != tc.wantRightCol {
+				t.Fatalf("右侧起始列 = %d，期望 %d: out=%q", gotCol, tc.wantRightCol, out)
+			}
+		})
 	}
 }

@@ -104,16 +104,30 @@ func (a *App) baseView() string {
 	return b.String()
 }
 
-// splitStyled 把一行按显示列切成左段、右段，并记录右段起始处仍生效的 SGR。
-// 使用 ansi.Cut 按 grapheme/宽字符切分，避免 emoji 组合字符导致列数错位。
+// splitStyled 把一行按显示列切成左段、右段，并返回右段内容在原行中的真实起始列
+// （以及右段开头仍生效的 SGR）。切点落在宽字符中间时 ansi.Cut 会把该宽字符放进右段，
+// 这里改为丢弃这个不完整字符并返回它之后的列，由 overlayBox 用空格补齐占位，
+// 避免右段整体偏移 1 列。
 func splitStyled(s string, left, right int) (string, string, int) {
 	width := ansi.StringWidth(s)
 	before := ansi.Cut(s, 0, left)
-	after := ansi.Cut(s, right, width)
-	if after != "" {
-		after = activeSGR(ansi.Cut(s, 0, right)) + after
+	if right >= width {
+		return before, "", right
 	}
-	return before, after, right
+	startCol := right
+	if ansi.StringWidth(ansi.Cut(s, 0, right)) < right {
+		for c := right + 1; c <= width; c++ {
+			if ansi.StringWidth(ansi.Cut(s, 0, c)) == c {
+				startCol = c
+				break
+			}
+		}
+	}
+	after := ansi.Cut(s, startCol, width)
+	if after != "" {
+		after = activeSGR(ansi.Cut(s, 0, startCol)) + after
+	}
+	return before, after, startCol
 }
 
 // activeSGR 返回字符串末尾仍生效的 SGR 序列。
@@ -170,11 +184,12 @@ func overlayBox(base string, box []string, x, y, width int) string {
 		}
 		// 用浮层自身的显示宽度确定右侧切分点，避免边框错位。
 		boxW := strWidth(bl)
-		left, right, startCol := splitStyled(lines[yy], x, x+boxW)
-		// 宽字符跨越切分列时会被整字丢弃，用空格补齐到精确列。
+		boxRight := x + boxW
+		left, right, startCol := splitStyled(lines[yy], x, boxRight)
+		// 宽字符跨越切分列时会被整字丢弃，用空格补齐到精确列，保证右侧内容列不错位。
 		left = padRight(left, x)
-		if right != "" && startCol < x+boxW {
-			right = strings.Repeat(" ", x+boxW-startCol) + right
+		if right != "" && startCol > boxRight {
+			right = strings.Repeat(" ", startCol-boxRight) + right
 		}
 		// 浮层前先复位底层 SGR，避免未着色的浮层内容继承所在行的颜色。
 		lines[yy] = padRight(truncate(left+string(rune(27))+"[0m"+bl+string(rune(27))+"[0m"+right, width), width)
