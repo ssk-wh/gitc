@@ -158,7 +158,7 @@ func (a *App) choose(title string, choices []choice) {
 	if len(choices) == 0 {
 		return // 没有可用操作时不弹空菜单
 	}
-	a.modal = &modal{kind: modalChoice, title: title, choices: choices}
+	a.modal = &modal{kind: modalChoice, title: title, choices: choices, hover: -1}
 }
 
 // —— 详情加载 ——

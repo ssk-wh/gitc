@@ -298,6 +298,8 @@ func (a *App) modalBoxLines() []string {
 			if i == m.sel {
 				marker = "› "
 				style = styleSel
+			} else if i == m.hover {
+				style = styleRowHover
 			}
 			line := fmt.Sprintf("%s%d. %s", marker, i+1, choiceLabel(c))
 			if c.desc != "" {

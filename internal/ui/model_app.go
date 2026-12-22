@@ -36,9 +36,11 @@ type App struct {
 	graphSel int
 	graphOff int
 	hoverRow int // 提交列表鼠标悬停行；-1 表示无
-	// 项目区/分支区悬停位置只做视觉高亮，不改变选中项，避免鼠标划过覆盖上次选择。
+	// 各列表悬停位置只做视觉高亮，不改变选中项，避免鼠标划过覆盖选中/上次选择。
 	hoverProject int // 项目区悬停行下标；-1 表示无
 	hoverSide    int // 分支区悬停条目下标；-1 表示无
+	hoverFile    int // 文件列悬停行下标；-1 表示无
+	hoverChange  int // 改动区悬停行下标；-1 表示无
 
 	sideSel    int
 	sideOff    int

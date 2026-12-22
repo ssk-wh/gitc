@@ -75,6 +75,8 @@ func (a *App) choiceMenuBox() ([]string, int, int) {
 		inner := " " + padRight(truncate(label, w-2), w-1)
 		if i == m.sel {
 			inner = styleSel.Render(inner)
+		} else if i == m.hover {
+			inner = styleRowHover.Render(inner)
 		} else {
 			inner = rowStyle.Render(inner)
 		}
