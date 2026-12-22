@@ -185,17 +185,34 @@ type projectCache struct {
 	status       git.Status
 	state        git.RepoState
 	stashes      []git.Stash
+	builder      *graph.Builder
 	layout       *graph.Layout
 	commitColor  map[string]int
 	branchColor  map[string]int
 	graphSel     int
 	graphOff     int
+	sideItems    []sideItem
+	sideSel      int
+	sideOff      int
 	sideSelKey   string
 	branchFilter string
 	filterScope  string
 	filterLabel  string
 	truncated    bool
 	logComplete  bool
+	// 文件列与内容区快照：切回项目时直接恢复，避免文件区/内容区重新异步加载闪烁。
+	hasFiles       bool
+	files          []fileEntry
+	filesOwner     string
+	fileSel        int
+	fileOff        int
+	fileExpanded   map[string]bool
+	content        detailModel
+	contentRawDiff string
+	contentHunks   []hunkRange
+	hunkIdx        int
+	commitBody     string
+	commitAuthor   string
 	// 每个项目自己的命令历史（切换项目时保留，切回来恢复）。
 	commands  []commandEntry
 	logs      []string

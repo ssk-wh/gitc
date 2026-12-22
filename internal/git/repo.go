@@ -41,18 +41,32 @@ type Repo struct {
 	// 可选的常驻会话（UI 建立），只读命令优先走会话。
 	remoteSess *RemoteSession
 	// OnCommand 在每次执行 git 子命令时回调（用于 UI 命令历史）。
+	hookMu    sync.RWMutex
 	OnCommand func(string)
 }
 
 // SetCommandHook 设置命令执行回调。
-func (r *Repo) SetCommandHook(fn func(string)) { r.OnCommand = fn }
+func (r *Repo) SetCommandHook(fn func(string)) {
+	r.hookMu.Lock()
+	r.OnCommand = fn
+	r.hookMu.Unlock()
+}
+
+// commandHook 读取当前命令回调；缓存仓库可能被后台命令并发使用。
+func (r *Repo) commandHook() func(string) {
+	r.hookMu.RLock()
+	fn := r.OnCommand
+	r.hookMu.RUnlock()
+	return fn
+}
 
 func (r *Repo) notify(args []string) {
-	if r.OnCommand == nil {
+	fn := r.commandHook()
+	if fn == nil {
 		return
 	}
 	line := "git " + sanitize.Command(args)
-	r.OnCommand(line)
+	fn(line)
 }
 
 // GitError 保留命令与输出，并在展示时脱敏。
@@ -362,8 +376,23 @@ func isUserCommand(args []string) bool {
 	switch sub {
 	case "add", "rm", "mv", "commit", "merge", "rebase", "cherry-pick", "revert",
 		"reset", "checkout", "switch", "branch", "tag", "clean", "restore",
-		"push", "pull", "fetch", "worktree":
+		"push", "pull", "fetch":
 		return true
+	case "worktree":
+		// worktree list 是只读查询（后台定时刷新会调用），不写入命令历史。
+		for i := 0; i < len(args); i++ {
+			if args[i] != "worktree" {
+				continue
+			}
+			for _, a := range args[i+1:] {
+				if strings.HasPrefix(a, "-") {
+					continue
+				}
+				return a != "list"
+			}
+			return false
+		}
+		return false
 	case "stash":
 		// 只记录 stash 的写操作
 		for i := 0; i < len(args); i++ {

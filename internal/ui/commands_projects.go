@@ -58,16 +58,29 @@ func (a *App) switchToWorktree(projectPath, wtPath string) tea.Cmd {
 	a.commitProjectSelection()
 	a.commitBranchSelection()
 	a.persistWorkspaceSelection()
-	base := a.loadWorktreesCmd()
+	var base tea.Cmd
+	if _, ok := a.worktrees[cleanProjectPath(projectPath)]; !ok {
+		base = a.loadWorktreesCmd()
+	}
 	if restored {
 		a.verifyAfterRestore = true
-		cmds := []tea.Cmd{a.refreshCmd(true), fileCmd, base}
+		cmds := []tea.Cmd{a.refreshCmd(false)}
+		if fileCmd != nil {
+			cmds = append(cmds, fileCmd)
+		}
+		if base != nil {
+			cmds = append(cmds, base)
+		}
 		if reloadLog {
 			cmds = append(cmds, a.reloadLogCmdPreserve())
 		}
 		return tea.Batch(cmds...)
 	}
-	return tea.Batch(a.refreshCmd(true), a.reloadLogCmd(), base)
+	cmds := []tea.Cmd{a.refreshCmd(true), a.reloadLogCmd()}
+	if base != nil {
+		cmds = append(cmds, base)
+	}
+	return tea.Batch(cmds...)
 }
 
 // projectRowIndex 返回满足条件的项目树行下标。
@@ -147,10 +160,22 @@ func (a *App) switchProject(idx int) tea.Cmd {
 	a.commitBranchSelection()
 	a.persistWorkspaceSelection()
 	sessCmd := a.ensureSessionCmd(remoteHostOf(root))
+	// worktree 列表仅在尚未加载时补一次；分支列表与 worktree 不在每次切换时全量重扫，
+	// 避免后台同时启动大量 git 子进程造成切换卡顿。
+	var metaCmd tea.Cmd
+	if _, ok := a.worktrees[cleanProjectPath(root)]; !ok {
+		metaCmd = a.loadWorktreesCmd()
+	}
 	if restored {
-		// 先用缓存渲染，由随后的一次刷新校验是否有外部变化。
+		// 先用缓存渲染，由随后的一次完整刷新校验是否有外部变化。
 		a.verifyAfterRestore = true
-		cmds := []tea.Cmd{a.refreshCmd(true), fileCmd, a.loadProjectBranchesCmd(), a.loadWorktreesCmd()}
+		cmds := []tea.Cmd{a.refreshCmd(false)}
+		if fileCmd != nil {
+			cmds = append(cmds, fileCmd)
+		}
+		if metaCmd != nil {
+			cmds = append(cmds, metaCmd)
+		}
 		if reloadLog {
 			cmds = append(cmds, a.reloadLogCmdPreserve())
 		}
@@ -166,7 +191,10 @@ func (a *App) switchProject(idx int) tea.Cmd {
 	a.commitProjectSelection()
 	a.commitBranchSelection()
 	a.persistWorkspaceSelection()
-	cmds := []tea.Cmd{a.refreshCmd(true), a.reloadLogCmd(), a.loadProjectBranchesCmd(), a.loadWorktreesCmd()}
+	cmds := []tea.Cmd{a.refreshCmd(true), a.reloadLogCmd()}
+	if metaCmd != nil {
+		cmds = append(cmds, metaCmd)
+	}
 	if sessCmd != nil {
 		cmds = append(cmds, sessCmd)
 	}

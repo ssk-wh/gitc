@@ -654,3 +654,16 @@ func TestMatchRemoteBranchUsesLongestRemoteName(t *testing.T) {
 		t.Fatalf("match = (%q,%q,%v)", remote, branch, ok)
 	}
 }
+
+// TestWorktreeListNotLoggedAsUserCommand 后台 worktree 列表查询不应写入命令历史。
+func TestWorktreeListNotLoggedAsUserCommand(t *testing.T) {
+	if isUserCommand([]string{"worktree", "list", "--porcelain"}) {
+		t.Fatal("worktree list 不应算作用户写操作")
+	}
+	if !isUserCommand([]string{"worktree", "add", "wt"}) {
+		t.Fatal("worktree add 应记录命令历史")
+	}
+	if !isUserCommand([]string{"worktree", "remove", "wt"}) {
+		t.Fatal("worktree remove 应记录命令历史")
+	}
+}

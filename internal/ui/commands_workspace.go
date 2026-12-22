@@ -343,27 +343,59 @@ func (a *App) saveProjectCache() {
 		}
 		return out
 	}
+	hasFiles := a.filesOwner != "" || len(a.files) > 0 || len(a.content.lines) > 0
 	a.projectCache[a.currentPath] = &projectCache{
-		commits:      append([]git.Commit(nil), commits...),
-		refs:         append([]git.Ref(nil), a.refs...),
-		status:       a.status,
-		state:        a.state,
-		stashes:      append([]git.Stash(nil), a.stashes...),
-		layout:       a.layout,
-		commitColor:  copyMap(a.commitColor),
-		branchColor:  copyMap(a.branchColor),
-		graphSel:     a.graphSel,
-		graphOff:     a.graphOff,
-		sideSelKey:   a.sideSelKey,
-		branchFilter: a.branchFilter,
-		filterScope:  a.branchFilterScope,
-		filterLabel:  a.branchFilterLabel,
-		truncated:    a.truncated,
-		logComplete:  !a.loadingLog && !a.logFailed && !a.truncated && len(a.commits) <= maxCachedCommits,
-		commands:     append([]commandEntry(nil), a.commands...),
-		logs:         append([]string(nil), a.logs...),
-		cmdOffset:    a.cmdOffset,
+		commits:        append([]git.Commit(nil), commits...),
+		refs:           append([]git.Ref(nil), a.refs...),
+		status:         a.status,
+		state:          a.state,
+		stashes:        append([]git.Stash(nil), a.stashes...),
+		builder:        a.builder,
+		layout:         a.layout,
+		commitColor:    copyMap(a.commitColor),
+		branchColor:    copyMap(a.branchColor),
+		graphSel:       a.graphSel,
+		graphOff:       a.graphOff,
+		sideItems:      append(make([]sideItem, 0, len(a.sideItems)), a.sideItems...),
+		sideSel:        a.sideSel,
+		sideOff:        a.sideOff,
+		sideSelKey:     a.sideSelKey,
+		branchFilter:   a.branchFilter,
+		filterScope:    a.branchFilterScope,
+		filterLabel:    a.branchFilterLabel,
+		truncated:      a.truncated,
+		logComplete:    !a.loadingLog && !a.logFailed && !a.truncated && len(a.commits) <= maxCachedCommits,
+		hasFiles:       hasFiles,
+		files:          append(make([]fileEntry, 0, len(a.files)), a.files...),
+		filesOwner:     a.filesOwner,
+		fileSel:        a.fileSel,
+		fileOff:        a.fileOff,
+		fileExpanded:   cloneBoolMap(a.expanded),
+		content:        cloneDetailModel(a.content),
+		contentRawDiff: a.contentRawDiff,
+		contentHunks:   append([]hunkRange(nil), a.contentHunks...),
+		hunkIdx:        a.hunkIdx,
+		commitBody:     a.commitBody,
+		commitAuthor:   a.commitAuthor,
+		commands:       append([]commandEntry(nil), a.commands...),
+		logs:           append([]string(nil), a.logs...),
+		cmdOffset:      a.cmdOffset,
 	}
+}
+
+// cloneBoolMap 复制展开状态映射，避免项目缓存共享可变 map。
+func cloneBoolMap(src map[string]bool) map[string]bool {
+	out := make(map[string]bool, len(src))
+	for k, v := range src {
+		out[k] = v
+	}
+	return out
+}
+
+// cloneDetailModel 复制内容区状态，避免缓存与当前视图共享 lines 切片。
+func cloneDetailModel(d detailModel) detailModel {
+	d.lines = append([]string(nil), d.lines...)
+	return d
 }
 
 // restoreProjectCache 用缓存立即渲染项目，返回需要异步加载的文件命令。
@@ -384,29 +416,74 @@ func (a *App) restoreProjectCache(root string) (tea.Cmd, bool, bool) {
 	a.status = c.status
 	a.state = c.state
 	a.stashes = append([]git.Stash(nil), c.stashes...)
+	if a.currentPath != "" && c.status.Branch != "" {
+		a.projectBranch[a.currentPath] = c.status.Branch
+	}
 	a.commitColor = c.commitColor
 	a.branchColor = c.branchColor
 	a.branchFilter, a.branchFilterScope, a.branchFilterLabel = c.branchFilter, c.filterScope, c.filterLabel
 	a.graphSel, a.graphOff = c.graphSel, c.graphOff
 	a.logFailed = !c.logComplete
 	a.truncated = c.truncated
-	a.builder = graph.NewBuilder()
-	for _, commit := range a.commits {
-		a.builder.Add(graph.Commit{Hash: commit.Hash, Parents: commit.Parents})
+	if c.builder != nil {
+		a.builder = c.builder
+	} else {
+		a.builder = graph.NewBuilder()
+		for _, commit := range a.commits {
+			a.builder.Add(graph.Commit{Hash: commit.Hash, Parents: commit.Parents})
+		}
+		a.builder.SetColorOf(a.commitColor)
 	}
-	a.builder.SetColorOf(a.commitColor)
 	if c.layout != nil {
 		a.layout = c.layout
 	} else {
 		a.layout = a.builder.Layout()
 	}
 	a.sideSelKey = c.sideSelKey
-	a.rebuildSidebar()
+	if c.sideItems != nil {
+		a.sideItems = append(make([]sideItem, 0, len(c.sideItems)), c.sideItems...)
+		a.sideSel, a.sideOff = c.sideSel, c.sideOff
+		if a.sideSel >= len(a.sideItems) {
+			a.sideSel = len(a.sideItems) - 1
+		}
+		if a.sideSel < 0 {
+			a.sideSel = 0
+		}
+		if a.sideSel < len(a.sideItems) {
+			a.sideSelKey = a.sideItems[a.sideSel].key
+		}
+		a.ensureSideVisible()
+	} else {
+		a.rebuildSidebar()
+	}
 	a.clampSelection()
 	a.rebuildChanges()
 	a.invalidateView()
 	var cmd tea.Cmd
-	if a.onDirtyRow() {
+	if c.hasFiles {
+		a.files = append(make([]fileEntry, 0, len(c.files)), c.files...)
+		a.expanded = cloneBoolMap(c.fileExpanded)
+		a.fileTree, a.fileRows = buildFileTree(a.files, a.expanded)
+		a.fileSel, a.fileOff = c.fileSel, c.fileOff
+		a.filesOwner = c.filesOwner
+		a.ensureFileVisible()
+		a.content = cloneDetailModel(c.content)
+		a.contentRawDiff = c.contentRawDiff
+		a.contentHunks = append([]hunkRange(nil), c.contentHunks...)
+		a.hunkIdx = c.hunkIdx
+		a.commitBody, a.commitAuthor = c.commitBody, c.commitAuthor
+		if a.content.loading {
+			if a.onDirtyRow() {
+				cmd = a.loadWorkingFiles()
+			} else if f := a.selectedFile(); f != nil {
+				// filesOwner 已命中缓存，直接重载选中文件内容，避免停在 loading。
+				cmd = a.loadFileContent(*f, false)
+			} else {
+				a.filesOwner = ""
+				cmd = a.loadFilesForSelection()
+			}
+		}
+	} else if a.onDirtyRow() {
 		cmd = a.loadWorkingFiles()
 	} else {
 		cmd = a.loadFilesForSelection()
