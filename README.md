@@ -83,7 +83,7 @@ build/build.ps1     # Windows
 build/build.sh      # macOS / Linux
 ```
 
-构建脚本会在检测到 `upx` 时自动压缩产物（约 3 MB）；未安装 UPX 则跳过压缩。
+本地构建脚本不压缩二进制；GitHub Actions 发布流水线会使用 UPX 压缩发布产物（约 3 MB）。
 
 每次推送 `v*` tag，GitHub Actions 的独立 test job 会先运行 `go vet` / `go test`，再构建 Windows / macOS / Linux（amd64 + arm64）并发布到 Releases。
 

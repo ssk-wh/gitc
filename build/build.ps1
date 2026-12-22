@@ -28,23 +28,7 @@ try {
     $exe = Join-Path $out 'gitc.exe'
     go build -tags nethttpomithttp2 -trimpath -ldflags "-s -w -X main.version=$ver" -o $exe .
     Write-Host "版本: $ver"
-    # 可选：用 UPX 压缩体积（优先 UPX 环境变量，其次 PATH 与常见路径）
-    $upx = $env:UPX
-    if (-not $upx) {
-        $cmd = Get-Command upx -ErrorAction SilentlyContinue
-        if ($cmd) { $upx = $cmd.Source }
-    }
-    if (-not $upx) {
-        foreach ($c in @("$env:ProgramFiles\upx\upx.exe", "D:\tools\upx\upx.exe")) {
-            if (Test-Path $c) { $upx = $c; break }
-        }
-    }
-    if ($upx -and (Test-Path $upx)) {
-        & $upx --best --quiet $exe
-        if ($LASTEXITCODE -ne 0) { throw "UPX 压缩失败 (exit $LASTEXITCODE)" }
-    } else {
-        Write-Host "提示: 未找到 upx，跳过压缩（安装 UPX 后可减至约 3 MB）"
-    }
+    # 本地构建不压缩二进制，UPX 压缩仅在 GitHub Actions 发布流水线中执行
     $size = (Get-Item $exe).Length / 1MB
     Write-Host ("构建完成: {0} ({1:N2} MB)" -f $exe, $size)
 } finally {
