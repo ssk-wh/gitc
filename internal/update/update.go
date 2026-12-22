@@ -111,7 +111,7 @@ func Run(ctx context.Context, opts Options) error {
 
 	tag, err := latestTag(ctx, opts)
 	if err != nil {
-		return err
+		return withMirrorHint(err)
 	}
 	if tag == "" {
 		return errors.New("无法获取最新版本号")
@@ -145,14 +145,16 @@ func Run(ctx context.Context, opts Options) error {
 	tmp.Close()
 	defer os.Remove(tmpName)
 	if err := downloadFile(ctx, opts, url, tmpName); err != nil {
-		if strings.Contains(err.Error(), "HTTP 404") {
+		var hs *httpStatusError
+		if errors.As(err, &hs) && hs.code == http.StatusNotFound {
 			return fmt.Errorf("下载失败: 该版本的安装包可能尚未上传完成（HTTP 404），请稍后重试，或在 https://github.com/%s/releases/tag/%s 查看", opts.Repo, tag)
 		}
-		return fmt.Errorf("下载失败: %w", err)
+		return withMirrorHint(fmt.Errorf("下载失败: %w", err))
 	}
 
 	sumURL := fmt.Sprintf("%s/%s/releases/download/%s/SHA256SUMS", opts.BaseURL, opts.Repo, tag)
 	if err := verifySHA(ctx, opts, sumURL, asset, tmpName); err != nil {
+		// 安装包已下载成功，此后失败与“无法访问 GitHub”无关，不附带镜像提示。
 		return err
 	}
 	fmt.Fprintln(opts.Out, "SHA256 校验通过")

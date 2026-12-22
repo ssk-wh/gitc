@@ -25,7 +25,7 @@ func downloadFile(ctx context.Context, opts Options, url, dst string) error {
 		}
 		if resp.StatusCode != http.StatusOK {
 			resp.Body.Close()
-			last = fmt.Errorf("HTTP %d", resp.StatusCode)
+			last = &httpStatusError{code: resp.StatusCode}
 			continue
 		}
 		f, err := os.Create(dst)
@@ -65,7 +65,7 @@ func fetchBytes(ctx context.Context, opts Options, url string) ([]byte, error) {
 		}
 		if resp.StatusCode != http.StatusOK {
 			resp.Body.Close()
-			last = fmt.Errorf("HTTP %d", resp.StatusCode)
+			last = &httpStatusError{code: resp.StatusCode}
 			continue
 		}
 		data, err := io.ReadAll(io.LimitReader(resp.Body, 200<<20))
@@ -84,7 +84,11 @@ func fetchBytes(ctx context.Context, opts Options, url string) ([]byte, error) {
 func verifySHA(ctx context.Context, opts Options, sumURL, asset, file string) error {
 	data, err := fetchBytes(ctx, opts, sumURL)
 	if err != nil {
-		return fmt.Errorf("下载 SHA256SUMS 失败: %w", err)
+		var hs *httpStatusError
+		if errors.As(err, &hs) && hs.code == http.StatusNotFound {
+			return fmt.Errorf("安装包已下载，但校验文件 SHA256SUMS 尚未就绪（HTTP 404），发布流程可能仍在进行，请稍后重试")
+		}
+		return fmt.Errorf("安装包已下载，但下载校验文件 SHA256SUMS 失败: %w", err)
 	}
 	want := ""
 	for _, line := range strings.Split(string(data), "\n") {

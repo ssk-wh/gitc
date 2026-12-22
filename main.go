@@ -66,7 +66,9 @@ func main() {
 		})
 		if err != nil {
 			fmt.Fprintln(os.Stderr, "gitc:", err)
-			fmt.Fprintln(os.Stderr, update.MirrorHint())
+			if update.ShouldHintMirror(err) {
+				fmt.Fprintln(os.Stderr, update.MirrorHint())
+			}
 			os.Exit(1)
 		}
 		return

@@ -297,3 +297,163 @@ func TestProgressWriterInteractiveSingleLine(t *testing.T) {
 		t.Fatalf("非终端进度应只输出一行: %q", ps)
 	}
 }
+
+// TestRunChecksumMissingDoesNotHintMirror 安装包已下载但 SHA256SUMS 404 时，
+// 提示发布尚未就绪，不应归类为“无法访问 GitHub”。
+func TestRunChecksumMissingDoesNotHintMirror(t *testing.T) {
+	content := []byte("installer-content")
+	tag := "v9.9.9"
+	asset := assetName(runtime.GOOS, runtime.GOARCH, tag)
+	if asset == "" {
+		t.Skip("unsupported test platform")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/ssk-wh/gitc/releases/latest":
+			http.Redirect(w, r, "/ssk-wh/gitc/releases/tag/"+tag, http.StatusFound)
+		case strings.HasSuffix(r.URL.Path, "/"+asset):
+			w.Write(content)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "gitc")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	err := Run(context.Background(), Options{
+		Repo: "ssk-wh/gitc", Current: "v0.1.0", ExePath: exe,
+		BaseURL: srv.URL, APIBase: srv.URL, Client: srv.Client(), Out: &out,
+	})
+	if err == nil {
+		t.Fatal("SHA256SUMS 404 应返回错误")
+	}
+	if ShouldHintMirror(err) {
+		t.Fatalf("校验文件缺失不应提示镜像: %v", err)
+	}
+	for _, want := range []string{"安装包已下载", "SHA256SUMS", "HTTP 404", "稍后重试"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("错误信息缺少 %q: %v", want, err)
+		}
+	}
+	if strings.Contains(err.Error(), "无法访问 GitHub") {
+		t.Fatalf("错误信息不应包含网络不可达提示: %v", err)
+	}
+	if got, _ := os.ReadFile(exe); string(got) != "old" {
+		t.Fatalf("校验失败后不应替换可执行文件: %q", got)
+	}
+}
+
+// TestRunAssetMissingDoesNotHintMirror 安装包本身 404 时提示等待上传，不提示镜像。
+func TestRunAssetMissingDoesNotHintMirror(t *testing.T) {
+	tag := "v9.9.9"
+	asset := assetName(runtime.GOOS, runtime.GOARCH, tag)
+	if asset == "" {
+		t.Skip("unsupported test platform")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/ssk-wh/gitc/releases/latest" {
+			http.Redirect(w, r, "/ssk-wh/gitc/releases/tag/"+tag, http.StatusFound)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+	exe := filepath.Join(t.TempDir(), "gitc")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	err := Run(context.Background(), Options{
+		Repo: "ssk-wh/gitc", Current: "v0.1.0", ExePath: exe,
+		BaseURL: srv.URL, APIBase: srv.URL, Client: srv.Client(), Out: &out,
+	})
+	if err == nil {
+		t.Fatal("安装包 404 应返回错误")
+	}
+	if ShouldHintMirror(err) {
+		t.Fatalf("安装包 404 不应提示镜像: %v", err)
+	}
+	if !strings.Contains(err.Error(), "尚未上传完成") {
+		t.Fatalf("安装包 404 文案异常: %v", err)
+	}
+}
+
+// TestRunNetworkFailureHintsMirror 查询最新版本时网络不可达仍应输出镜像提示。
+func TestRunNetworkFailureHintsMirror(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hj, ok := w.(http.Hijacker); ok {
+			conn, _, _ := hj.Hijack()
+			conn.Close()
+		}
+	}))
+	defer srv.Close()
+	exe := filepath.Join(t.TempDir(), "gitc")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	err := Run(context.Background(), Options{
+		Repo: "ssk-wh/gitc", Current: "v0.1.0", ExePath: exe,
+		BaseURL: srv.URL, APIBase: srv.URL, Client: srv.Client(), Out: &out,
+	})
+	if err == nil {
+		t.Fatal("网络不可达应返回错误")
+	}
+	if !ShouldHintMirror(err) {
+		t.Fatalf("网络不可达应提示镜像: %v", err)
+	}
+}
+
+// TestRunChecksumMismatchDoesNotHintMirror 校验失败属于完整性错误，不提示镜像。
+func TestRunChecksumMismatchDoesNotHintMirror(t *testing.T) {
+	content := []byte("installer-content")
+	tag := "v9.9.9"
+	asset := assetName(runtime.GOOS, runtime.GOARCH, tag)
+	if asset == "" {
+		t.Skip("unsupported test platform")
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/ssk-wh/gitc/releases/latest":
+			http.Redirect(w, r, "/ssk-wh/gitc/releases/tag/"+tag, http.StatusFound)
+		case strings.HasSuffix(r.URL.Path, "/"+asset):
+			w.Write(content)
+		case strings.HasSuffix(r.URL.Path, "/SHA256SUMS"):
+			fmt.Fprintf(w, "%s  %s\n", strings.Repeat("0", 64), asset)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+	exe := filepath.Join(t.TempDir(), "gitc")
+	if runtime.GOOS == "windows" {
+		exe += ".exe"
+	}
+	if err := os.WriteFile(exe, []byte("old"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var out bytes.Buffer
+	err := Run(context.Background(), Options{
+		Repo: "ssk-wh/gitc", Current: "v0.1.0", ExePath: exe,
+		BaseURL: srv.URL, APIBase: srv.URL, Client: srv.Client(), Out: &out,
+	})
+	if err == nil {
+		t.Fatal("校验和不匹配应返回错误")
+	}
+	if ShouldHintMirror(err) {
+		t.Fatalf("校验和不匹配不应提示镜像: %v", err)
+	}
+}
