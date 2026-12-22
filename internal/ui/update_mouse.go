@@ -59,14 +59,59 @@ func (a *App) isDoubleClick(key string) bool {
 	return dbl
 }
 
+// updateListHover 按鼠标坐标更新列表悬停高亮；只做视觉高亮，不改变当前选中，
+// 避免鼠标划过覆盖选中/上次选择。
+func (a *App) updateListHover(m tea.MouseMsg) {
+	a.hoverRow = -1
+	a.hoverProject = -1
+	a.hoverSide = -1
+	a.hoverFile = -1
+	a.hoverChange = -1
+	p, row, ok := a.hitTest(m.X, m.Y)
+	if !ok || row < 0 {
+		return
+	}
+	switch p {
+	case PaneCommits:
+		idx := a.graphOff + row
+		if idx >= 0 && idx < a.totalRows() {
+			a.hoverRow = idx
+		}
+	case PaneProjects:
+		idx := a.projectOff + row
+		if rows := a.projectRows(); idx >= 0 && idx < len(rows) {
+			a.hoverProject = idx
+		}
+	case PaneBranches:
+		idx := a.sideOff + row
+		lines := a.sidebarLines()
+		if idx >= 0 && idx < len(lines) && lines[idx].itemIdx >= 0 {
+			a.hoverSide = lines[idx].itemIdx
+		}
+	case PaneFiles:
+		idx := a.fileOff + row
+		if idx >= 0 && idx < len(a.fileRows) {
+			a.hoverFile = idx
+		}
+	case PaneChanges:
+		idx := a.changeOff + row
+		if idx >= 0 && idx < len(a.changesRows) {
+			a.hoverChange = idx
+		}
+	}
+}
+
 // handleMouse 处理鼠标点击、双击、右键菜单与滚轮。
 func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 	if a.modal != nil {
 		if a.modal.kind == modalChoice {
 			switch {
 			case m.Action == tea.MouseActionMotion:
+				// 悬停只做视觉高亮，不改变键盘/点击选中的菜单项。
 				if idx, ok := a.choiceIndexAt(m.X, m.Y); ok {
-					a.modal.sel = idx
+					a.modal.hover = idx
+				} else {
+					a.modal.hover = -1
 				}
 				return a, nil
 			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft:
@@ -256,42 +301,7 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 			default:
 				a.hoverDiv = 0
 			}
-			// 列表 hover：只做视觉高亮，不改变当前选中，避免鼠标划过覆盖上次选择/启动恢复的选中项。
-			a.hoverRow = -1
-			a.hoverProject = -1
-			a.hoverSide = -1
-			if p, row, ok := a.hitTest(m.X, m.Y); ok && row >= 0 {
-				switch p {
-				case PaneCommits:
-					idx := a.graphOff + row
-					if idx >= 0 && idx < a.totalRows() {
-						a.hoverRow = idx
-					}
-				case PaneProjects:
-					idx := a.projectOff + row
-					if rows := a.projectRows(); idx >= 0 && idx < len(rows) {
-						a.hoverProject = idx
-					}
-				case PaneBranches:
-					idx := a.sideOff + row
-					lines := a.sidebarLines()
-					if idx >= 0 && idx < len(lines) && lines[idx].itemIdx >= 0 {
-						a.hoverSide = lines[idx].itemIdx
-					}
-				case PaneFiles:
-					idx := a.fileOff + row
-					if idx >= 0 && idx < len(a.fileRows) && idx != a.fileSel {
-						a.fileSel = idx
-						a.ensureFileVisible()
-					}
-				case PaneChanges:
-					idx := a.changeOff + row
-					if idx >= 0 && idx < len(a.changesRows) && idx != a.changeSel {
-						a.changeSel = idx
-						a.ensureChangeVisible()
-					}
-				}
-			}
+			a.updateListHover(m)
 			return a, nil
 		case tea.MouseActionRelease:
 			if a.dragMode != 0 {
@@ -343,6 +353,10 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				}
 			}
 		}
+	}
+	if !a.panelLayout().split && m.Action == tea.MouseActionMotion {
+		a.updateListHover(m)
+		return a, nil
 	}
 	switch m.Button {
 	case tea.MouseButtonWheelUp:

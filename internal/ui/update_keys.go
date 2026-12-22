@@ -346,6 +346,10 @@ func (a *App) currentViewHeight() int {
 		return a.fileViewHeight()
 	case PaneContent:
 		return a.contentViewHeight()
+	case PaneInfo:
+		return a.infoViewHeight()
+	case PaneLog:
+		return a.commandViewHeight()
 	}
 	return a.commitViewHeight()
 }

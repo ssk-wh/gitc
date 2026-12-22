@@ -22,7 +22,7 @@ func (a *App) viewChangesPanel(width, height int) string {
 	if height <= 1 {
 		return header
 	}
-	body := treeLines(a.changesRows, a.changesExpanded, a.changeSel, &a.changeOff, width, height-1, a.pane == PaneChanges)
+	body := treeLines(a.changesRows, a.changesExpanded, a.changeSel, a.hoverChange, &a.changeOff, width, height-1, a.pane == PaneChanges)
 	out := append([]string{header}, body...)
 	for len(out) < height {
 		out = append(out, "")
@@ -119,11 +119,11 @@ func (a *App) contentTitle() string {
 
 // fileColumnLines 渲染文件列数据行（树形视图）。
 func (a *App) fileColumnLines(width, height int) []string {
-	return treeLines(a.fileRows, a.expanded, a.fileSel, &a.fileOff, width, height, a.pane == PaneFiles)
+	return treeLines(a.fileRows, a.expanded, a.fileSel, a.hoverFile, &a.fileOff, width, height, a.pane == PaneFiles)
 }
 
 // treeLines 渲染树形文件列表的可见行。
-func treeLines(rows []fileRow, expanded map[string]bool, sel int, off *int, width, height int, focused bool) []string {
+func treeLines(rows []fileRow, expanded map[string]bool, sel, hover int, off *int, width, height int, focused bool) []string {
 	if *off < 0 {
 		*off = 0
 	}
@@ -143,6 +143,8 @@ func treeLines(rows []fileRow, expanded map[string]bool, sel int, off *int, widt
 		row := rows[i]
 		n := row.node
 		marker := " "
+		// 与分支区一致：选中行在聚焦时不叠加悬停背景。
+		hovered := i == hover && !(i == sel && focused)
 		if i == sel {
 			if focused {
 				marker = styleSel.Render("›")
@@ -162,7 +164,11 @@ func treeLines(rows []fileRow, expanded map[string]bool, sel int, off *int, widt
 			if i == sel {
 				style = styleSel
 			}
-			out = append(out, truncate(marker+style.Render(truncate(label, width-2)), width))
+			rendered := truncate(marker+style.Render(truncate(label, width-2)), width)
+			if hovered {
+				rendered = rowStyled(styleRowHover, rendered, width)
+			}
+			out = append(out, rendered)
 			continue
 		}
 		status, staged := nodeStatus(n)
@@ -185,7 +191,11 @@ func treeLines(rows []fileRow, expanded map[string]bool, sel int, off *int, widt
 		line := marker + " " + left
 		line = padRight(line, width-2)
 		line += lipgloss.NewStyle().Foreground(col).Render(truncate(status, 1))
-		out = append(out, truncate(line, width))
+		line = truncate(line, width)
+		if hovered {
+			line = rowStyled(styleRowHover, line, width)
+		}
+		out = append(out, line)
 	}
 	for len(out) < height {
 		out = append(out, "")

@@ -138,6 +138,19 @@ func (a *App) selectBranchTip() tea.Cmd {
 // moveToEdge 跳到当前面板首/尾。
 func (a *App) moveToEdge(last bool) tea.Cmd {
 	switch a.pane {
+	case PaneProjects:
+		rows := a.projectRows()
+		if len(rows) > 0 {
+			a.restoreProjectPending = false
+			if last {
+				a.projectSel = len(rows) - 1
+			} else {
+				a.projectSel = 0
+			}
+			a.ensureProjectVisible()
+			a.commitProjectSelection()
+			a.persistWorkspaceSelection()
+		}
 	case PaneBranches:
 		if len(a.sideItems) > 0 {
 			if last {
@@ -189,6 +202,13 @@ func (a *App) moveToEdge(last bool) tea.Cmd {
 			a.cmdOffset = len(a.commands)
 		}
 		a.clampCmdOffset()
+	case PaneInfo:
+		if last {
+			a.infoOff = a.infoLineCount()
+		} else {
+			a.infoOff = 0
+		}
+		a.clampInfoOffset()
 	default:
 		a.graphSel = a.totalRows() - 1
 		if !last {

@@ -11,6 +11,15 @@ import (
 	"github.com/ssk-wh/gitc/internal/i18n"
 )
 
+// choiceVisibleRows 返回选择菜单在终端内可显示的行数（渲染与 PageUp/PageDown 共用）。
+func (a *App) choiceVisibleRows() int {
+	rows := a.height - 4
+	if rows < 1 {
+		rows = 1
+	}
+	return rows
+}
+
 // choiceMenuBox 手工绘制等宽浮动菜单（保证边框对齐）。
 func (a *App) choiceMenuBox() ([]string, int, int) {
 	m := a.modal
@@ -24,29 +33,26 @@ func (a *App) choiceMenuBox() ([]string, int, int) {
 	if w < 30 {
 		w = 30
 	}
-	cap := a.height - 4
-	if cap < 1 {
-		cap = 1
-	}
+	rows := a.choiceVisibleRows()
 	n := len(m.choices)
 	start := 0
-	if n > cap {
-		start = m.sel - cap/2
+	if n > rows {
+		start = m.sel - rows/2
 		if start < 0 {
 			start = 0
 		}
-		if start+cap > n {
-			start = n - cap
+		if start+rows > n {
+			start = n - rows
 		}
 	}
 	a.modalChoiceStart = start
-	end := start + cap
+	end := start + rows
 	if end > n {
 		end = n
 	}
 	// 标题与分页信息共用可用宽度：先给分页留位置再截断标题，避免撑宽边框。
 	title := m.title
-	if n > cap {
+	if n > rows {
 		page := fmt.Sprintf(" (%d-%d/%d)", start+1, end, n)
 		title = truncate(title, w-4-strWidth(page)) + page
 	} else {
@@ -75,6 +81,8 @@ func (a *App) choiceMenuBox() ([]string, int, int) {
 		inner := " " + padRight(truncate(label, w-2), w-1)
 		if i == m.sel {
 			inner = styleSel.Render(inner)
+		} else if i == m.hover {
+			inner = styleRowHover.Render(inner)
 		} else {
 			inner = rowStyle.Render(inner)
 		}
@@ -82,7 +90,7 @@ func (a *App) choiceMenuBox() ([]string, int, int) {
 		lines = append(lines, row)
 	}
 	// 条目超过可视区时在右边框绘制滚动条
-	if start2, thumb, ok := scrollThumb(start, n, cap, cap); ok {
+	if start2, thumb, ok := scrollThumb(start, n, rows, rows); ok {
 		for i := 0; i < thumb; i++ {
 			idx := 1 + start2 + i
 			if idx > 0 && idx < len(lines) {
