@@ -65,8 +65,11 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 		if a.modal.kind == modalChoice {
 			switch {
 			case m.Action == tea.MouseActionMotion:
+				// 悬停只做视觉高亮，不改变键盘/点击选中的菜单项。
 				if idx, ok := a.choiceIndexAt(m.X, m.Y); ok {
-					a.modal.sel = idx
+					a.modal.hover = idx
+				} else {
+					a.modal.hover = -1
 				}
 				return a, nil
 			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft:
@@ -256,10 +259,12 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 			default:
 				a.hoverDiv = 0
 			}
-			// 列表 hover：只做视觉高亮，不改变当前选中，避免鼠标划过覆盖上次选择/启动恢复的选中项。
+			// 列表 hover：只做视觉高亮，不改变当前选中，避免鼠标划过覆盖选中/上次选择。
 			a.hoverRow = -1
 			a.hoverProject = -1
 			a.hoverSide = -1
+			a.hoverFile = -1
+			a.hoverChange = -1
 			if p, row, ok := a.hitTest(m.X, m.Y); ok && row >= 0 {
 				switch p {
 				case PaneCommits:
@@ -280,15 +285,13 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 					}
 				case PaneFiles:
 					idx := a.fileOff + row
-					if idx >= 0 && idx < len(a.fileRows) && idx != a.fileSel {
-						a.fileSel = idx
-						a.ensureFileVisible()
+					if idx >= 0 && idx < len(a.fileRows) {
+						a.hoverFile = idx
 					}
 				case PaneChanges:
 					idx := a.changeOff + row
-					if idx >= 0 && idx < len(a.changesRows) && idx != a.changeSel {
-						a.changeSel = idx
-						a.ensureChangeVisible()
+					if idx >= 0 && idx < len(a.changesRows) {
+						a.hoverChange = idx
 					}
 				}
 			}

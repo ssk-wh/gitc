@@ -216,6 +216,7 @@ func (a *App) resetForProject() {
 	a.branchFilter, a.branchFilterScope, a.branchFilterLabel = "", "", ""
 	a.clearCommitSelection()
 	a.graphSel, a.graphOff, a.selHash = 0, 0, ""
+	a.hoverRow, a.hoverProject, a.hoverSide, a.hoverFile, a.hoverChange = -1, -1, -1, -1, -1
 	a.sideItems = nil
 	a.sideSel, a.sideOff, a.sideSelKey = 0, 0, ""
 	a.commands = nil
