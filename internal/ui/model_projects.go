@@ -17,8 +17,6 @@ func isRemoteProject(p string) bool { return git.IsRemoteSpec(p) }
 
 // SetProjects 设置项目列表；当前仓库始终包含在列表中。
 func (a *App) SetProjects(paths []string, current string) {
-	a.worktreesGen++
-	a.projectBranchesGen++
 	cur := cleanProjectPath(current)
 	seen := map[string]bool{}
 	var out []projectEntry
@@ -34,13 +32,30 @@ func (a *App) SetProjects(paths []string, current string) {
 		out = append(out, projectEntry{Name: projectName(cur), Path: cur})
 		seen[cur] = true
 	}
+	oldCur := a.currentPath
+	listChanged := len(out) != len(a.projects)
+	if !listChanged {
+		for i := range out {
+			if out[i].Path != a.projects[i].Path {
+				listChanged = true
+				break
+			}
+		}
+	}
+	if listChanged {
+		// 只有项目列表真正变化才作废后台分支/worktree 加载结果。
+		a.worktreesGen++
+		a.projectBranchesGen++
+	}
 	a.projects = out
 	a.currentPath = cur
 	a.projectSel = a.currentProjectRowIndex()
 	if a.projectSel < 0 {
 		a.projectSel = 0
 	}
-	a.rebuildSidebar()
+	if listChanged || oldCur != cur {
+		a.rebuildSidebar()
+	}
 }
 
 // projectRowKey 返回项目区行的稳定标识：项目节点 "p:<path>"，worktree 行 "w:<path>"。
@@ -128,6 +143,7 @@ func New(svc git.Service) *App {
 		hoverChange:      -1,
 		projectBranch:    map[string]string{},
 		projectCache:     map[string]*projectCache{},
+		repoCache:        map[string]git.Service{},
 		worktrees:        map[string][]git.Worktree{},
 		projectCollapsed: map[string]bool{},
 		remotePass:       map[string]string{},
@@ -141,7 +157,7 @@ func New(svc git.Service) *App {
 	// openRepo 需要读取 a.remotePass，放到结构体创建之后赋值。
 	a.openRepo = func(path string) (git.Service, error) {
 		if !git.IsRemoteSpec(path) {
-			return git.Open(path)
+			return a.openLocalRepo(path)
 		}
 		r, err := git.OpenRemote(path)
 		if err != nil {
@@ -191,4 +207,36 @@ func (a *App) Init() tea.Cmd {
 		cmds = append(cmds, spinnerTickCmd())
 	}
 	return tea.Batch(cmds...)
+}
+
+// openLocalRepo 打开本地仓库并按路径缓存服务；重复切换项目时避免每次同步执行
+// git version / rev-parse 造成卡顿。
+func (a *App) openLocalRepo(path string) (git.Service, error) {
+	key := cleanProjectPath(path)
+	if key == "" {
+		key = path
+	}
+	a.repoMu.Lock()
+	if a.repoCache != nil {
+		if svc, ok := a.repoCache[key]; ok {
+			a.repoMu.Unlock()
+			return svc, nil
+		}
+	}
+	a.repoMu.Unlock()
+	svc, err := git.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	a.repoMu.Lock()
+	if a.repoCache == nil {
+		a.repoCache = map[string]git.Service{}
+	}
+	if existing, ok := a.repoCache[key]; ok {
+		a.repoMu.Unlock()
+		return existing, nil
+	}
+	a.repoCache[key] = svc
+	a.repoMu.Unlock()
+	return svc, nil
 }

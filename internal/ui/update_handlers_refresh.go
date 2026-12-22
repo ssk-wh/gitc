@@ -57,18 +57,28 @@ func (a *App) onRefreshMsg(m refreshMsg) (tea.Model, tea.Cmd) {
 	} else {
 		a.refreshErr = ""
 	}
-	same := reflect.DeepEqual(a.status, status) &&
-		reflect.DeepEqual(a.refs, refs) &&
-		reflect.DeepEqual(a.state, state) &&
-		reflect.DeepEqual(a.stashes, stashes)
-	if m.auto && same {
-		// 外部没有变化：不更新模型、不触发任何重绘
-		a.verifyAfterRestore = false
+	oldStatus := a.status
+	oldRefs := a.refs
+	oldState := a.state
+	oldStashes := a.stashes
+	statusChanged := !reflect.DeepEqual(oldStatus, status)
+	refsChanged := !reflect.DeepEqual(oldRefs, refs)
+	stateChanged := !reflect.DeepEqual(oldState, state)
+	stashesChanged := !reflect.DeepEqual(oldStashes, stashes)
+	same := !statusChanged && !refsChanged && !stateChanged && !stashesChanged
+	if same {
+		// 缓存恢复后的校验刷新/自动刷新未发现变化：不重建图布局、侧栏与改动区。
+		if m.auto || !a.loadingLog {
+			a.verifyAfterRestore = false
+		}
+		if m.quick {
+			return a, a.refreshCmd(false)
+		}
 		return a, nil
 	}
-	oldOID := a.status.OID
-	oldBranch := a.status.Branch
-	oldRefs := a.refs
+	oldOID := oldStatus.OID
+	oldBranch := oldStatus.Branch
+	oldDetached := oldStatus.Detached
 	a.status = status
 	if a.currentPath != "" {
 		a.projectBranch[a.currentPath] = status.Branch
@@ -76,16 +86,22 @@ func (a *App) onRefreshMsg(m refreshMsg) (tea.Model, tea.Cmd) {
 	a.refs = refs
 	a.state = state
 	a.stashes = stashes
-	a.rebuildCommitColors()
-	if len(a.commits) > 0 {
-		a.rebuildLayout()
+	if refsChanged {
+		a.rebuildCommitColors()
+		if len(a.commits) > 0 {
+			a.rebuildLayout()
+		}
 	}
-	a.rebuildSidebar()
-	a.rebuildChanges()
-	a.clampSelection()
+	if refsChanged || stashesChanged || status.Branch != oldBranch || status.Detached != oldDetached {
+		a.rebuildSidebar()
+	}
+	if statusChanged {
+		a.rebuildChanges()
+		a.clampSelection()
+	}
 	a.invalidateView()
 	var extra tea.Cmd
-	if a.onDirtyRow() {
+	if statusChanged && a.onDirtyRow() {
 		extra = a.loadWorkingFiles()
 	}
 	checkChanges := m.auto || a.verifyAfterRestore
