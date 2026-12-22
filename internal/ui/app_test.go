@@ -1054,10 +1054,18 @@ func TestMenuOverlayHoverAndClick(t *testing.T) {
 	box, x, y := a.choiceMenuBox()
 	cy := y + 1 + idx
 	cx := x + 2
-	// 鼠标悬停
-	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: cx, Y: cy})
-	if a.modal.sel != idx {
-		t.Errorf("悬停选择 = %d, 期望 %d", a.modal.sel, idx)
+	// 鼠标悬停：只做视觉高亮，不改变选中项。
+	prevSel := a.modal.sel
+	hoverIdx := idx
+	if hoverIdx == prevSel && len(a.modal.choices) > 1 {
+		hoverIdx = (prevSel + 1) % len(a.modal.choices)
+	}
+	a.Update(tea.MouseMsg{Action: tea.MouseActionMotion, X: cx, Y: y + 1 + hoverIdx})
+	if a.modal.sel != prevSel {
+		t.Errorf("悬停改变了选中: got %d, want %d", a.modal.sel, prevSel)
+	}
+	if a.modal.hover != hoverIdx {
+		t.Errorf("悬停高亮 = %d, 期望 %d", a.modal.hover, hoverIdx)
 	}
 	// 浮层应保留背景内容
 	v := plainView(a)

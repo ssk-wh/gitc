@@ -68,20 +68,24 @@ func (a *App) handleRemoteDirKey(k tea.KeyMsg) tea.Cmd {
 	case "esc", "q":
 		a.modal = nil
 	case "up":
+		m.hover = -1
 		if m.sel > 0 {
 			m.sel--
 		}
 	case "down":
+		m.hover = -1
 		if m.sel < entries-1 {
 			m.sel++
 		}
 	case "pgup":
-		m.sel -= 8
+		m.hover = -1
+		m.sel -= a.remoteDirRows()
 		if m.sel < 0 {
 			m.sel = 0
 		}
 	case "pgdown":
-		m.sel += 8
+		m.hover = -1
+		m.sel += a.remoteDirRows()
 		if m.sel >= entries {
 			m.sel = entries - 1
 		}

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 
@@ -295,9 +296,11 @@ func applyTheme(t Theme) {
 	styleBoxBad = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBad).Padding(1, 2)
 	styleSep = lipgloss.NewStyle().Foreground(colorDim)
 	styleRowSel = lipgloss.NewStyle().Background(colorSelect).Foreground(lipgloss.Color("#0b1020")).Bold(true)
+	// 悬停背景统一用主题选中色按低透明度叠到窗口底色上：与当前主题同色相、
+	// 明暗两端都清晰可辨，又明显弱于选中态（整行选中背景），避免抢焦点。
 	colorRowBg = lipgloss.AdaptiveColor{
-		Light: hoverColor(t.Fg.Light, "#ffffff", 0.28),
-		Dark:  hoverColor(t.Fg.Dark, "#0f1524", 0.28),
+		Light: blendHex(t.Selection.Light, "#ffffff", 0.14),
+		Dark:  blendHex(t.Selection.Dark, "#0f1524", 0.20),
 	}
 	styleRowHover = lipgloss.NewStyle().Background(colorRowBg)
 }
@@ -317,8 +320,8 @@ func parseHex(s string) (rgb, bool) {
 	return rgb{uint8(v >> 16), uint8(v >> 8), uint8(v)}, true
 }
 
-// hoverColor 把文本色的反色按透明度叠到背景上（终端不支持 alpha，输出近似不透明色）。
-func hoverColor(fgHex, bgHex string, alpha float64) string {
+// blendHex 把前景色按透明度叠到背景色上（终端不支持 alpha，输出近似不透明色）。
+func blendHex(fgHex, bgHex string, alpha float64) string {
 	fg, ok := parseHex(fgHex)
 	if !ok {
 		return bgHex
@@ -327,9 +330,8 @@ func hoverColor(fgHex, bgHex string, alpha float64) string {
 	if !ok {
 		return bgHex
 	}
-	inv := rgb{255 - fg.r, 255 - fg.g, 255 - fg.b}
 	mix := func(a, b uint8) uint8 {
-		return uint8(float64(a)*(1-alpha) + float64(b)*alpha)
+		return uint8(math.Round(float64(a)*alpha + float64(b)*(1-alpha)))
 	}
-	return fmt.Sprintf("#%02x%02x%02x", mix(bg.r, inv.r), mix(bg.g, inv.g), mix(bg.b, inv.b))
+	return fmt.Sprintf("#%02x%02x%02x", mix(fg.r, bg.r), mix(fg.g, bg.g), mix(fg.b, bg.b))
 }

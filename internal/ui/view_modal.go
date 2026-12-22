@@ -100,7 +100,7 @@ func (a *App) modalOKLabel() string {
 	}
 }
 
-// modalButtonLine 渲染确认/取消按钮行；hover 时使用主题选中背景。
+// modalButtonLine 渲染确认/取消按钮行；hover 时叠加统一的行悬停背景色。
 func (a *App) modalButtonLine(okLabel string) string {
 	noLabel := i18n.S("[ 取消 Esc ]", "[ cancel Esc ]")
 	okStyle := styleAccent
@@ -108,11 +108,11 @@ func (a *App) modalButtonLine(okLabel string) string {
 		okStyle = styleBad
 	}
 	if a.modalHover == 1 {
-		okStyle = styleRowSel
+		okStyle = okStyle.Background(colorRowBg)
 	}
 	noStyle := styleDim
 	if a.modalHover == 2 {
-		noStyle = styleRowSel
+		noStyle = noStyle.Background(colorRowBg)
 	}
 	return okStyle.Render(okLabel) + "   " + noStyle.Render(noLabel)
 }
@@ -277,7 +277,11 @@ func (a *App) modalBoxLines() []string {
 				} else if i == m.hover {
 					style = styleRowHover
 				}
-				body.WriteString(style.Render(truncate(marker+entries[i], w-4)))
+				text := truncate(marker+entries[i], w-4)
+				if i == m.sel || i == m.hover {
+					text = padRight(text, w-4)
+				}
+				body.WriteString(style.Render(text))
 				body.WriteString(string(rune(10)))
 			}
 		}
@@ -298,12 +302,18 @@ func (a *App) modalBoxLines() []string {
 			if i == m.sel {
 				marker = "› "
 				style = styleSel
+			} else if i == m.hover {
+				style = styleRowHover
 			}
 			line := fmt.Sprintf("%s%d. %s", marker, i+1, choiceLabel(c))
 			if c.desc != "" {
-				line += "  " + styleDim.Render(c.desc)
+				line += "  " + c.desc
 			}
-			body.WriteString(style.Render(truncate(line, w-4)))
+			text := truncate(line, w-4)
+			if i == m.sel || i == m.hover {
+				text = padRight(text, w-4)
+			}
+			body.WriteString(style.Render(text))
 			body.WriteString("\n")
 		}
 		body.WriteString("\n" + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 确认  esc 取消", "↑↓ select  ⏎ confirm  esc cancel")))
@@ -374,7 +384,11 @@ func (a *App) modalBoxLines() []string {
 			if cmds[i].keys != "" {
 				line += "  " + cmds[i].keys
 			}
-			body.WriteString(style.Render(truncate(line, w-4)))
+			text := truncate(line, w-4)
+			if i == m.sel || i == m.hover {
+				text = padRight(text, w-4)
+			}
+			body.WriteString(style.Render(text))
 			body.WriteString("\n")
 		}
 		if a.height >= 11 {

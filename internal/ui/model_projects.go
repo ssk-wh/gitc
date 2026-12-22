@@ -124,6 +124,8 @@ func New(svc git.Service) *App {
 		hoverRow:         -1,
 		hoverProject:     -1,
 		hoverSide:        -1,
+		hoverFile:        -1,
+		hoverChange:      -1,
 		projectBranch:    map[string]string{},
 		projectCache:     map[string]*projectCache{},
 		worktrees:        map[string][]git.Worktree{},

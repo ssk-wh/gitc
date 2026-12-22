@@ -48,14 +48,30 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case modalChoice:
 		switch k.String() {
 		case "down":
+			m.hover = -1
 			m.sel++
 			if m.sel >= len(m.choices) {
 				m.sel = 0
 			}
 		case "up":
+			m.hover = -1
 			m.sel--
 			if m.sel < 0 {
 				m.sel = len(m.choices) - 1
+			}
+		case "pgdown":
+			m.hover = -1
+			if len(m.choices) > 0 {
+				m.sel += a.choiceVisibleRows()
+				if m.sel >= len(m.choices) {
+					m.sel = len(m.choices) - 1
+				}
+			}
+		case "pgup":
+			m.hover = -1
+			m.sel -= a.choiceVisibleRows()
+			if m.sel < 0 {
+				m.sel = 0
 			}
 		case "enter", " ":
 			a.modal = nil
@@ -82,19 +98,23 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "esc":
 			a.modal = nil
 		case "up":
+			m.hover = -1
 			if m.sel > 0 {
 				m.sel--
 			}
 		case "down":
+			m.hover = -1
 			if cmds := a.filteredPalette(); m.sel < len(cmds)-1 {
 				m.sel++
 			}
 		case "pgup":
+			m.hover = -1
 			m.sel -= paletteVisibleRows(a.height)
 			if m.sel < 0 {
 				m.sel = 0
 			}
 		case "pgdown":
+			m.hover = -1
 			m.sel += paletteVisibleRows(a.height)
 			if cmds := a.filteredPalette(); m.sel >= len(cmds) {
 				m.sel = len(cmds) - 1
