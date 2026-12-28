@@ -304,11 +304,88 @@ func applyTheme(t Theme) {
 		Dark:  bestForeground(t.Selection.Dark),
 	}
 	styleRowSel = lipgloss.NewStyle().Background(colorSelect).Foreground(colorSelectFg).Bold(true)
-	colorRowBg = lipgloss.AdaptiveColor{
-		Light: blendHex(t.Selection.Light, rowHoverBaseLight, 0.14),
-		Dark:  blendHex(t.Selection.Dark, rowHoverBaseDark, 0.20),
-	}
+	colorRowBg = rowHoverColor(t.Selection)
 	styleRowHover = lipgloss.NewStyle().Background(colorRowBg)
+}
+
+// rowHoverColor 生成悬停背景的三档显式颜色：真彩按主题选中色预混，
+// ANSI256/ANSI 使用固定档位，避免不同平台因自动量化跳到过亮颜色。
+func rowHoverColor(sel lipgloss.AdaptiveColor) lipgloss.CompleteAdaptiveColor {
+	return lipgloss.CompleteAdaptiveColor{
+		Light: completeHoverColor(blendHex(sel.Light, rowHoverBaseLight, 0.14), true),
+		Dark:  completeHoverColor(blendHex(sel.Dark, rowHoverBaseDark, 0.20), false),
+	}
+}
+
+// completeHoverColor 为单个背景明暗档构造真彩/ANSI256/ANSI 悬停色。
+func completeHoverColor(hex string, light bool) lipgloss.CompleteColor {
+	ansi := "8" // 深色：亮黑作为低对比灰底
+	if light {
+		ansi = "7" // 浅色：浅灰作为低对比灰底
+	}
+	return lipgloss.CompleteColor{
+		TrueColor: hex,
+		ANSI256:   strconv.Itoa(nearestXterm256(hex)),
+		ANSI:      ansi,
+	}
+}
+
+// xterm256RGB 返回 xterm 256 色板中 16..255 号颜色的标准 RGB 值。
+func xterm256RGB(idx int) rgb {
+	if idx >= 232 {
+		v := uint8(8 + 10*(idx-232))
+		return rgb{v, v, v}
+	}
+	levels := [6]uint8{0, 95, 135, 175, 215, 255}
+	n := idx - 16
+	return rgb{
+		levels[n/36],
+		levels[(n/6)%6],
+		levels[n%6],
+	}
+}
+
+// rgbToLab 把 sRGB 颜色转换为 CIELAB（D65），用于感知距离匹配。
+func rgbToLab(c rgb) [3]float64 {
+	lin := func(v uint8) float64 {
+		f := float64(v) / 255
+		if f <= 0.04045 {
+			return f / 12.92
+		}
+		return math.Pow((f+0.055)/1.055, 2.4)
+	}
+	r, g, b := lin(c.r), lin(c.g), lin(c.b)
+	x := (0.4124564*r + 0.3575761*g + 0.1804375*b) / 0.95047
+	y := 0.2126729*r + 0.7151522*g + 0.0721750*b
+	z := (0.0193339*r + 0.1191920*g + 0.9503041*b) / 1.08883
+	f := func(t float64) float64 {
+		if t > 0.008856 {
+			return math.Cbrt(t)
+		}
+		return 7.787*t + 16.0/116.0
+	}
+	fx, fy, fz := f(x), f(y), f(z)
+	return [3]float64{116*fy - 16, 500 * (fx - fy), 200 * (fy - fz)}
+}
+
+// nearestXterm256 在 xterm 256 色板（16..255）中按 CIELAB 感知距离寻找最接近目标色的索引。
+// 这样 ANSI256 终端的悬停底色能保持与真彩相近的明度层次，而不是被自动量化到过亮色。
+func nearestXterm256(hex string) int {
+	c, ok := parseHex(hex)
+	if !ok {
+		return 16
+	}
+	target := rgbToLab(c)
+	bestIdx, bestDist := 16, math.MaxFloat64
+	for idx := 16; idx <= 255; idx++ {
+		lab := rgbToLab(xterm256RGB(idx))
+		dr, dg, db := lab[0]-target[0], lab[1]-target[1], lab[2]-target[2]
+		d := dr*dr + dg*dg + db*db
+		if d < bestDist {
+			bestIdx, bestDist = idx, d
+		}
+	}
+	return bestIdx
 }
 
 // rgb 是解析后的颜色分量。

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ssk-wh/gitc/internal/config"
@@ -26,19 +27,27 @@ func TestRowHoverColorFollowsThemeSelection(t *testing.T) {
 		applyTheme(th)
 		wantLight := blendHex(th.Selection.Light, rowHoverBaseLight, 0.14)
 		wantDark := blendHex(th.Selection.Dark, rowHoverBaseDark, 0.20)
-		if colorRowBg.Light != wantLight || colorRowBg.Dark != wantDark {
-			t.Errorf("%s 悬停色 = %+v，期望 {%s %s}", name, colorRowBg, wantLight, wantDark)
+		if colorRowBg.Light.TrueColor != wantLight || colorRowBg.Dark.TrueColor != wantDark {
+			t.Errorf("%s 悬停真彩色 = {%s %s}，期望 {%s %s}", name, colorRowBg.Light.TrueColor, colorRowBg.Dark.TrueColor, wantLight, wantDark)
 		}
-		if colorRowBg.Light == rowHoverBaseLight || colorRowBg.Dark == rowHoverBaseDark {
+		for _, c := range []lipgloss.CompleteColor{colorRowBg.Light, colorRowBg.Dark} {
+			if c.ANSI256 == "" || c.ANSI == "" {
+				t.Errorf("%s 悬停色缺少 ANSI256/ANSI 显式档位: %+v", name, c)
+			}
+		}
+		if colorRowBg.Light.TrueColor == rowHoverBaseLight || colorRowBg.Dark.TrueColor == rowHoverBaseDark {
 			t.Errorf("%s 悬停色与底色相同，无法辨识: %+v", name, colorRowBg)
 		}
-		if colorRowBg.Light == th.Selection.Light || colorRowBg.Dark == th.Selection.Dark {
+		if colorRowBg.Light.TrueColor == th.Selection.Light || colorRowBg.Dark.TrueColor == th.Selection.Dark {
 			t.Errorf("%s 悬停色与选中色相同，层级混淆: %+v", name, colorRowBg)
 		}
 	}
 	applyTheme(defaultTheme())
-	if colorRowBg.Light != "#e3e7f4" || colorRowBg.Dark != "#34384b" {
-		t.Errorf("default 悬停色 = %+v，期望 #e3e7f4/#34384b", colorRowBg)
+	if colorRowBg.Light.TrueColor != "#e3e7f4" || colorRowBg.Dark.TrueColor != "#34384b" {
+		t.Errorf("default 悬停真彩色 = {%s %s}，期望 #e3e7f4/#34384b", colorRowBg.Light.TrueColor, colorRowBg.Dark.TrueColor)
+	}
+	if colorRowBg.Dark.ANSI256 != "237" || colorRowBg.Light.ANSI256 != "254" {
+		t.Errorf("default 悬停 ANSI256 档位 = {%s %s}，期望 254/237", colorRowBg.Light.ANSI256, colorRowBg.Dark.ANSI256)
 	}
 }
 

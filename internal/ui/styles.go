@@ -22,8 +22,9 @@ var (
 	colorBorder   = lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#96a7ff"}
 	colorSelect   = lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#96a7ff"}
 	colorSelectFg = lipgloss.AdaptiveColor{Light: "#ffffff", Dark: "#0b1020"}
-	// colorRowBg 是行悬停/当前 hunk 的淡背景色（applyTheme 会按主题选中色重算）。
-	colorRowBg = lipgloss.AdaptiveColor{Light: "#e3e7f4", Dark: "#34384b"}
+	// colorRowBg 是行悬停/当前 hunk 的淡背景色（applyTheme 会按主题选中色重算），
+	// 使用 CompleteAdaptiveColor 为真彩/ANSI256/ANSI 显式指定颜色，避免跨平台自动量化偏差。
+	colorRowBg = rowHoverColor(lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#96a7ff"})
 )
 
 var lanePalette = defaultLanes
