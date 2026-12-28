@@ -43,24 +43,24 @@ func (a *App) panelLayout() panelLayout {
 	}
 	lw := a.leftW
 	if lw <= 0 {
-		lw = a.width / 4
+		lw = a.width * 27 / 100
 	}
-	if lw < 22 {
-		lw = 22
+	if lw < 24 {
+		lw = 24
 	}
-	maxW := a.width - 40
-	if maxW < 22 {
-		maxW = 22
+	maxW := a.width - 42
+	if maxW < 24 {
+		maxW = 24
 	}
 	if lw > maxW {
 		lw = maxW
 	}
 	clampTop := func(v int) int {
 		if v <= 0 {
-			v = bodyH * 55 / 100
+			v = bodyH * 48 / 100
 		}
-		if v < 6 {
-			v = 6
+		if v < 8 {
+			v = 8
 		}
 		if v > bodyH-8 {
 			v = bodyH - 8
@@ -102,8 +102,8 @@ func (a *App) panelLayout() panelLayout {
 		if projH < 3 {
 			projH = 3
 		}
-		if projH > 10 {
-			projH = 10
+		if projH > 7 {
+			projH = 7
 		}
 	}
 	if projH > bodyH-10 {

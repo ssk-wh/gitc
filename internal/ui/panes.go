@@ -234,14 +234,14 @@ func (a *App) paneFocused(p Pane) bool {
 }
 
 func activeBorderStyle() lipgloss.Style {
-	return lipgloss.NewStyle().Foreground(colorGood).Bold(true)
+	return lipgloss.NewStyle().Foreground(colorAccent).Bold(true)
 }
 
 func inactiveBorderStyle() lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(colorDim)
 }
 
-// drawBox 绘制 lazygit 风格边框：左上角标题、右下角信息、焦点绿色。
+// drawBox 绘制 lazygit 风格边框：左上角标题、右下角信息、焦点使用强调色。
 func drawBox(title, info string, innerW, innerH int, focused bool, content []string) []string {
 	if innerW < 0 {
 		innerW = 0

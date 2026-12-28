@@ -79,10 +79,10 @@ func (a *App) scrollPane(pane Pane, delta int) tea.Cmd {
 func (a *App) drawerSplit(width int) int {
 	f := a.drawerLeftW
 	if f <= 0 {
-		f = width / 3
+		f = width * 38 / 100
 	}
-	if f < 14 {
-		f = 14
+	if f < 16 {
+		f = 16
 	}
 	if max := width - 16; f > max {
 		f = max
@@ -106,7 +106,7 @@ func (a *App) dragTo(x, y int) {
 	case 7:
 		a.projectH = clamp(y, 3, l.bodyH-10)
 	case 1:
-		a.leftW = clamp(x, 22, a.width-40)
+		a.leftW = clamp(x, 24, a.width-42)
 	case 4:
 		a.leftTopH = clamp(y-(l.projH+1), 4, l.bodyH-l.projH-7)
 	case 2:

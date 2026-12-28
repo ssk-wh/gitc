@@ -28,44 +28,46 @@ type Theme struct {
 // ThemeOrder 是切换主题的顺序。
 var ThemeOrder = []string{"default", "light", "ocean", "forest", "fire", "rose", "high-contrast"}
 
-// defaultLanes 是 20 色分支/提交图配色，深浅终端各一套。
+// defaultLanes 是 20 色分支/提交图配色：石墨底上的 20 个语义明确、可辨识色相，
+// 浅色终端与深色终端各一套；所有颜色在对应底色上的对比度均 >= 4.5:1。
 var defaultLanes = []lipgloss.AdaptiveColor{
-	{Light: "#0969da", Dark: "#58a6ff"}, // 蓝
-	{Light: "#1a7f37", Dark: "#3fb950"}, // 绿
-	{Light: "#9a6700", Dark: "#d29922"}, // 琥珀
-	{Light: "#cf222e", Dark: "#f85149"}, // 红
-	{Light: "#8250df", Dark: "#bc8cff"}, // 紫
-	{Light: "#1b7c83", Dark: "#56d4dd"}, // 青
-	{Light: "#bf3989", Dark: "#ff7bcf"}, // 粉
-	{Light: "#57606a", Dark: "#a5b1bd"}, // 灰蓝
-	{Light: "#0b7285", Dark: "#63e6be"}, // 薄荷
-	{Light: "#b35c00", Dark: "#ffa94d"}, // 橙
-	{Light: "#5f3dc4", Dark: "#b197fc"}, // 靛
-	{Light: "#a61e4d", Dark: "#f06595"}, // 玫红
-	{Light: "#2b8a3e", Dark: "#8ce99a"}, // 草绿
-	{Light: "#1864ab", Dark: "#74c0fc"}, // 天蓝
-	{Light: "#862e9c", Dark: "#da77f2"}, // 紫罗兰
-	{Light: "#0c8599", Dark: "#66d9e8"}, // 湖蓝
-	{Light: "#e67700", Dark: "#ffd43b"}, // 金黄
-	{Light: "#c92a2a", Dark: "#ff8787"}, // 珊瑚
-	{Light: "#364fc7", Dark: "#91a7ff"}, // 宝蓝
-	{Light: "#5c940d", Dark: "#c0eb75"}, // 橄榄
+	{Light: "#3451b2", Dark: "#93a4ff"}, // 靛蓝
+	{Light: "#1d7642", Dark: "#5fd68f"}, // 翠绿
+	{Light: "#8a5a00", Dark: "#f5c451"}, // 琥珀
+	{Light: "#b3263c", Dark: "#ff7a8a"}, // 绯红
+	{Light: "#7a3fb0", Dark: "#d0a2ff"}, // 紫罗兰
+	{Light: "#0b6b7a", Dark: "#5fd6e0"}, // 青
+	{Light: "#a62f74", Dark: "#ff9ecb"}, // 玫红
+	{Light: "#4f5b6e", Dark: "#aab6c8"}, // 石板灰
+	{Light: "#0d7a68", Dark: "#63e2c3"}, // 薄荷
+	{Light: "#9a4f0c", Dark: "#ffab6b"}, // 橙
+	{Light: "#245fa8", Dark: "#82c4ff"}, // 天蓝
+	{Light: "#9b2c48", Dark: "#ff8fa3"}, // 莓红
+	{Light: "#5b6f16", Dark: "#bfe070"}, // 橄榄
+	{Light: "#066a8c", Dark: "#7dd3fc"}, // 冰蓝
+	{Light: "#6f3b8f", Dark: "#d6b0ff"}, // 梅紫
+	{Light: "#0a687b", Dark: "#67e8f9"}, // 水蓝
+	{Light: "#805c00", Dark: "#ffe08a"}, // 金
+	{Light: "#a8432f", Dark: "#ffa08a"}, // 珊瑚
+	{Light: "#2d4a8a", Dark: "#a8bbff"}, // 海军蓝
+	{Light: "#44731f", Dark: "#b7e78a"}, // 草绿
 }
 
+// defaultTheme 石墨与靛蓝：中性近黑/纸白前景 + 单一靛蓝强调色，
+// 绿色只表达成功/当前分支，琥珀表达警告/标签，绯红表达错误/危险。
 func defaultTheme() Theme {
-	// 轻快配色：明亮蓝 + 薄荷绿 + 柠檬黄 + 珊瑚红 + 紫罗兰
 	return Theme{
 		Name:      "default",
-		Fg:        lipgloss.AdaptiveColor{Light: "#272343", Dark: "#f2f7ff"},
-		Dim:       lipgloss.AdaptiveColor{Light: "#5f6c7b", Dark: "#a3b5c7"},
-		Accent:    lipgloss.AdaptiveColor{Light: "#0969da", Dark: "#3da9fc"},
-		Good:      lipgloss.AdaptiveColor{Light: "#1a7f37", Dark: "#2cb67d"},
-		Warn:      lipgloss.AdaptiveColor{Light: "#9a6700", Dark: "#ffd803"},
-		Bad:       lipgloss.AdaptiveColor{Light: "#cf222e", Dark: "#ef4565"},
-		Magenta:   lipgloss.AdaptiveColor{Light: "#6f42c1", Dark: "#a78bfa"},
-		Cyan:      lipgloss.AdaptiveColor{Light: "#0f766e", Dark: "#38bec9"},
-		Border:    lipgloss.AdaptiveColor{Light: "#0969da", Dark: "#3da9fc"},
-		Selection: lipgloss.AdaptiveColor{Light: "#0969da", Dark: "#38bec9"},
+		Fg:        lipgloss.AdaptiveColor{Light: "#1d1d1f", Dark: "#f2f2f7"},
+		Dim:       lipgloss.AdaptiveColor{Light: "#5c5c66", Dark: "#a6a6b3"},
+		Accent:    lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#96a7ff"},
+		Good:      lipgloss.AdaptiveColor{Light: "#1d7642", Dark: "#5fd68f"},
+		Warn:      lipgloss.AdaptiveColor{Light: "#8a5a00", Dark: "#ffd166"},
+		Bad:       lipgloss.AdaptiveColor{Light: "#b3263c", Dark: "#ff7a8a"},
+		Magenta:   lipgloss.AdaptiveColor{Light: "#7a3fb0", Dark: "#d6a6ff"},
+		Cyan:      lipgloss.AdaptiveColor{Light: "#0b6b7a", Dark: "#66d9e8"},
+		Border:    lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#96a7ff"},
+		Selection: lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#96a7ff"},
 		Lanes:     defaultLanes,
 	}
 }
@@ -73,16 +75,16 @@ func defaultTheme() Theme {
 func lightTheme() Theme {
 	t := Theme{
 		Name:      "light",
-		Fg:        lipgloss.AdaptiveColor{Light: "#1f2328", Dark: "#1f2328"},
-		Dim:       lipgloss.AdaptiveColor{Light: "#59636e", Dark: "#59636e"},
-		Accent:    lipgloss.AdaptiveColor{Light: "#0550ae", Dark: "#0550ae"},
-		Good:      lipgloss.AdaptiveColor{Light: "#116329", Dark: "#116329"},
-		Warn:      lipgloss.AdaptiveColor{Light: "#7d4e00", Dark: "#7d4e00"},
-		Bad:       lipgloss.AdaptiveColor{Light: "#a40e26", Dark: "#a40e26"},
-		Magenta:   lipgloss.AdaptiveColor{Light: "#6639ba", Dark: "#6639ba"},
-		Cyan:      lipgloss.AdaptiveColor{Light: "#0f6b6b", Dark: "#0f6b6b"},
-		Border:    lipgloss.AdaptiveColor{Light: "#0550ae", Dark: "#0550ae"},
-		Selection: lipgloss.AdaptiveColor{Light: "#0550ae", Dark: "#0550ae"},
+		Fg:        lipgloss.AdaptiveColor{Light: "#1d1d1f", Dark: "#1d1d1f"},
+		Dim:       lipgloss.AdaptiveColor{Light: "#5c5c66", Dark: "#5c5c66"},
+		Accent:    lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#3451b2"},
+		Good:      lipgloss.AdaptiveColor{Light: "#1d7642", Dark: "#1d7642"},
+		Warn:      lipgloss.AdaptiveColor{Light: "#8a5a00", Dark: "#8a5a00"},
+		Bad:       lipgloss.AdaptiveColor{Light: "#b3263c", Dark: "#b3263c"},
+		Magenta:   lipgloss.AdaptiveColor{Light: "#7a3fb0", Dark: "#7a3fb0"},
+		Cyan:      lipgloss.AdaptiveColor{Light: "#0b6b7a", Dark: "#0b6b7a"},
+		Border:    lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#3451b2"},
+		Selection: lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#3451b2"},
 	}
 	t.Lanes = defaultLanes
 	return t
@@ -93,87 +95,87 @@ func highContrastTheme() Theme {
 		Name:      "high-contrast",
 		Fg:        lipgloss.AdaptiveColor{Light: "#000000", Dark: "#ffffff"},
 		Dim:       lipgloss.AdaptiveColor{Light: "#333333", Dark: "#c0c0c0"},
-		Accent:    lipgloss.AdaptiveColor{Light: "#0000ff", Dark: "#00afff"},
-		Good:      lipgloss.AdaptiveColor{Light: "#008000", Dark: "#00ff5f"},
-		Warn:      lipgloss.AdaptiveColor{Light: "#8a6d00", Dark: "#ffd700"},
-		Bad:       lipgloss.AdaptiveColor{Light: "#b00020", Dark: "#ff5f5f"},
-		Magenta:   lipgloss.AdaptiveColor{Light: "#800080", Dark: "#ff5fff"},
-		Cyan:      lipgloss.AdaptiveColor{Light: "#006666", Dark: "#00ffff"},
-		Border:    lipgloss.AdaptiveColor{Light: "#0000ff", Dark: "#00afff"},
-		Selection: lipgloss.AdaptiveColor{Light: "#0000ff", Dark: "#00afff"},
+		Accent:    lipgloss.AdaptiveColor{Light: "#0000cc", Dark: "#00afff"},
+		Good:      lipgloss.AdaptiveColor{Light: "#006b2e", Dark: "#00ff5f"},
+		Warn:      lipgloss.AdaptiveColor{Light: "#745800", Dark: "#ffd700"},
+		Bad:       lipgloss.AdaptiveColor{Light: "#a8001f", Dark: "#ff5f5f"},
+		Magenta:   lipgloss.AdaptiveColor{Light: "#700070", Dark: "#ff5fff"},
+		Cyan:      lipgloss.AdaptiveColor{Light: "#005a5a", Dark: "#00ffff"},
+		Border:    lipgloss.AdaptiveColor{Light: "#0000cc", Dark: "#00afff"},
+		Selection: lipgloss.AdaptiveColor{Light: "#0000cc", Dark: "#00afff"},
 	}
 	t.Lanes = defaultLanes
 	return t
 }
 
-// oceanTheme 深海蓝：冷静、专注。
+// oceanTheme 海蓝：冷静、克制。
 func oceanTheme() Theme {
 	return Theme{
 		Name:      "ocean",
-		Fg:        lipgloss.AdaptiveColor{Light: "#0b2545", Dark: "#eaf4ff"},
-		Dim:       lipgloss.AdaptiveColor{Light: "#506a85", Dark: "#94a1b2"},
-		Accent:    lipgloss.AdaptiveColor{Light: "#0550ae", Dark: "#58a6ff"},
-		Good:      lipgloss.AdaptiveColor{Light: "#0b7285", Dark: "#2cb67d"},
-		Warn:      lipgloss.AdaptiveColor{Light: "#9a6700", Dark: "#ffd43b"},
-		Bad:       lipgloss.AdaptiveColor{Light: "#cf222e", Dark: "#ff6b6b"},
-		Magenta:   lipgloss.AdaptiveColor{Light: "#5f3dc4", Dark: "#b197fc"},
-		Cyan:      lipgloss.AdaptiveColor{Light: "#0c8599", Dark: "#66d9e8"},
-		Border:    lipgloss.AdaptiveColor{Light: "#0550ae", Dark: "#4dabf7"},
-		Selection: lipgloss.AdaptiveColor{Light: "#0550ae", Dark: "#4dabf7"},
+		Fg:        lipgloss.AdaptiveColor{Light: "#0b2239", Dark: "#eaf4ff"},
+		Dim:       lipgloss.AdaptiveColor{Light: "#4f6377", Dark: "#9db4c9"},
+		Accent:    lipgloss.AdaptiveColor{Light: "#145da0", Dark: "#7cc4ff"},
+		Good:      lipgloss.AdaptiveColor{Light: "#1c6e58", Dark: "#63e2c3"},
+		Warn:      lipgloss.AdaptiveColor{Light: "#8a5a00", Dark: "#ffd166"},
+		Bad:       lipgloss.AdaptiveColor{Light: "#a82a3f", Dark: "#ff7a8a"},
+		Magenta:   lipgloss.AdaptiveColor{Light: "#6a4aa8", Dark: "#c7b3ff"},
+		Cyan:      lipgloss.AdaptiveColor{Light: "#0b6b7a", Dark: "#66d9e8"},
+		Border:    lipgloss.AdaptiveColor{Light: "#145da0", Dark: "#7cc4ff"},
+		Selection: lipgloss.AdaptiveColor{Light: "#145da0", Dark: "#7cc4ff"},
 		Lanes:     defaultLanes,
 	}
 }
 
-// forestTheme 林间绿：自然、安静。
+// forestTheme 松林：沉静、自然。
 func forestTheme() Theme {
 	return Theme{
 		Name:      "forest",
-		Fg:        lipgloss.AdaptiveColor{Light: "#00332c", Dark: "#eafff7"},
-		Dim:       lipgloss.AdaptiveColor{Light: "#526d64", Dark: "#9bc4b8"},
-		Accent:    lipgloss.AdaptiveColor{Light: "#b35c00", Dark: "#f9bc60"},
-		Good:      lipgloss.AdaptiveColor{Light: "#1a7f37", Dark: "#2cb67d"},
-		Warn:      lipgloss.AdaptiveColor{Light: "#7d4e00", Dark: "#ffd803"},
-		Bad:       lipgloss.AdaptiveColor{Light: "#b00020", Dark: "#e16162"},
-		Magenta:   lipgloss.AdaptiveColor{Light: "#6f42c1", Dark: "#b197fc"},
-		Cyan:      lipgloss.AdaptiveColor{Light: "#0b7285", Dark: "#66d9e8"},
-		Border:    lipgloss.AdaptiveColor{Light: "#2b8a3e", Dark: "#52b788"},
-		Selection: lipgloss.AdaptiveColor{Light: "#2b8a3e", Dark: "#f9bc60"},
+		Fg:        lipgloss.AdaptiveColor{Light: "#18261f", Dark: "#eef7f0"},
+		Dim:       lipgloss.AdaptiveColor{Light: "#4d6458", Dark: "#a7c2b4"},
+		Accent:    lipgloss.AdaptiveColor{Light: "#1f6b4f", Dark: "#7dd3a8"},
+		Good:      lipgloss.AdaptiveColor{Light: "#1d7642", Dark: "#5fd68f"},
+		Warn:      lipgloss.AdaptiveColor{Light: "#7d5200", Dark: "#f5c451"},
+		Bad:       lipgloss.AdaptiveColor{Light: "#a82a3f", Dark: "#ff8a8a"},
+		Magenta:   lipgloss.AdaptiveColor{Light: "#6f4f9e", Dark: "#d6b0ff"},
+		Cyan:      lipgloss.AdaptiveColor{Light: "#0b6b7a", Dark: "#66d9e8"},
+		Border:    lipgloss.AdaptiveColor{Light: "#1f6b4f", Dark: "#7dd3a8"},
+		Selection: lipgloss.AdaptiveColor{Light: "#1f6b4f", Dark: "#7dd3a8"},
 		Lanes:     defaultLanes,
 	}
 }
 
-// fireTheme 焰火橙：热烈、醒目。
+// fireTheme 余烬：明确的橙金暖色，避免偏粉；蓝色仅作冷色对比保留在 cyan。
 func fireTheme() Theme {
 	return Theme{
 		Name:      "fire",
-		Fg:        lipgloss.AdaptiveColor{Light: "#2b1a0f", Dark: "#fff4e6"},
-		Dim:       lipgloss.AdaptiveColor{Light: "#6d5a4e", Dark: "#a7a9be"},
-		Accent:    lipgloss.AdaptiveColor{Light: "#b35c00", Dark: "#ff8906"},
-		Good:      lipgloss.AdaptiveColor{Light: "#1a7f37", Dark: "#2cb67d"},
-		Warn:      lipgloss.AdaptiveColor{Light: "#7d4e00", Dark: "#fde24f"},
-		Bad:       lipgloss.AdaptiveColor{Light: "#b00020", Dark: "#f25f4c"},
-		Magenta:   lipgloss.AdaptiveColor{Light: "#a61e4d", Dark: "#e53170"},
-		Cyan:      lipgloss.AdaptiveColor{Light: "#0c8599", Dark: "#ffb86c"},
-		Border:    lipgloss.AdaptiveColor{Light: "#b35c00", Dark: "#ff8906"},
-		Selection: lipgloss.AdaptiveColor{Light: "#b35c00", Dark: "#ff8906"},
+		Fg:        lipgloss.AdaptiveColor{Light: "#2b1d16", Dark: "#fff4ea"},
+		Dim:       lipgloss.AdaptiveColor{Light: "#6d5a4c", Dark: "#c9b3a3"},
+		Accent:    lipgloss.AdaptiveColor{Light: "#b34700", Dark: "#ff9a4d"},
+		Good:      lipgloss.AdaptiveColor{Light: "#1d7642", Dark: "#5fd68f"},
+		Warn:      lipgloss.AdaptiveColor{Light: "#7d5200", Dark: "#ffd166"},
+		Bad:       lipgloss.AdaptiveColor{Light: "#9e2b25", Dark: "#ff6b5c"},
+		Magenta:   lipgloss.AdaptiveColor{Light: "#7a4a8a", Dark: "#d6a6ff"},
+		Cyan:      lipgloss.AdaptiveColor{Light: "#0b6b7a", Dark: "#7dd3fc"},
+		Border:    lipgloss.AdaptiveColor{Light: "#b34700", Dark: "#ff9a4d"},
+		Selection: lipgloss.AdaptiveColor{Light: "#b34700", Dark: "#ff9a4d"},
 		Lanes:     defaultLanes,
 	}
 }
 
-// roseTheme 暖玫瑰：柔和、温暖。
+// roseTheme 干玫瑰：柔和、温暖。
 func roseTheme() Theme {
 	return Theme{
 		Name:      "rose",
-		Fg:        lipgloss.AdaptiveColor{Light: "#33272a", Dark: "#fff1f5"},
-		Dim:       lipgloss.AdaptiveColor{Light: "#77646a", Dark: "#c9ada7"},
-		Accent:    lipgloss.AdaptiveColor{Light: "#a61e4d", Dark: "#ff8ba7"},
-		Good:      lipgloss.AdaptiveColor{Light: "#1a7f37", Dark: "#8ce99a"},
-		Warn:      lipgloss.AdaptiveColor{Light: "#9a6700", Dark: "#ffd6a5"},
-		Bad:       lipgloss.AdaptiveColor{Light: "#b00020", Dark: "#ff6b6b"},
-		Magenta:   lipgloss.AdaptiveColor{Light: "#5f3dc4", Dark: "#d0bfff"},
-		Cyan:      lipgloss.AdaptiveColor{Light: "#0c8599", Dark: "#99e2ff"},
-		Border:    lipgloss.AdaptiveColor{Light: "#a61e4d", Dark: "#ff8ba7"},
-		Selection: lipgloss.AdaptiveColor{Light: "#a61e4d", Dark: "#ff8ba7"},
+		Fg:        lipgloss.AdaptiveColor{Light: "#2e2328", Dark: "#fff1f5"},
+		Dim:       lipgloss.AdaptiveColor{Light: "#6e5a63", Dark: "#cbb0ba"},
+		Accent:    lipgloss.AdaptiveColor{Light: "#9b2c5e", Dark: "#ff9ecb"},
+		Good:      lipgloss.AdaptiveColor{Light: "#1d7642", Dark: "#63e2c3"},
+		Warn:      lipgloss.AdaptiveColor{Light: "#7d5200", Dark: "#ffd166"},
+		Bad:       lipgloss.AdaptiveColor{Light: "#a82a3f", Dark: "#ff7a8a"},
+		Magenta:   lipgloss.AdaptiveColor{Light: "#7a3fb0", Dark: "#d6b0ff"},
+		Cyan:      lipgloss.AdaptiveColor{Light: "#0b6b7a", Dark: "#66d9e8"},
+		Border:    lipgloss.AdaptiveColor{Light: "#9b2c5e", Dark: "#ff9ecb"},
+		Selection: lipgloss.AdaptiveColor{Light: "#9b2c5e", Dark: "#ff9ecb"},
 		Lanes:     defaultLanes,
 	}
 }
@@ -295,12 +297,16 @@ func applyTheme(t Theme) {
 	styleBox = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBorder).Padding(1, 2)
 	styleBoxBad = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBad).Padding(1, 2)
 	styleSep = lipgloss.NewStyle().Foreground(colorDim)
-	styleRowSel = lipgloss.NewStyle().Background(colorSelect).Foreground(lipgloss.Color("#0b1020")).Bold(true)
 	// 悬停背景统一用主题选中色按低透明度叠到窗口底色上：与当前主题同色相、
 	// 明暗两端都清晰可辨，又明显弱于选中态（整行选中背景），避免抢焦点。
+	colorSelectFg = lipgloss.AdaptiveColor{
+		Light: bestForeground(t.Selection.Light),
+		Dark:  bestForeground(t.Selection.Dark),
+	}
+	styleRowSel = lipgloss.NewStyle().Background(colorSelect).Foreground(colorSelectFg).Bold(true)
 	colorRowBg = lipgloss.AdaptiveColor{
-		Light: blendHex(t.Selection.Light, "#ffffff", 0.14),
-		Dark:  blendHex(t.Selection.Dark, "#0f1524", 0.20),
+		Light: blendHex(t.Selection.Light, rowHoverBaseLight, 0.14),
+		Dark:  blendHex(t.Selection.Dark, rowHoverBaseDark, 0.20),
 	}
 	styleRowHover = lipgloss.NewStyle().Background(colorRowBg)
 }
@@ -318,6 +324,47 @@ func parseHex(s string) (rgb, bool) {
 		return rgb{}, false
 	}
 	return rgb{uint8(v >> 16), uint8(v >> 8), uint8(v)}, true
+}
+
+// rowHoverBaseLight/Dark 是行悬停背景叠加时假定的窗口底色。
+const (
+	rowHoverBaseLight = "#ffffff"
+	rowHoverBaseDark  = "#1c1c1e"
+)
+
+// hexLuminance 返回 #rrggbb 的相对亮度（WCAG）。
+func hexLuminance(hex string) float64 {
+	c, ok := parseHex(hex)
+	if !ok {
+		return 0
+	}
+	lin := func(v uint8) float64 {
+		f := float64(v) / 255
+		if f <= 0.03928 {
+			return f / 12.92
+		}
+		return math.Pow((f+0.055)/1.055, 2.4)
+	}
+	return 0.2126*lin(c.r) + 0.7152*lin(c.g) + 0.0722*lin(c.b)
+}
+
+// contrastRatio 返回两个 #rrggbb 颜色的 WCAG 对比度。
+func contrastRatio(a, b string) float64 {
+	la, lb := hexLuminance(a), hexLuminance(b)
+	if la < lb {
+		la, lb = lb, la
+	}
+	return (la + 0.05) / (lb + 0.05)
+}
+
+// bestForeground 在深/浅两种文字色里挑选与背景对比度更高的一个，
+// 保证选中行文字在浅色与深色终端中都可读。
+func bestForeground(bg string) string {
+	const darkText, lightText = "#0b1020", "#ffffff"
+	if contrastRatio(darkText, bg) >= contrastRatio(lightText, bg) {
+		return darkText
+	}
+	return lightText
 }
 
 // blendHex 把前景色按透明度叠到背景色上（终端不支持 alpha，输出近似不透明色）。

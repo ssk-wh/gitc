@@ -24,12 +24,12 @@ func TestRowHoverColorFollowsThemeSelection(t *testing.T) {
 			t.Fatalf("内置主题 %q 未注册", name)
 		}
 		applyTheme(th)
-		wantLight := blendHex(th.Selection.Light, "#ffffff", 0.14)
-		wantDark := blendHex(th.Selection.Dark, "#0f1524", 0.20)
+		wantLight := blendHex(th.Selection.Light, rowHoverBaseLight, 0.14)
+		wantDark := blendHex(th.Selection.Dark, rowHoverBaseDark, 0.20)
 		if colorRowBg.Light != wantLight || colorRowBg.Dark != wantDark {
 			t.Errorf("%s 悬停色 = %+v，期望 {%s %s}", name, colorRowBg, wantLight, wantDark)
 		}
-		if colorRowBg.Light == "#ffffff" || colorRowBg.Dark == "#0f1524" {
+		if colorRowBg.Light == rowHoverBaseLight || colorRowBg.Dark == rowHoverBaseDark {
 			t.Errorf("%s 悬停色与底色相同，无法辨识: %+v", name, colorRowBg)
 		}
 		if colorRowBg.Light == th.Selection.Light || colorRowBg.Dark == th.Selection.Dark {
@@ -37,8 +37,8 @@ func TestRowHoverColorFollowsThemeSelection(t *testing.T) {
 		}
 	}
 	applyTheme(defaultTheme())
-	if colorRowBg.Light != "#ddeafa" || colorRowBg.Dark != "#173745" {
-		t.Errorf("default 悬停色 = %+v，期望 #ddeafa/#173745", colorRowBg)
+	if colorRowBg.Light != "#e3e7f4" || colorRowBg.Dark != "#34384b" {
+		t.Errorf("default 悬停色 = %+v，期望 #e3e7f4/#34384b", colorRowBg)
 	}
 }
 

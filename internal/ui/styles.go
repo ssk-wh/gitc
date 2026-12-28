@@ -19,10 +19,11 @@ var (
 	colorMagenta = lipgloss.AdaptiveColor{Light: "#8250df", Dark: "#bc8cff"}
 	colorCyan    = lipgloss.AdaptiveColor{Light: "#1b7c83", Dark: "#56d4dd"}
 	// colorBorder / colorSelect 由主题的 border / selection token 驱动。
-	colorBorder = lipgloss.AdaptiveColor{Light: "#0969da", Dark: "#58a6ff"}
-	colorSelect = lipgloss.AdaptiveColor{Light: "#0969da", Dark: "#58a6ff"}
+	colorBorder   = lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#96a7ff"}
+	colorSelect   = lipgloss.AdaptiveColor{Light: "#3451b2", Dark: "#96a7ff"}
+	colorSelectFg = lipgloss.AdaptiveColor{Light: "#ffffff", Dark: "#0b1020"}
 	// colorRowBg 是行悬停/当前 hunk 的淡背景色（applyTheme 会按主题选中色重算）。
-	colorRowBg = lipgloss.AdaptiveColor{Light: "#ddeafa", Dark: "#173745"}
+	colorRowBg = lipgloss.AdaptiveColor{Light: "#e3e7f4", Dark: "#34384b"}
 )
 
 var lanePalette = defaultLanes
@@ -42,7 +43,7 @@ var (
 	styleBox      = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBorder).Padding(1, 2)
 	styleBoxBad   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBad).Padding(1, 2)
 	styleSep      = lipgloss.NewStyle().Foreground(colorDim)
-	styleRowSel   = lipgloss.NewStyle().Background(colorSelect).Foreground(lipgloss.Color("#0b1020")).Bold(true)
+	styleRowSel   = lipgloss.NewStyle().Background(colorSelect).Foreground(colorSelectFg).Bold(true)
 	styleRowHover = lipgloss.NewStyle().Background(colorRowBg)
 )
 
