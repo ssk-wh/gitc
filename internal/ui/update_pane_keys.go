@@ -137,6 +137,12 @@ func (a *App) handleFilesKey(k tea.KeyMsg) (tea.Cmd, bool) {
 		}
 	case "b":
 		return a.openContextMenu(), true
+	case "+", "=":
+		a.expandAllDirs(true)
+		return nil, true
+	case "-":
+		a.expandAllDirs(false)
+		return nil, true
 	}
 	return nil, false
 }
@@ -144,6 +150,14 @@ func (a *App) handleFilesKey(k tea.KeyMsg) (tea.Cmd, bool) {
 // handleGraphKey 处理图区按键。
 func (a *App) handleGraphKey(k tea.KeyMsg) (cmd tea.Cmd, handled bool) {
 	switch k.String() {
+	case "shift+up":
+		return a.extendCommitSelection(-1), true
+	case "shift+down":
+		return a.extendCommitSelection(1), true
+	case "shift+home":
+		return a.extendCommitSelectionTo(a.dirtyOffset()), true
+	case "shift+end":
+		return a.extendCommitSelectionTo(a.totalRows() - 1), true
 	case "enter":
 		if a.onDirtyRow() {
 			a.pane = PaneFiles

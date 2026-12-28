@@ -55,6 +55,39 @@ func (a *App) move(delta int) tea.Cmd {
 	}
 }
 
+// extendCommitSelection 键盘 Shift+方向键扩展连续提交选择，等价鼠标 Ctrl+点击。
+func (a *App) extendCommitSelection(delta int) tea.Cmd {
+	if a.onDirtyRow() || a.totalRows() <= a.dirtyOffset() {
+		return nil
+	}
+	return a.extendCommitSelectionTo(a.graphSel + delta)
+}
+
+// extendCommitSelectionTo 把多选活动行移动到 target 并保持锚点不变。
+func (a *App) extendCommitSelectionTo(target int) tea.Cmd {
+	if a.onDirtyRow() || a.totalRows() <= a.dirtyOffset() {
+		return nil
+	}
+	if a.commitAnchor < 0 {
+		a.commitAnchor = a.graphSel
+	}
+	minRow, maxRow := a.dirtyOffset(), a.totalRows()-1
+	if target < minRow {
+		target = minRow
+	}
+	if target > maxRow {
+		target = maxRow
+	}
+	a.graphSel = target
+	a.clampSelection()
+	if c := a.selectedCommit(); c != nil {
+		a.selHash = c.Hash
+	} else {
+		a.selHash = ""
+	}
+	return a.loadFilesForSelection()
+}
+
 // moveFile 在文件区移动并加载内容。
 func (a *App) moveFile(delta int) tea.Cmd {
 	if len(a.fileRows) == 0 {

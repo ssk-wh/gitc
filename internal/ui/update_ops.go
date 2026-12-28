@@ -41,8 +41,8 @@ func (a *App) pullWith(rebase bool) tea.Cmd {
 	}
 	if a.status.Upstream == "" {
 		// 没有上游时 git pull 可能按 remote 的默认 fetch 配置拉到别的分支，直接拒绝。
-		a.setToast(i18n.S("当前分支没有上游分支，无法拉取；请先右键当前分支 → 设为当前分支上游",
-			"branch has no upstream; right-click the branch and set upstream first"), true)
+		a.setToast(i18n.S("当前分支没有上游分支，无法拉取；请先在分支区按 b → 设为当前分支上游",
+			"branch has no upstream; press b on the branch and set upstream first"), true)
 		return nil
 	}
 	name := "pull"

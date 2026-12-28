@@ -2,6 +2,8 @@ package ui
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
+
+	"github.com/ssk-wh/gitc/internal/i18n"
 )
 
 // hitTest 根据坐标判断所在区域与内容行号（已扣除边框）。
@@ -125,4 +127,113 @@ func (a *App) dragTo(x, y int) {
 		w := x - (l.leftW + 1)
 		a.drawerLeftW = clamp(w, 14, l.rightW-16)
 	}
+}
+
+// layoutAdjustStep 是键盘调整分隔线时的列/行步长。
+const layoutAdjustStep = 2
+
+func clampLayoutSize(v, lo, hi int) int {
+	if hi < lo {
+		hi = lo
+	}
+	if v < lo {
+		v = lo
+	}
+	if v > hi {
+		v = hi
+	}
+	return v
+}
+
+// resetLayoutSizes 重置所有手动布局尺寸为默认比例，等价逐条双击分隔线。
+func (a *App) resetLayoutSizes() {
+	a.leftW = 0
+	a.leftTopH = 0
+	a.leftMidH = 0
+	a.rightTopH = 0
+	a.projectH = 0
+	a.cmdH = 0
+	a.drawerLeftW = 0
+	a.saveConfig()
+}
+
+// adjustLayout 用键盘步进调整某个分隔线尺寸，等价鼠标拖动。
+func (a *App) adjustLayout(target string, delta int) tea.Cmd {
+	l := a.panelLayout()
+	if !l.split {
+		a.setToast(i18n.S("窄屏为单栏布局，无法调整分栏尺寸", "single-pane layout; pane sizes cannot be adjusted"), false)
+		return nil
+	}
+	switch target {
+	case "left":
+		cur := a.leftW
+		if cur <= 0 {
+			cur = l.leftW
+		}
+		a.leftW = clampLayoutSize(cur+delta, 24, a.width-42)
+	case "right-top":
+		cur := a.rightTopH
+		if cur <= 0 {
+			cur = l.rightTopH
+		}
+		a.rightTopH = clampLayoutSize(cur+delta, 8, l.bodyH-8)
+	case "drawer":
+		cur := a.drawerLeftW
+		if cur <= 0 {
+			cur = a.drawerSplit(l.rightW)
+		}
+		a.drawerLeftW = clampLayoutSize(cur+delta, 16, l.rightW-16)
+	case "project":
+		cur := a.projectH
+		if cur <= 0 {
+			cur = l.projH
+		}
+		a.projectH = clampLayoutSize(cur+delta, 3, l.bodyH-10)
+	case "left-top":
+		cur := a.leftTopH
+		if cur <= 0 {
+			cur = l.leftTopH
+		}
+		a.leftTopH = clampLayoutSize(cur+delta, 4, l.bodyH-l.projH-7)
+	case "cmd":
+		if l.cmdH <= 0 {
+			a.setToast(i18n.S("当前没有命令历史区可调整", "command history pane is not visible"), false)
+			return nil
+		}
+		cur := a.cmdH
+		if cur <= 0 {
+			cur = l.cmdH
+		}
+		a.cmdH = clampLayoutSize(cur+delta, 2, l.bodyH-l.rightTopH-6)
+	default:
+		return nil
+	}
+	a.saveConfig()
+	return nil
+}
+
+// openLayoutMenu 列出全部键盘布局调整与重置操作。
+func (a *App) openLayoutMenu() {
+	step := func(target string, delta int) func(*App) tea.Cmd {
+		return func(a *App) tea.Cmd { return a.adjustLayout(target, delta) }
+	}
+	choices := []choice{
+		{label: i18n.S("重置默认布局", "reset to default layout"), action: func(a *App) tea.Cmd {
+			a.resetLayoutSizes()
+			return nil
+		}},
+		{label: i18n.S("加宽左栏", "widen left pane"), action: step("left", layoutAdjustStep)},
+		{label: i18n.S("收窄左栏", "narrow left pane"), action: step("left", -layoutAdjustStep)},
+		{label: i18n.S("增高提交区", "taller commits pane"), action: step("right-top", layoutAdjustStep)},
+		{label: i18n.S("降低提交区", "shorter commits pane"), action: step("right-top", -layoutAdjustStep)},
+		{label: i18n.S("加宽文件列", "wider files column"), action: step("drawer", layoutAdjustStep)},
+		{label: i18n.S("收窄文件列", "narrower files column"), action: step("drawer", -layoutAdjustStep)},
+		{label: i18n.S("增高项目区", "taller projects pane"), action: step("project", layoutAdjustStep)},
+		{label: i18n.S("降低项目区", "shorter projects pane"), action: step("project", -layoutAdjustStep)},
+		{label: i18n.S("增高分支区", "taller branches pane"), action: step("left-top", layoutAdjustStep)},
+		{label: i18n.S("降低分支区", "shorter branches pane"), action: step("left-top", -layoutAdjustStep)},
+		{label: i18n.S("增高命令区", "taller command pane"), action: step("cmd", layoutAdjustStep)},
+		{label: i18n.S("降低命令区", "shorter command pane"), action: step("cmd", -layoutAdjustStep)},
+	}
+	a.choose(i18n.S("调整布局", "adjust layout"), choices)
 }

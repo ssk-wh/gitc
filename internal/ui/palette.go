@@ -175,6 +175,10 @@ func (a *App) paletteCommands() []paletteCommand {
 			return a.addRemoteProjectPrompt()
 		}},
 		{i18n.S("切换项目…", "switch project…"), "", "project switch qhxm", func(a *App) tea.Cmd {
+			a.openProjectSwitchPicker()
+			return nil
+		}},
+		{i18n.S("添加项目（内置目录选择器）…", "add project (built-in picker)…"), "", "add project builtin picker tjxm", func(a *App) tea.Cmd {
 			a.openProjectPicker()
 			return nil
 		}},
@@ -201,6 +205,25 @@ func (a *App) paletteCommands() []paletteCommand {
 				return cmd
 			}
 			a.setToast(i18n.S("本地构建不支持检查更新", "update check needs a release build"), true)
+			return nil
+		}},
+		{i18n.S("合并选中的提交（squash）…", "squash selected commits…"), "", "squash merge selected commits hb", func(a *App) tea.Cmd {
+			return a.squashPrompt()
+		}},
+		{i18n.S("分支区：全部展开分组", "branches: expand all sections"), "", "branch sections expand all fzqk", func(a *App) tea.Cmd {
+			for k := range a.collapsed {
+				a.collapsed[k] = false
+			}
+			return nil
+		}},
+		{i18n.S("分支区：全部折叠分组", "branches: collapse all sections"), "", "branch sections collapse all fzqk", func(a *App) tea.Cmd {
+			for _, k := range []string{"projects", "branches", "remote", "tags", "stash"} {
+				a.collapsed[k] = true
+			}
+			return nil
+		}},
+		{i18n.S("调整布局…", "adjust layout…"), "", "adjust layout resize bjcy", func(a *App) tea.Cmd {
+			a.openLayoutMenu()
 			return nil
 		}},
 		{i18n.S("帮助", "help"), "?", "help bz", func(a *App) tea.Cmd {
@@ -252,6 +275,26 @@ func (a *App) runPaletteCommand(c paletteCommand) tea.Cmd {
 		return c.run(a)
 	}
 	return nil
+}
+
+// openProjectSwitchPicker 列出已有项目供命令面板键盘切换。
+func (a *App) openProjectSwitchPicker() {
+	if len(a.projects) == 0 {
+		a.setToast(i18n.S("没有项目", "no projects"), false)
+		return
+	}
+	choices := make([]choice, 0, len(a.projects))
+	for i, p := range a.projects {
+		idx, pf := i, p
+		label := pf.Name
+		if pf.Path == a.currentProjectPath || pf.Path == a.currentPath {
+			label += i18n.S("（当前）", " (current)")
+		}
+		choices = append(choices, choice{label: label, action: func(a *App) tea.Cmd {
+			return a.switchProject(idx)
+		}})
+	}
+	a.choose(i18n.S("切换项目", "switch project"), choices)
 }
 
 // paletteBranchPicker 列出本地分支供命令面板使用。

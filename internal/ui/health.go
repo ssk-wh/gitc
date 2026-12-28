@@ -83,7 +83,7 @@ func (a *App) openHealthCheck() {
 	if len(noUpstream) > 0 {
 		label := fmt.Sprintf(i18n.S("无上游的本地分支：%d 个", "%d branches without upstream"), len(noUpstream))
 		choices = append(choices, choice{label: label, desc: truncate(strings.Join(noUpstream, ", "), 60), action: func(a *App) tea.Cmd {
-			a.setToast(i18n.S("在分支区右键可设置上游", "right-click a branch to set upstream"), false)
+			a.setToast(i18n.S("在分支区按 b 打开菜单可设置上游", "press b on a branch to set upstream"), false)
 			return nil
 		}})
 	}

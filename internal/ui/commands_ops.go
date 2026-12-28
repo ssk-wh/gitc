@@ -154,7 +154,7 @@ func (a *App) squashPlan() (hashes []string, head, parent, msg string, err error
 	}
 	lo, hi, ok := a.commitSelectionRows()
 	if !ok {
-		return nil, "", "", "", fmt.Errorf("%s", i18n.S("请先用 Ctrl 选择至少两个连续提交", "select at least two consecutive commits first"))
+		return nil, "", "", "", fmt.Errorf("%s", i18n.S("请先用 Shift+↑↓ 或 Ctrl 点击选择至少两个连续提交", "select at least two consecutive commits with Shift+arrows or Ctrl-click first"))
 	}
 	if lo != a.dirtyOffset() {
 		return nil, "", "", "", fmt.Errorf("%s", i18n.S("只能合并从最新提交（HEAD）开始的一段", "squash must start from HEAD"))

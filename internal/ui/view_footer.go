@@ -77,20 +77,20 @@ type tipShowMsg struct{ gen int }
 var tips = [][2]string{
 	{"Ctrl+P 打开命令面板，搜索并执行所有操作", "Ctrl+P opens the command palette to search and run any action"},
 	{"按 / 搜索提交，Enter 可搜全部历史", "press / to search; Enter searches full history"},
-	{"Ctrl 多选提交后右键可合并", "Ctrl-select commits, then right-click to squash"},
+	{"Shift+↑↓ 多选提交后按 b 可合并", "Shift-select commits, then press b to squash"},
 	{"F5 刷新，L 查看命令输出", "F5 refreshes; L shows command output"},
 	{"空格暂存文件，c 提交", "Space stages a file; c commits"},
-	{"右键文件可复制路径或在文件管理器中打开", "right-click a file to copy its path or reveal it"},
-	{"Tab 切换区域，拖动分隔线调整布局", "Tab switches panes; drag dividers to resize"},
+	{"b 菜单可复制路径或在文件管理器中打开", "press b on a file to copy its path or reveal it"},
+	{"Tab 切换区域，Ctrl+P 搜索“布局”可调整布局", "Tab switches panes; Ctrl+P → adjust layout resizes panes"},
 	{"z 储藏改动，Z 跳到储藏分组", "z stashes changes; Z jumps to stashes"},
 	{"v 筛选提交显示的分支", "v filters commits by branch"},
 	{"? 查看完整帮助", "? opens full help"},
 	{"gitc --update 更新到最新版本", "gitc --update upgrades to the latest release"},
 	{"支持添加多个项目，自动保存为工作区", "add multiple projects; the workspace is saved automatically"},
 	{"按 : 运行 git 命令（交互式命令请在终端执行）", "press : to run a git command (interactive ones in a terminal)"},
-	{"右键项目可新建 worktree", "right-click a project to create a worktree"},
-	{"文件区右键可复制路径或在文件管理器中打开", "right-click a file to copy its path or reveal it"},
-	{"提交/文件 diff 页可右键双击或按鼠标侧键返回", "right double-click or the mouse back button returns from commit/file diff"},
+	{"项目区按 b 可新建 worktree", "press b on a project to create a worktree"},
+	{"文件区 +/- 可全部展开或折叠目录", "press +/- in files to expand or collapse all directories"},
+	{"diff 详情页按 Esc 返回（右键双击或侧键同样可用）", "press Esc to return from diff details (right double-click or mouse back also works)"},
 }
 
 func (a *App) tipsBlocked() bool {
@@ -195,6 +195,6 @@ func (a *App) contextHints() string {
 	case PaneInfo:
 		return i18n.S("↑↓/滚轮 阅读提交信息  ⏎ 完整详情  b/右键 菜单", "↑↓/wheel read info  ⏎ details  b/right-click menu")
 	default:
-		return i18n.S("↑↓ 选择提交  ⏎ 详情  b/右键 菜单  Tab 切区  / 搜索  ? 帮助", "↑↓ select commit  ⏎ details  b/right-click menu  Tab switch  / search  ? help")
+		return i18n.S("↑↓ 选择提交  Shift 多选  ⏎ 详情  b 菜单  Tab 切区  / 搜索", "↑↓ select  Shift range  ⏎ details  b menu  Tab pane  / search")
 	}
 }
