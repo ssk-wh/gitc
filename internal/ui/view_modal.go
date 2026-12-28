@@ -11,14 +11,17 @@ import (
 
 // viewLog 渲染命令日志覆盖层。
 func (a *App) viewLog() string {
-	viewH := a.height - 2
+	viewH := a.overlayBodyRows()
 	off := a.detail.offset
-	end := off + viewH
-	if end > len(a.logs) {
-		end = len(a.logs)
+	if off < 0 {
+		off = 0
 	}
 	if off > len(a.logs) {
 		off = len(a.logs)
+	}
+	end := off + viewH
+	if end > len(a.logs) {
+		end = len(a.logs)
 	}
 	var b strings.Builder
 	b.WriteString(styleTitle.Render(i18n.S("命令输出", "command output")))
@@ -29,6 +32,9 @@ func (a *App) viewLog() string {
 		} else {
 			b.WriteString(truncate(ln, a.width))
 		}
+		b.WriteByte('\n')
+	}
+	for i := end - off; i < viewH; i++ {
 		b.WriteByte('\n')
 	}
 	hint := truncate(i18n.S("↑/↓ 滚动  Pgup/Pgdn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  Pgup/Pgdn page  Home/End first/last  Esc back"), a.width)

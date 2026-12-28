@@ -40,22 +40,37 @@ func relativeTime(t time.Time) string {
 	}
 }
 
+// overlayBodyRows 返回全屏覆盖层（详情/命令日志）除标题与底部提示外的可视内容行数。
+// 渲染与滚动上限必须共用同一口径，避免宽屏下少滚一行。
+func (a *App) overlayBodyRows() int {
+	rows := a.height - 2 // 标题 + 底部提示各占 1 行
+	if rows < 1 {
+		rows = 1
+	}
+	return rows
+}
+
 // clampOverlayScroll 限制覆盖层滚动位置。
 func (a *App) clampOverlayScroll() {
-	var total int
+	var total, rows int
 	switch a.overlay {
 	case overlayDetail:
 		total = len(a.detail.lines)
+		rows = a.overlayBodyRows()
 	case overlayLog:
 		total = len(a.logs)
+		rows = a.overlayBodyRows()
 	case overlayHelp:
+		rows = a.helpContentRows()
 		if a.width >= helpSplitMinWidth {
 			total = len(helpKeyLines())
 		} else {
 			total = len(helpLines())
 		}
+	default:
+		rows = a.helpContentRows()
 	}
-	max := total - a.helpContentRows()
+	max := total - rows
 	if max < 0 {
 		max = 0
 	}
@@ -69,10 +84,7 @@ func (a *App) clampOverlayScroll() {
 
 // viewDetailOverlay 渲染详情覆盖层。
 func (a *App) viewDetailOverlay() string {
-	viewH := a.height - 2 // 标题 + 底部提示各占 1 行
-	if viewH < 1 {
-		viewH = 1
-	}
+	viewH := a.overlayBodyRows()
 	var lines []string
 	if a.detail.loading {
 		lines = []string{styleDim.Render(i18n.S("加载中…", "loading…"))}
@@ -82,12 +94,15 @@ func (a *App) viewDetailOverlay() string {
 		lines = a.detail.lines
 	}
 	off := a.detail.offset
-	end := off + viewH
-	if end > len(lines) {
-		end = len(lines)
+	if off < 0 {
+		off = 0
 	}
 	if off > len(lines) {
 		off = len(lines)
+	}
+	end := off + viewH
+	if end > len(lines) {
+		end = len(lines)
 	}
 	var b strings.Builder
 	title := a.detail.title
@@ -98,6 +113,10 @@ func (a *App) viewDetailOverlay() string {
 	b.WriteByte('\n')
 	for _, ln := range lines[off:end] {
 		b.WriteString(colorizeDiffLine(ln, a.width))
+		b.WriteByte('\n')
+	}
+	// 内容不足时补齐空行，保证底部按键提示始终固定在屏幕最后一行。
+	for i := end - off; i < viewH; i++ {
 		b.WriteByte('\n')
 	}
 	hint := truncate(i18n.S("↑/↓ 滚动  Pgup/Pgdn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  Pgup/Pgdn page  Home/End first/last  Esc back"), a.width)
