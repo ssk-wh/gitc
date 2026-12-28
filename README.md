@@ -55,7 +55,7 @@ Windows（PowerShell）：
 irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 ```
 
-安装脚本会从 GitHub Releases 下载对应平台二进制，校验 SHA256，并写入 PATH。可用 `GITC_VERSION` 指定版本、`GITC_MIRROR` 指定镜像。
+安装脚本会从 GitHub Releases 下载对应平台安装包，强制校验 SHA256，并写入 PATH。可用 `GITC_VERSION` 指定版本；默认仅直连 GitHub，只有显式设置 `GITC_MIRROR` 时才会在直连失败后尝试镜像。
 
 Release 页面提供各平台的**安装包**：
 
@@ -65,7 +65,7 @@ Release 页面提供各平台的**安装包**：
 
 > 所有产物文件名都带版本号。Release 只提供安装包：Windows 自包含 exe、Linux deb、macOS pkg。安装脚本与 `gitc --update` 都会下载对应安装包并解出其中的 gitc 二进制。
 
-> **注意**：`GITC_MIRROR` 指向的是第三方镜像，第三方镜像非可信来源，可能篡改下载内容，请您注意风险。gitc 默认直连 GitHub，不经过任何第三方。
+> **注意**：`GITC_MIRROR` 指向的是第三方镜像，第三方镜像非可信来源，可能篡改下载内容，请您注意风险。gitc 默认直连 GitHub，不经过任何第三方；不要轻易设置 `GITC_MIRROR`。
 
 ### 其他方式
 

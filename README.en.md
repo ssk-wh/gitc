@@ -55,7 +55,7 @@ Windows (PowerShell):
 irm https://ssk-wh.github.io/gitc/install.ps1 | iex
 ```
 
-The installer downloads the matching binary from GitHub Releases, verifies its SHA256, and adds it to PATH. Use `GITC_VERSION` to pin a version and `GITC_MIRROR` to use a mirror.
+The installer downloads the matching package from GitHub Releases, verifies its SHA256, and adds it to PATH. Use `GITC_VERSION` to pin a version. It connects directly to GitHub by default; a mirror is attempted only when `GITC_MIRROR` is explicitly set and the direct download fails.
 
 Each release ships **installers** per platform:
 
@@ -65,7 +65,7 @@ Each release ships **installers** per platform:
 
 > Every artifact name includes the version. Releases only ship installers: a self-contained Windows exe, a Linux deb and a macOS pkg. The install scripts and `gitc --update` download the matching package and extract the gitc binary.
 
-> **Note**: `GITC_MIRROR` points to a third-party mirror. Third-party mirrors are not trusted sources and may alter downloads; please use them with caution. gitc connects to GitHub directly by default and never routes through a third party.
+> **Note**: `GITC_MIRROR` points to a third-party mirror. Third-party mirrors are not trusted sources and may alter downloads; please use them with caution. gitc connects to GitHub directly by default and never routes through a third party; avoid setting `GITC_MIRROR` unless you understand the risk.
 
 ### Other options
 

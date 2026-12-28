@@ -13,7 +13,7 @@ func TestInstallScriptsMatchReleaseAssets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shText := string(sh)
+	shText := strings.ReplaceAll(string(sh), "\r\n", "\n")
 	for _, want := range []string{
 		`pkg="gitc-${tag}-linux-${arch}.deb"`,
 		`pkg="gitc-${tag}-darwin-${arch}.pkg"`,
@@ -22,6 +22,10 @@ func TestInstallScriptsMatchReleaseAssets(t *testing.T) {
 		"SHA256SUMS",
 		"GITC_VERSION",
 		"GITC_MIRROR",
+		`MIRROR="${GITC_MIRROR:-}"`,
+		`if [ -z "$MIRROR" ]; then`,
+		"下载 SHA256SUMS 失败",
+		"SHA256 校验失败",
 	} {
 		if !strings.Contains(shText, want) {
 			t.Errorf("install.sh 缺少关键逻辑 %q", want)
@@ -30,17 +34,22 @@ func TestInstallScriptsMatchReleaseAssets(t *testing.T) {
 	for _, obsolete := range []string{
 		`name="gitc-${os}-${arch}"`,
 		`$base/$name`,
+		"gh-proxy.com",
+		`MIRROR:-http`,
 	} {
 		if strings.Contains(shText, obsolete) {
-			t.Errorf("install.sh 仍包含旧裸二进制资产逻辑 %q", obsolete)
+			t.Errorf("install.sh 仍包含禁止的逻辑 %q", obsolete)
 		}
+	}
+	if strings.Contains(shText, "if download \"$base/SHA256SUMS\"") {
+		t.Error("install.sh 仍会在 SHA256SUMS 下载失败时静默跳过校验")
 	}
 
 	ps, err := os.ReadFile("install.ps1")
 	if err != nil {
 		t.Fatal(err)
 	}
-	psText := string(ps)
+	psText := strings.ReplaceAll(string(ps), "\r\n", "\n")
 	for _, want := range []string{
 		`$name = "gitc-$tag-windows-$Arch.exe"`,
 		`--dir $BinDir --silent`,
@@ -48,12 +57,22 @@ func TestInstallScriptsMatchReleaseAssets(t *testing.T) {
 		"SHA256SUMS",
 		"GITC_VERSION",
 		"GITC_MIRROR",
+		`$Mirror = if ($env:GITC_MIRROR) { $env:GITC_MIRROR } else { $null }`,
+		`if (-not $Mirror) {`,
+		"Failed to download SHA256SUMS",
+		"SHA256 mismatch",
 	} {
 		if !strings.Contains(psText, want) {
 			t.Errorf("install.ps1 缺少关键逻辑 %q", want)
 		}
 	}
-	if strings.Contains(psText, `"gitc-windows-$Arch.exe"`) {
-		t.Error("install.ps1 仍包含旧无版本 Windows 资产名")
+	for _, forbidden := range []string{
+		`"gitc-windows-$Arch.exe"`,
+		"gh-proxy.com",
+		"SHA256 check skipped",
+	} {
+		if strings.Contains(psText, forbidden) {
+			t.Errorf("install.ps1 仍包含禁止的逻辑 %q", forbidden)
+		}
 	}
 }
