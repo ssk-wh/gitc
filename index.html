@@ -3,7 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b100d">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
   <title>gitc — 终端 Git 工作台</title>
   <meta name="description" content="gitc 是终端里的 Git 工作台：提交图、worktree、diff、命令日志和主题，一屏掌握。支持 Windows、macOS 和 Linux。">
   <meta property="og:title" content="gitc — 终端 Git 工作台">
@@ -12,15 +13,13 @@
   <meta property="og:url" content="https://ssk-wh.github.io/gitc/">
   <meta property="og:image" content="https://ssk-wh.github.io/gitc/assets/gitc-main.png">
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;600;700&display=swap">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
   <header class="site-header">
     <div class="wrap nav">
-      <a class="brand" href="./"><span class="brand-mark">▐</span> gitc <span class="brand-mark">▌</span></a>
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true">▐</span> gitc <span class="brand-mark" aria-hidden="true">▌</span></a>
       <nav class="nav-links" aria-label="主导航">
         <a href="#features">功能</a>
         <a href="#demo">演示</a>
@@ -35,7 +34,7 @@
     </div>
   </header>
 
-  <main>
+  <main id="main">
     <section class="hero">
       <div class="wrap hero-inner">
         <div class="hero-copy">
@@ -52,7 +51,7 @@
         </div>
         <div class="visual">
           <div class="terminal">
-            <div class="terminal-bar"><i></i><i></i><i></i><span>gitc — 演示</span></div>
+            <div class="terminal-bar"><i></i><i></i><i></i><span class="terminal-title">gitc — 演示</span><span class="terminal-meta">workspace</span></div>
             <img src="assets/gitc-main.png" alt="gitc 终端工作台：提交列表、文件和 diff" width="2928" height="1668">
           </div>
         </div>
@@ -61,10 +60,10 @@
 
     <div class="wrap">
       <div class="proof" aria-label="概览">
-        <div><span>万级提交仓库首帧<strong>&lt;50ms</strong></span></div>
-        <div><span>运行时<strong>0</strong>依赖（除 Git）</span></div>
-        <div><span><strong>7</strong>套内置主题，完整语义色</span></div>
-        <div><span><strong>3</strong>大平台共用一个终端工具</span></div>
+        <div><strong>&lt;50ms</strong><span>万级提交仓库首帧</span></div>
+        <div><strong>0</strong><span>运行时依赖（除 Git）</span></div>
+        <div><strong>7</strong><span>套内置主题，完整语义色</span></div>
+        <div><strong>3</strong><span>大平台共用一个终端工具</span></div>
       </div>
     </div>
 
@@ -74,36 +73,43 @@
           <div><p class="eyebrow">为流畅而建</p><h2>提交之间的一切.</h2></div>
           <p>把每天都会用到的 Git 操作放进一个工作台，顺手补上终端里容易丢掉的细节。</p>
         </div>
-        <div class="feature-grid">
-          <article class="feature">
+        <div class="bento">
+          <article class="feature span-7">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 8.2v7.6M8.1 6h4.3a3 3 0 0 1 3 3v.8"/></svg></div>
             <div class="feature-body"><h3>看见完整提交图</h3>
               <p>拓扑排序 + 多 lane 图布局，分支颜色跟随历史；HEAD、当天提交、tag 和上游状态始终清楚。</p></div>
           </article>
-          <article class="feature">
+          <article class="feature span-5">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h10M4 17h13"/><circle cx="18" cy="17" r="2"/></svg></div>
             <div class="feature-body"><h3>项目与 worktree</h3>
               <p>一个工作区管理多个仓库。worktree 以树形展示，可切换、新建、锁定、prune 或在文件管理器中打开。</p></div>
           </article>
-          <article class="feature">
+          <article class="feature span-4">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 12h5M8 15h7"/></svg></div>
             <div class="feature-body"><h3>不用来回切 diff</h3>
               <p>文件 diff 就在旁边；按 Enter、双击文件或内容区，进入单独 diff 页面，鼠标侧键即可返回。</p></div>
           </article>
-          <article class="feature">
+          <article class="feature span-4">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5l5 5M4 10V4h6M19 19l-5-5M20 14v6h-6"/></svg></div>
             <div class="feature-body"><h3>键盘和鼠标一起用</h3>
               <p>点击、拖动分隔线、右键标题或直接用键盘。菜单浮在工作区上，不抢走你的上下文。</p></div>
           </article>
-          <article class="feature">
-            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16v12H4z"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></div>
-            <div class="feature-body"><h3>能看懂的命令日志</h3>
-              <p>看到原始 Git 命令、它的输出，以及执行中/成功/失败状态。按 <kbd>:</kbd> 可以透传任意命令。</p></div>
-          </article>
-          <article class="feature">
+          <article class="feature span-4">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l2.4 5.2L20 9l-4 4 1 5.8-5-2.7-5 2.7 1-5.8-4-4 5.6-.8z"/></svg></div>
             <div class="feature-body"><h3>细节里的安全</h3>
               <p>危险操作先确认，凭据自动脱敏，外部 Git 变化静默刷新，不打断你正在做的事。</p></div>
+          </article>
+          <article class="feature span-12 feature-log">
+            <div class="feature-copy">
+              <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16v12H4z"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></div>
+              <div class="feature-body"><h3>能看懂的命令日志</h3>
+                <p>看到原始 Git 命令、它的输出，以及执行中/成功/失败状态。按 <kbd>:</kbd> 可以透传任意命令。</p></div>
+            </div>
+            <div class="command-preview" aria-hidden="true">
+              <div><span class="ok">✓</span><code>git status --porcelain=v2 --branch</code></div>
+              <div><span class="ok">✓</span><code>git log --graph --oneline --decorate</code></div>
+              <div><span class="ok">✓</span><code>git diff --stat HEAD</code></div>
+            </div>
           </article>
         </div>
       </div>
@@ -111,7 +117,12 @@
 
     <section class="demo" id="demo">
       <div class="wrap demo-inner">
-        <div><p class="eyebrow">看它动起来</p><h2>少一点仪式感.<br>多一点 Git.</h2><p>暂存文件、筛选提交、查看详情、复制 SHA。工作台跟得上键盘，也跟得上鼠标。</p><p class="meta" style="margin-top: 26px; color: var(--muted);">GIF · 真实终端操作</p></div>
+        <div class="demo-copy">
+          <p class="eyebrow">看它动起来</p>
+          <h2>少一点仪式感.<br>多一点 Git.</h2>
+          <p>暂存文件、筛选提交、查看详情、复制 SHA。工作台跟得上键盘，也跟得上鼠标。</p>
+          <p class="demo-meta">GIF · 真实终端操作</p>
+        </div>
         <div class="demo-frame"><img src="assets/gitc-demo.gif" alt="gitc 操作演示：右键菜单、搜索、提交详情和复制提示" loading="lazy"></div>
       </div>
     </section>
@@ -119,7 +130,8 @@
     <section class="section" id="download">
       <div class="wrap download">
         <div>
-          <p class="eyebrow">获取 gitc</p><h2>装一次.<br>快很多.</h2>
+          <p class="eyebrow">获取 gitc</p>
+          <h2>装一次.<br>快很多.</h2>
           <p>选择适合你系统的最新版本。提供 Windows 安装器、macOS pkg 与 Linux deb 安装包，安装脚本会先校验 SHA256 再加入 PATH。</p>
           <div class="install-list">
             <div><h3>Linux / macOS · 一条命令</h3><div class="code"><code>curl -fsSL https://ssk-wh.github.io/gitc/install | bash</code><button class="copy" data-copy="curl -fsSL https://ssk-wh.github.io/gitc/install | bash">复制</button></div></div>
@@ -142,8 +154,12 @@
 
     <section class="keys" id="keys">
       <div class="wrap keys-inner">
-        <div><p class="eyebrow">键盘优先</p><h2>先记这些.</h2><p style="margin-top: 20px; max-width: 28ch;">按 <kbd>?</kbd> 查看完整帮助，包括每个鼠标手势和菜单。</p></div>
-        <div style="min-width: 0; overflow-x: auto;">
+        <div class="keys-copy">
+          <p class="eyebrow">键盘优先</p>
+          <h2>先记这些.</h2>
+          <p>按 <kbd>?</kbd> 查看完整帮助，包括每个鼠标手势和菜单。</p>
+        </div>
+        <div class="keys-table-wrap">
           <table class="key-table"><tbody>
             <tr><td><kbd>↑</kbd> <kbd>↓</kbd> <kbd>Tab</kbd></td><td>移动和切换区域</td></tr>
             <tr><td><kbd>Space</kbd> / <kbd>c</kbd></td><td>暂存文件 / 提交</td></tr>
@@ -161,7 +177,7 @@
 
   <footer class="footer">
     <div class="wrap footer-inner">
-      <div class="footer-brand"><span class="brand-mark">▐</span> gitc <span class="brand-mark">▌</span><span>终端 Git 工作台</span></div>
+      <div class="footer-brand"><span class="brand-mark" aria-hidden="true">▐</span> gitc <span class="brand-mark" aria-hidden="true">▌</span><span>终端 Git 工作台</span></div>
       <nav class="footer-links" aria-label="页脚">
         <a href="https://github.com/ssk-wh/gitc" rel="noopener">GitHub</a>
         <a href="https://github.com/ssk-wh/gitc/releases" rel="noopener">发布版本</a>
