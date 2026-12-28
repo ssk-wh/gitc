@@ -93,8 +93,10 @@ func newTextArea(placeholder string) textarea.Model {
 	ta.Placeholder = placeholder
 	ta.Focus()
 	ta.CharLimit = 8000
+	// 去掉默认左侧粗竖线 prompt，滚动条统一绘制在右侧。
+	ta.Prompt = ""
 	ta.SetWidth(60)
-	ta.SetHeight(6)
+	ta.SetHeight(defaultTextAreaRows)
 	return ta
 }
 

@@ -209,6 +209,16 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 		}
+		if a.modal.kind == modalText {
+			switch {
+			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonWheelUp:
+				scrollTextArea(&a.modal.text, -3)
+				return a, nil
+			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonWheelDown:
+				scrollTextArea(&a.modal.text, 3)
+				return a, nil
+			}
+		}
 		if a.modal.kind != modalChoice && m.Action == tea.MouseActionMotion {
 			a.modalHover = a.modalButtonAt(m.X, m.Y)
 			return a, nil

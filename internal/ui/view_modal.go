@@ -342,6 +342,8 @@ func (a *App) modalBoxLines() []string {
 		body.WriteString(m.input2.View())
 		body.WriteString("\n\n" + a.modalButtonLine(a.modalOKLabel()))
 	case modalText:
+		m.text.SetWidth(w - 4)
+		m.text.SetHeight(a.textAreaRows())
 		body.WriteString(m.text.View())
 		body.WriteString("\n" + a.modalButtonLine(a.modalOKLabel()))
 	case modalCommand:
@@ -407,6 +409,24 @@ func (a *App) modalBoxLines() []string {
 	}
 	rendered := box.Width(w).Render(body.String())
 	lines := strings.Split(rendered, string(rune(10)))
+	if m.kind == modalText {
+		if off, total, visible := textAreaScrollState(&m.text); total > visible {
+			boxW := 0
+			for _, l := range lines {
+				if lw := strWidth(l); lw > boxW {
+					boxW = lw
+				}
+			}
+			if start, thumb, ok := scrollThumb(off, total, visible, visible); ok {
+				for i := 0; i < thumb; i++ {
+					idx := 4 + start + i
+					if idx > 0 && idx < len(lines)-1 {
+						lines[idx] = replaceCellStyled(lines[idx], boxW-2, styleAccent.Render("┃"))
+					}
+				}
+			}
+		}
+	}
 	if m.kind == modalCommand {
 		cmds := a.filteredPalette()
 		rows := paletteVisibleRows(a.height)
