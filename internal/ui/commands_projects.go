@@ -387,7 +387,7 @@ func (a *App) openProjectPicker() {
 	if err != nil || dir == "" {
 		dir = "."
 	}
-	a.modal = &modal{kind: modalDirPicker, title: i18n.S("选择项目目录", "choose project directory")}
+	a.modal = &modal{kind: modalDirPicker, title: i18n.S("选择项目目录", "choose project directory"), hover: -1}
 	a.loadProjectDir(dir)
 }
 
@@ -406,6 +406,7 @@ func (a *App) loadProjectDir(dir string) {
 	m.dirs = nil
 	m.err = ""
 	m.sel = 0
+	m.hover = -1
 	m.listOff = 0
 	if err != nil {
 		m.err = firstLine(err.Error())

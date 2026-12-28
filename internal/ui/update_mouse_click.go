@@ -258,6 +258,16 @@ func (a *App) modalClick(m tea.MouseMsg) tea.Cmd {
 		}
 		return nil
 	}
+	if a.modal.kind == modalDirPicker {
+		if id := a.modalButtonAt(m.X, m.Y); id != 0 {
+			return a.modalButtonClick(m)
+		}
+		if idx, ok := a.dirPickerRowAt(m.X, m.Y); ok {
+			a.modal.sel = idx
+			return a.dirPickerActivate()
+		}
+		return nil
+	}
 	if a.modal.kind != modalChoice {
 		return a.modalButtonClick(m)
 	}

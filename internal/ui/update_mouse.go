@@ -192,6 +192,23 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 		}
+		if a.modal.kind == modalDirPicker {
+			switch {
+			case m.Action == tea.MouseActionMotion:
+				a.modalDirPickerHoverRow(m.X, m.Y)
+				return a, nil
+			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonWheelUp:
+				if a.modal.sel > 0 {
+					a.modal.sel--
+				}
+				return a, nil
+			case m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonWheelDown:
+				if a.modal.sel < 1+len(a.modal.dirs) {
+					a.modal.sel++
+				}
+				return a, nil
+			}
+		}
 		if a.modal.kind != modalChoice && m.Action == tea.MouseActionMotion {
 			a.modalHover = a.modalButtonAt(m.X, m.Y)
 			return a, nil

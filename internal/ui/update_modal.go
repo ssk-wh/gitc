@@ -142,19 +142,23 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "esc", "q":
 			a.modal = nil
 		case "up":
+			m.hover = -1
 			if m.sel > 0 {
 				m.sel--
 			}
 		case "down":
+			m.hover = -1
 			if m.sel < entries-1 {
 				m.sel++
 			}
 		case "pgup":
+			m.hover = -1
 			m.sel -= 8
 			if m.sel < 0 {
 				m.sel = 0
 			}
 		case "pgdown":
+			m.hover = -1
 			m.sel += 8
 			if m.sel >= entries {
 				m.sel = entries - 1
@@ -167,16 +171,7 @@ func (a *App) handleModalKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case "s":
 			return a, a.chooseProjectDir(m.dir)
 		case "enter", " ":
-			switch {
-			case m.sel == 0:
-				return a, a.chooseProjectDir(m.dir)
-			case m.sel == 1:
-				if parent := filepath.Dir(m.dir); parent != m.dir {
-					a.loadProjectDir(parent)
-				}
-			case m.sel-2 < len(m.dirs):
-				a.loadProjectDir(filepath.Join(m.dir, m.dirs[m.sel-2]))
-			}
+			return a, a.dirPickerActivate()
 		}
 		return a, nil
 	case modalInput:

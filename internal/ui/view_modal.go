@@ -178,13 +178,7 @@ func (a *App) modalBoxLines() []string {
 		for _, d := range m.dirs {
 			entries = append(entries, d+"/")
 		}
-		rows := a.height - 12
-		if rows < 5 {
-			rows = 5
-		}
-		if rows > 14 {
-			rows = 14
-		}
+		rows := a.dirPickerRows()
 		if m.sel < m.listOff {
 			m.listOff = m.sel
 		}
@@ -204,8 +198,14 @@ func (a *App) modalBoxLines() []string {
 			if i == m.sel {
 				marker = "› "
 				style = styleSel
+			} else if i == m.hover {
+				style = styleRowHover
 			}
-			body.WriteString(style.Render(truncate(marker+entries[i], w-4)))
+			text := truncate(marker+entries[i], w-4)
+			if i == m.sel || i == m.hover {
+				text = padRight(text, w-4)
+			}
+			body.WriteString(style.Render(text))
 			body.WriteString(string(rune(10)))
 		}
 		if m.err != "" {
