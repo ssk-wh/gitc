@@ -41,8 +41,8 @@
         <div class="hero-copy">
           <div class="hero-term" aria-hidden="true"><span class="prompt">~</span><span class="dollar">$</span><span class="typed" id="heroType"></span><span class="caret"></span></div>
           <p class="kicker">Terminal Git workspace · Open source</p>
-          <h1>Your repository.<br><em>One screen.</em></h1>
-          <p class="lede">gitc turns Git into a fast, spacious workspace. Browse the graph, worktrees and diffs; stage, commit and push without leaving the terminal. Keyboard first, mouse welcome.</p>
+          <h1>Your whole repo.<br><em>One clear screen.</em></h1>
+          <p class="lede">gitc turns Git into a fast, spacious terminal workspace. Follow every branch and worktree, read diffs beside your history, and stage, commit, rebase or push — all without leaving the keyboard.</p>
           <div class="actions">
             <a class="btn primary" id="heroDownload" href="https://github.com/ssk-wh/gitc/releases/latest" data-download>Download for <span id="heroPlatform">your system</span> <span class="arr">↓</span></a>
             <a class="btn ghost" href="https://github.com/ssk-wh/gitc" rel="noopener">View source <span class="arr">↗</span></a>
@@ -54,10 +54,12 @@
             <span>Windows · macOS · Linux</span>
           </div>
         </div>
+      </div>
+      <div class="wrap hero-stage">
         <div class="visual">
           <div class="terminal">
             <div class="terminal-bar"><i></i><i></i><i></i><span class="terminal-title">gitc — demo</span><span class="terminal-meta">workspace</span></div>
-            <img src="assets/gitc-main.png" alt="gitc terminal workspace showing commits, files and diff" width="2928" height="1668">
+            <img src="assets/gitc-main.png" alt="gitc terminal workspace showing commits, files and diff" width="2928" height="1632">
           </div>
         </div>
       </div>
@@ -65,10 +67,10 @@
 
     <div class="wrap">
       <div class="proof" aria-label="At a glance">
-        <div><strong>&lt;50ms</strong><span>10k-commit first frame</span></div>
+        <div><strong>&lt;50ms</strong><span>first frame on a 10k-commit repo</span></div>
         <div><strong>0</strong><span>runtime dependencies beyond Git</span></div>
-        <div><strong>7</strong><span>built-in themes, fully tokenized</span></div>
-        <div><strong>3</strong><span>platforms, one native tool</span></div>
+        <div><strong>7</strong><span>built-in themes with semantic tokens</span></div>
+        <div><strong>3</strong><span>platforms. one fast binary.</span></div>
       </div>
     </div>
 
@@ -76,39 +78,58 @@
       <div class="wrap">
         <div class="section-head">
           <div><p class="eyebrow">Built for flow</p><h2>Everything between commits.</h2></div>
-          <p>One workspace for the parts of Git you use every day, with the details that usually get lost in a terminal.</p>
+          <p>One calm workspace for the parts of Git you use every day — with the context that usually gets lost in a terminal.</p>
         </div>
         <div class="bento">
           <article class="feature span-7">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="2.2"/><circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="12" r="2.2"/><path d="M6 8.2v7.6M8.1 6h4.3a3 3 0 0 1 3 3v.8"/></svg></div>
-            <div class="feature-body"><h3>See the whole graph</h3>
-              <p>A topological commit graph with lane colors that follow branch history. HEAD, today’s commits, tags and upstream state stay legible.</p></div>
+            <div class="feature-body">
+              <p class="feature-tag">Graph</p>
+              <h3>See the whole story</h3>
+              <p>A topological commit graph with lane colors that follow branch history. HEAD, tags, today’s commits and upstream state stay readable at a glance.</p>
+              <div class="lane-strip" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+            </div>
           </article>
           <article class="feature span-5">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 7h16M4 12h10M4 17h13"/><circle cx="18" cy="17" r="2"/></svg></div>
-            <div class="feature-body"><h3>Projects and worktrees</h3>
-              <p>Keep several repositories in one workspace. Worktrees live in a tree, ready to switch, create, lock, prune or reveal in your file manager.</p></div>
+            <div class="feature-body">
+              <p class="feature-tag">Worktrees</p>
+              <h3>Every repo, one workspace</h3>
+              <p>Keep several repositories and their worktrees in one place. Switch, create, lock, prune or reveal in your file manager without breaking flow.</p>
+            </div>
           </article>
           <article class="feature span-4">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 12h5M8 15h7"/></svg></div>
-            <div class="feature-body"><h3>Diff without tab hopping</h3>
-              <p>Open a file’s diff in place, or enter a focused diff page with Enter, double-click or the mouse back button.</p></div>
+            <div class="feature-body">
+              <p class="feature-tag">Diff</p>
+              <h3>Diffs where you need them</h3>
+              <p>Read a file’s diff beside its history, then open a focused view with Enter or a double-click. The mouse back button returns you instantly.</p>
+            </div>
           </article>
           <article class="feature span-4">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M5 5l5 5M4 10V4h6M19 19l-5-5M20 14v6h-6"/></svg></div>
-            <div class="feature-body"><h3>Mouse and keyboard, together</h3>
-              <p>Click, drag dividers, right-click a title or use the keyboard. Context menus float above the workspace instead of stealing it.</p></div>
+            <div class="feature-body">
+              <p class="feature-tag">Input</p>
+              <h3>Keyboard and mouse, together</h3>
+              <p>Every action has a shortcut. Click, drag dividers or right-click a title when that is faster — context menus float above the work instead of stealing focus.</p>
+            </div>
           </article>
           <article class="feature span-4">
             <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 3l2.4 5.2L20 9l-4 4 1 5.8-5-2.7-5 2.7 1-5.8-4-4 5.6-.8z"/></svg></div>
-            <div class="feature-body"><h3>Details that stay safe</h3>
-              <p>Destructive actions ask first. Credentials are redacted. External Git changes refresh quietly while you work.</p></div>
+            <div class="feature-body">
+              <p class="feature-tag">Safety</p>
+              <h3>Safe by default</h3>
+              <p>Destructive actions ask first. Credentials are redacted from history. External Git changes refresh quietly while you stay in flow.</p>
+            </div>
           </article>
           <article class="feature span-12 feature-log">
             <div class="feature-copy">
               <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 6h16v12H4z"/><path d="M7 9l3 3-3 3M13 15h4"/></svg></div>
-              <div class="feature-body"><h3>A command log you can read</h3>
-                <p>See the original Git command, its output and a running/success/error state. Raw passthrough is one press of <kbd>:</kbd> away.</p></div>
+              <div class="feature-body">
+                <p class="feature-tag">Command log</p>
+                <h3>Git, still visible</h3>
+                <p>See the exact Git command, its output and its status. Need something raw? Press <kbd>:</kbd> and pass any Git command straight through.</p>
+              </div>
             </div>
             <div class="command-preview" aria-hidden="true">
               <div><span class="ok">✓</span><code>git status --porcelain=v2 --branch</code></div>
@@ -125,10 +146,10 @@
         <div class="demo-copy">
           <p class="eyebrow">See it move</p>
           <h2>Less ceremony.<br>More Git.</h2>
-          <p>Stage a file, filter commits, inspect a detail, copy a SHA. The workspace keeps pace with the keyboard and the cursor.</p>
+          <p>Stage a file, filter commits, inspect a detail, copy a SHA. gitc keeps pace with your keyboard — and your cursor.</p>
           <p class="demo-meta">GIF · real terminal session</p>
         </div>
-        <div class="demo-frame"><img src="assets/gitc-demo.gif" alt="gitc interaction walkthrough: context menu, search, commit details and copy" loading="lazy"></div>
+        <div class="demo-frame"><img src="assets/gitc-demo.gif" alt="gitc interaction walkthrough: context menu, search, commit details and copy" width="2928" height="1632" loading="lazy"></div>
       </div>
     </section>
 
@@ -137,7 +158,7 @@
         <div>
           <p class="eyebrow">Get gitc</p>
           <h2>Install once.<br>Work faster.</h2>
-          <p>Pick the latest release for your system. Windows installers, macOS pkg, and Linux deb packages are provided; the installer checks SHA256 before putting it on your PATH.</p>
+          <p>Pick the latest build for your system: a Windows installer, macOS pkg or Linux deb. Every download is checked against SHA256 before it lands on your PATH.</p>
           <div class="install-list">
             <div>
               <h3>Linux / macOS · one command</h3>
@@ -172,7 +193,7 @@
         <div class="keys-copy">
           <p class="eyebrow">Keyboard first</p>
           <h2>The short version.</h2>
-          <p>Press <kbd>?</kbd> for the full help page, including every mouse gesture and menu.</p>
+          <p>Press <kbd>?</kbd> for every shortcut, gesture and menu — or simply reach for the mouse.</p>
         </div>
         <div class="keys-table-wrap">
           <table class="key-table">
@@ -187,6 +208,18 @@
               <tr><td><kbd>?</kbd></td><td>Full help and keybindings</td></tr>
             </tbody>
           </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="cta">
+      <div class="wrap cta-inner">
+        <p class="eyebrow">Ready when you are</p>
+        <h2>Put your whole repo<br>on one screen.</h2>
+        <p>Free, open source, and built for the terminal you already use.</p>
+        <div class="actions">
+          <a class="btn primary" href="https://github.com/ssk-wh/gitc/releases/latest" data-download>Download gitc <span class="arr">↓</span></a>
+          <a class="btn ghost" href="https://github.com/ssk-wh/gitc" rel="noopener">View on GitHub <span class="arr">↗</span></a>
         </div>
       </div>
     </section>
