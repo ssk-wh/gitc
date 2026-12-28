@@ -358,6 +358,34 @@ func TestPushToLocalBare(t *testing.T) {
 	}
 }
 
+// TestPushCurrentBranchWithMismatchedUpstream 当前分支上游名与本地分支名不一致时，
+// Push 应显式推送到 origin 同名分支，而不是被 push.default=simple 拒绝。
+func TestPushCurrentBranchWithMismatchedUpstream(t *testing.T) {
+	_, dir := newTestRepo(t)
+	first := commitFile(t, dir, "a.txt", "1\n", "c1")
+	remote := filepath.Join(tempDir(t), "remote.git")
+	runGit(t, dir, "init", "--bare", remote)
+	runGit(t, dir, "remote", "add", "origin", remote)
+	// 远端先有 gh-pages 分支，且本地 main 的上游指向 origin/gh-pages（名字不一致）。
+	runGit(t, dir, "push", "-q", "origin", "main:refs/heads/gh-pages")
+	runGit(t, dir, "fetch", "-q", "origin")
+	runGit(t, dir, "branch", "--set-upstream-to=origin/gh-pages", "main")
+	second := commitFile(t, dir, "a.txt", "2\n", "c2")
+
+	r := mustRepo(t, dir)
+	if _, err := r.Push(context.Background(), PushOptions{}, "main", nil); err != nil {
+		t.Fatalf("上游名不一致时推送当前分支失败: %v", err)
+	}
+	gotMain := strings.TrimSpace(runGit(t, remote, "rev-parse", "refs/heads/main"))
+	if gotMain != second {
+		t.Fatalf("origin/main = %s，期望 %s", gotMain, second)
+	}
+	gotPages := strings.TrimSpace(runGit(t, remote, "rev-parse", "refs/heads/gh-pages"))
+	if gotPages != first {
+		t.Fatalf("origin/gh-pages 被意外修改: %s，期望 %s", gotPages, first)
+	}
+}
+
 func TestSplitArgs(t *testing.T) {
 	cases := []struct {
 		in   string

@@ -135,6 +135,10 @@ func (r *Repo) Push(ctx context.Context, opts PushOptions, branch string, progre
 		} else {
 			args = append(args, branch)
 		}
+	} else if branch != "" {
+		// 显式指定远端与分支名：即使当前分支的上游名与本地分支名不一致
+		// （push.default=simple 会拒绝裸 push），也推送当前分支到 origin 同名分支。
+		args = append(args, "origin", branch)
 	}
 	return r.runProgress(ctx, args, progress)
 }
