@@ -40,7 +40,7 @@ func (a *App) openHealthCheck() {
 	// 未推送提交。
 	if a.status.Ahead > 0 {
 		label := fmt.Sprintf(i18n.S("未推送提交：%d 个", "%d unpushed commits"), a.status.Ahead)
-		choices = append(choices, choice{label: label, desc: i18n.S("回车推送", "press enter to push"), action: func(a *App) tea.Cmd {
+		choices = append(choices, choice{label: label, desc: i18n.S("回车推送", "press Enter to push"), action: func(a *App) tea.Cmd {
 			return a.push()
 		}})
 	}

@@ -369,7 +369,7 @@ func (a *App) loadFileContent(f fileEntry, working bool) tea.Cmd {
 	title := workingFileTitle(f)
 	if working && strings.HasSuffix(f.path, "/") {
 		a.content = detailModel{title: title, entry: f, working: true, lines: []string{
-			i18n.S("未跟踪目录：空格暂存整个目录，d 丢弃", "untracked directory: space to stage, d to discard"),
+			i18n.S("未跟踪目录：空格暂存整个目录，d 丢弃", "untracked directory: Space to stage, d to discard"),
 		}}
 		return nil
 	}

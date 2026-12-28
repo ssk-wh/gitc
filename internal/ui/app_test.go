@@ -2829,13 +2829,13 @@ func TestFilesHintFollowsStagedState(t *testing.T) {
 	}
 	a.setFiles([]fileEntry{{path: "a.txt", status: "M"}})
 	a.fileSel = 0
-	if h := a.contextHints(); !strings.Contains(h, "space 暂存") || strings.Contains(h, "取消暂存") {
+	if h := a.contextHints(); !strings.Contains(h, "Space 暂存") || strings.Contains(h, "取消暂存") {
 		t.Fatalf("未暂存提示 = %q", h)
 	}
 	a.filesOwner = "c:aaaaaaaaaaaa1111"
 	a.setFiles([]fileEntry{{path: "a.txt", status: "M"}})
 	a.fileSel = 0
-	if h := a.contextHints(); strings.Contains(h, "space") {
+	if h := a.contextHints(); strings.Contains(h, "Space") {
 		t.Fatalf("提交文件不应提示暂存 = %q", h)
 	}
 }

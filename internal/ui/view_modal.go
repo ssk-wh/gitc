@@ -31,7 +31,7 @@ func (a *App) viewLog() string {
 		}
 		b.WriteByte('\n')
 	}
-	hint := truncate(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  Home/End first/last  esc back"), a.width)
+	hint := truncate(i18n.S("↑/↓ 滚动  Pgup/Pgdn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  Pgup/Pgdn page  Home/End first/last  Esc back"), a.width)
 	b.WriteString(styleDim.Render(padRight(hint, a.width)))
 	return a.withOverlayScrollbar(b.String(), len(a.logs), off, viewH)
 }
@@ -213,7 +213,7 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString(string(rune(10)))
 		}
 		body.WriteString(string(rune(10)) + a.modalButtonLine(a.modalOKLabel()))
-		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入  ← 上级", "↑↓ select  ⏎ enter  ← up")))
+		body.WriteString(string(rune(10)) + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 进入  ← 上级", "↑↓ select  ⏎ Enter  ← up")))
 	case modalRemoteDir:
 		if !m.isWindows {
 			body.WriteString(styleAccent.Render(truncate(m.dir, w-4)))
@@ -290,9 +290,9 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString(string(rune(10)))
 		}
 		body.WriteString(string(rune(10)) + a.modalButtonLine(a.modalOKLabel()))
-		hint := i18n.S("↑↓ 选择  ⏎ 进入  ← 上级  s 选择当前目录", "↑↓ select  ⏎ enter  ← up  s use this directory")
+		hint := i18n.S("↑↓ 选择  ⏎ 进入  ← 上级  s 选择当前目录", "↑↓ select  ⏎ Enter  ← up  s use this directory")
 		if m.isWindows {
-			hint = i18n.S("↑↓ 选择  ⏎ 进入  ← 上级  Tab 切换盘符  s 选择当前目录", "↑↓ select  ⏎ enter  ← up  Tab drives  s use this directory")
+			hint = i18n.S("↑↓ 选择  ⏎ 进入  ← 上级  Tab 切换盘符  s 选择当前目录", "↑↓ select  ⏎ Enter  ← up  Tab drives  s use this directory")
 		}
 		body.WriteString(string(rune(10)) + styleDim.Render(truncate(hint, w-4)))
 	case modalChoice:
@@ -316,7 +316,7 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString(style.Render(text))
 			body.WriteString("\n")
 		}
-		body.WriteString("\n" + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 确认  esc 取消", "↑↓ select  ⏎ confirm  esc cancel")))
+		body.WriteString("\n" + styleDim.Render(i18n.S("↑↓ 选择  ⏎ 确认  Esc 取消", "↑↓ select  ⏎ confirm  Esc cancel")))
 	case modalInput:
 		if m.body != "" {
 			body.WriteString(styleBad.Render(truncate(m.body, w-4)))
@@ -392,7 +392,7 @@ func (a *App) modalBoxLines() []string {
 			body.WriteString("\n")
 		}
 		if a.height >= 11 {
-			body.WriteString("\n" + styleDim.Render(truncate(i18n.S("输入过滤 · ↑↓ 选择 · ⏎ 执行 · Esc 关闭", "type to filter · ↑↓ select · ⏎ run · esc close"), w-4)))
+			body.WriteString("\n" + styleDim.Render(truncate(i18n.S("输入过滤 · ↑↓ 选择 · ⏎ 执行 · Esc 关闭", "type to filter · ↑↓ select · ⏎ run · Esc close"), w-4)))
 		}
 	}
 	box := styleBox

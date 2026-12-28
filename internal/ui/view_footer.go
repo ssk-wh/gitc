@@ -37,7 +37,7 @@ func (a *App) viewFooter() string {
 	// 搜索：行内输入框在左，提示在右
 	if a.searchActive {
 		left := styleAccent.Render("/ 搜索: ") + a.searchInput.View()
-		right := styleDim.Render(i18n.S("⏎ 全历史  esc 清除", "⏎ history  esc clear"))
+		right := styleDim.Render(i18n.S("⏎ 全历史  Esc 清除", "⏎ history  Esc clear"))
 		return joinFooter(left, right, a.width)
 	}
 	var msg string
@@ -79,7 +79,7 @@ var tips = [][2]string{
 	{"按 / 搜索提交，Enter 可搜全部历史", "press / to search; Enter searches full history"},
 	{"Ctrl 多选提交后右键可合并", "Ctrl-select commits, then right-click to squash"},
 	{"F5 刷新，L 查看命令输出", "F5 refreshes; L shows command output"},
-	{"空格暂存文件，c 提交", "space stages a file; c commits"},
+	{"空格暂存文件，c 提交", "Space stages a file; c commits"},
 	{"右键文件可复制路径或在文件管理器中打开", "right-click a file to copy its path or reveal it"},
 	{"Tab 切换区域，拖动分隔线调整布局", "Tab switches panes; drag dividers to resize"},
 	{"z 储藏改动，Z 跳到储藏分组", "z stashes changes; Z jumps to stashes"},
@@ -132,7 +132,7 @@ func (a *App) setTipToast(s string) {
 
 func (a *App) contextHints() string {
 	if a.modal != nil && a.modal.kind == modalInput {
-		return i18n.S("⏎ 确认  esc 取消", "⏎ confirm  esc cancel")
+		return i18n.S("⏎ 确认  Esc 取消", "⏎ confirm  Esc cancel")
 	}
 	if a.width < 80 {
 		return "↑↓ ⏎ c p/P f / b ? q"
@@ -157,10 +157,10 @@ func (a *App) contextHints() string {
 		return i18n.S("拖动调整大小（双击复位）", "drag to resize (double-click resets)")
 	}
 	if a.searchActive {
-		return i18n.S("输入实时过滤（hash/提交信息）  ⏎ 搜索全部历史  esc 清除", "type to filter (hash/message)  ⏎ full history  esc clear")
+		return i18n.S("输入实时过滤（hash/提交信息）  ⏎ 搜索全部历史  Esc 清除", "type to filter (hash/message)  ⏎ full history  Esc clear")
 	}
 	if a.state.InProgress() {
-		return i18n.S("冲突/中断态：M 继续或终止；space 暂存已解决文件", "in progress: M to continue/abort; space stages resolved files")
+		return i18n.S("冲突/中断态：M 继续或终止；Space 暂存已解决文件", "in progress: M to continue/abort; Space stages resolved files")
 	}
 	if a.busy {
 		return i18n.S("Esc 取消当前操作", "Esc cancel operation")
@@ -172,16 +172,16 @@ func (a *App) contextHints() string {
 	case PaneBranches:
 		return i18n.S("↑↓ 选择  ⏎ 检出  b/右键 菜单  Tab 切区  / 搜索  ? 帮助", "↑↓ select  ⏎ checkout  b/right-click menu  Tab switch  / search  ? help")
 	case PaneChanges:
-		return i18n.S("↑↓ 选择  space 暂存  d 丢弃  D 全部丢弃  a/u 全部  b/右键 菜单", "↑↓ select  space stage  d discard  D discard all  a/u all  b/right-click menu")
+		return i18n.S("↑↓ 选择  Space 暂存  d 丢弃  D 全部丢弃  a/u 全部  b/右键 菜单", "↑↓ select  Space stage  d discard  D discard all  a/u all  b/right-click menu")
 	case PaneFiles:
 		if a.filesOwner != "work" {
 			return i18n.S("↑↓ 切换文件  ⏎ 内容区  b 菜单", "↑↓ files  ⏎ content  b menu")
 		}
 		f := a.selectedFile()
 		if f != nil && f.staged {
-			return i18n.S("↑↓ 切换文件  ⏎ 内容区  space 取消暂存  d 丢弃  b 菜单", "↑↓ files  ⏎ content  space unstage  d discard  b menu")
+			return i18n.S("↑↓ 切换文件  ⏎ 内容区  Space 取消暂存  d 丢弃  b 菜单", "↑↓ files  ⏎ content  Space unstage  d discard  b menu")
 		}
-		return i18n.S("↑↓ 切换文件  ⏎ 内容区  space 暂存  d 丢弃  b 菜单", "↑↓ files  ⏎ content  space stage  d discard  b menu")
+		return i18n.S("↑↓ 切换文件  ⏎ 内容区  Space 暂存  d 丢弃  b 菜单", "↑↓ files  ⏎ content  Space stage  d discard  b menu")
 	case PaneContent:
 		if a.contentHunkActive() {
 			if a.content.entry.staged {
@@ -189,7 +189,7 @@ func (a *App) contextHints() string {
 			}
 			return i18n.S("↑↓ 滚动  [ ] 切换 hunk  s 暂存 hunk  b 菜单", "↑↓ scroll  [ ] hunk  s stage hunk  b menu")
 		}
-		return i18n.S("↑↓ 滚动  PgUp/PgDn 翻页  / 搜索  Tab 切区  b 菜单", "↑↓ scroll  PgUp/PgDn page  / search  Tab switch  b menu")
+		return i18n.S("↑↓ 滚动  Pgup/Pgdn 翻页  / 搜索  Tab 切区  b 菜单", "↑↓ scroll  Pgup/Pgdn page  / search  Tab switch  b menu")
 	case PaneLog:
 		return i18n.S("↑↓/滚轮 查看历史  G 最新  b/右键 菜单", "↑↓/wheel history  G latest  b/right-click menu")
 	case PaneInfo:

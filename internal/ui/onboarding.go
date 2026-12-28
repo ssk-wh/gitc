@@ -94,6 +94,6 @@ func (m Onboarding) View() string {
 		b.WriteString("\n" + styleBad.Render(m.err))
 	}
 	b.WriteString("\n")
-	b.WriteString(styleDim.Render(i18n.S("↑↓ 选择  ⏎ 确认  Esc 退出", "↑↓ select  ⏎ confirm  esc quit")))
+	b.WriteString(styleDim.Render(i18n.S("↑↓ 选择  ⏎ 确认  Esc 退出", "↑↓ select  ⏎ confirm  Esc quit")))
 	return b.String()
 }

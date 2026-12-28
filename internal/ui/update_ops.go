@@ -147,7 +147,7 @@ func (a *App) commitPrompt(amend bool) tea.Cmd {
 		return a.busyToast()
 	}
 	if !amend && len(a.status.Staged) == 0 {
-		a.setToast(i18n.S("没有已暂存的改动（空格键暂存文件）", "nothing staged (press space on a file)"), true)
+		a.setToast(i18n.S("没有已暂存的改动（空格键暂存文件）", "nothing staged (press Space on a file)"), true)
 		return nil
 	}
 	initial := ""

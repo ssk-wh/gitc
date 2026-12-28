@@ -100,7 +100,7 @@ func (a *App) viewDetailOverlay() string {
 		b.WriteString(colorizeDiffLine(ln, a.width))
 		b.WriteByte('\n')
 	}
-	hint := truncate(i18n.S("↑/↓ 滚动  PgUp/PgDn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  PgUp/PgDn page  Home/End first/last  esc back"), a.width)
+	hint := truncate(i18n.S("↑/↓ 滚动  Pgup/Pgdn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  Pgup/Pgdn page  Home/End first/last  Esc back"), a.width)
 	b.WriteString(styleDim.Render(padRight(hint, a.width)))
 	return a.withOverlayScrollbar(b.String(), len(lines), off, viewH)
 }
@@ -169,7 +169,7 @@ func (a *App) viewHelp() string {
 			b.WriteByte('\n')
 		}
 	}
-	b.WriteString(styleDim.Render(i18n.S("↑/↓ 滚动快捷键  PgUp/PgDn 翻页  Esc 返回", "↑/↓ scroll keys  PgUp/PgDn page  esc back")))
+	b.WriteString(styleDim.Render(i18n.S("↑/↓ 滚动快捷键  Pgup/Pgdn 翻页  Esc 返回", "↑/↓ scroll keys  Pgup/Pgdn page  Esc back")))
 	return b.String()
 }
 
@@ -244,11 +244,11 @@ func helpLeftWidth(width int) int {
 func helpRows() [][2]string {
 	return [][2]string{
 		{"↑↓", i18n.S("当前区选择/滚动；内容区方向键上下翻页", "select/scroll in current pane")},
-		{"PgUp / PgDn", i18n.S("翻页（内容区整页滚动）", "page up/down (full page in content)")},
+		{"Pgup / Pgdn", i18n.S("翻页（内容区整页滚动）", "page up/down (full page in content)")},
 		{"[ / ] · s", i18n.S("内容区：切换 hunk / 暂存当前 hunk", "content: switch hunk / stage current hunk")},
 		{"Tab / ←→", i18n.S("按顺序切换 7 个区域", "cycle 7 panes")},
 		{"Alt+方向键", i18n.S("按空间位置切换区域（左3/右4）", "spatial focus across panes")},
-		{"space / d / D", i18n.S("工作区文件区：暂存 / 丢弃所选 / 全部丢弃", "worktree files: stage / discard selected / discard all")},
+		{"Space / d / D", i18n.S("工作区文件区：暂存 / 丢弃所选 / 全部丢弃", "worktree files: stage / discard selected / discard all")},
 		{"v / 右键 COMMITS 标题", i18n.S("选择要显示的分支（提交视图筛选）", "filter commits by branch")},
 		{"右键标题", i18n.S("对整块生效：分支/改动/提交/文件/内容标题各有整体菜单", "right-click titles for overall actions")},
 		{"Enter", i18n.S("分支检出 / 提交详情 / 文件聚焦内容区", "checkout / commit details / focus content")},

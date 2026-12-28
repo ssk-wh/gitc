@@ -36,7 +36,7 @@ func (a *App) infoLinesWith(width int, add func([]string, string, lipgloss.Style
 		out = add(out, i18n.S("未提交的改动", "uncommitted changes"), styleWarn.Bold(true))
 		out = add(out, fmt.Sprintf("+%d staged  ~%d unstaged  ?%d untracked", len(s.Staged), len(s.Unstaged), len(s.Untracked)), styleDim)
 		out = append(out, "")
-		out = add(out, i18n.S("space 暂存 · d 丢弃 · D 全部丢弃", "space stage · d discard · D discard all"), styleDim)
+		out = add(out, i18n.S("Space 暂存 · d 丢弃 · D 全部丢弃", "Space stage · d discard · D discard all"), styleDim)
 		return out
 	}
 	c := a.selectedCommit()
