@@ -5,7 +5,8 @@ set -euo pipefail
 
 REPO="${GITC_REPO:-ssk-wh/gitc}"
 BIN_DIR="${GITC_INSTALL_DIR:-$HOME/.local/bin}"
-MIRROR="${GITC_MIRROR:-https://gh-proxy.com/}"
+# 默认只直连 GitHub；仅当用户显式设置 GITC_MIRROR 时才允许在直连失败后尝试镜像。
+MIRROR="${GITC_MIRROR:-}"
 
 say() { printf '%s\n' "$*"; }
 die() { printf '错误: %s\n' "$*" >&2; exit 1; }
@@ -27,6 +28,9 @@ trap 'rm -rf "$tmp"' EXIT
 download() { # url dest
   if curl -fL --retry 2 --max-time 300 -o "$2" "$1" 2>/dev/null; then
     return 0
+  fi
+  if [ -z "$MIRROR" ]; then
+    return 1
   fi
   say "直连失败，尝试镜像下载…"
   curl -fL --retry 2 --max-time 300 -o "$2" "${MIRROR}${1}"
@@ -81,14 +85,18 @@ if [ -n "$tag" ]; then
   base="https://github.com/$REPO/releases/download/$tag"
   say "下载 $pkg ($tag)…"
   if download "$base/$pkg" "$tmp/$pkg"; then
-    if download "$base/SHA256SUMS" "$tmp/SHA256SUMS"; then
-      ( cd "$tmp"
-        if command -v sha256sum >/dev/null 2>&1; then
-          grep " $pkg\$" SHA256SUMS | sha256sum -c -
-        else
-          grep " $pkg\$" SHA256SUMS | shasum -a 256 -c -
-        fi )
+    if ! download "$base/SHA256SUMS" "$tmp/SHA256SUMS"; then
+      die "下载 SHA256SUMS 失败，无法校验安装包；该版本发布可能尚未完成，请稍后重试（或设定 GITC_VERSION 指定已发布的版本）"
     fi
+    if ! grep -q " $pkg\$" "$tmp/SHA256SUMS"; then
+      die "SHA256SUMS 中缺少 $pkg，无法校验安装包"
+    fi
+    ( cd "$tmp"
+      if command -v sha256sum >/dev/null 2>&1; then
+        grep " $pkg\$" SHA256SUMS | sha256sum -c -
+      else
+        grep " $pkg\$" SHA256SUMS | shasum -a 256 -c -
+      fi ) || die "SHA256 校验失败"
     root="$tmp/root"
     mkdir -p "$root"
     case "$os" in
@@ -107,5 +115,5 @@ if [ -n "$tag" ]; then
     install_binary "$bin"
     exit 0
   fi
-  die "release 下载失败。可设置 GITC_VERSION 指定版本，或设置 GITC_MIRROR 使用镜像后重试。提示：第三方镜像非可信来源，可能篡改下载内容，请您注意风险"
+  die "release 下载失败（默认仅直连 GitHub）。可设置 GITC_VERSION 指定版本；如确需镜像，请显式设置 GITC_MIRROR 后重试。警告：第三方镜像非可信来源，可能篡改下载内容，请自行确认其安全性并自行承担风险"
 fi

@@ -9,12 +9,16 @@ try {
 $Repo = if ($env:GITC_REPO) { $env:GITC_REPO } else { 'ssk-wh/gitc' }
 $BinDir = if ($env:GITC_INSTALL_DIR) { $env:GITC_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA 'gitc\bin' }
 $Version = if ($env:GITC_VERSION) { $env:GITC_VERSION } else { $null }
-$Mirror = if ($env:GITC_MIRROR) { $env:GITC_MIRROR } else { 'https://gh-proxy.com/' }
+# Default to direct GitHub only; mirror is used only when GITC_MIRROR is explicitly set.
+$Mirror = if ($env:GITC_MIRROR) { $env:GITC_MIRROR } else { $null }
 
 function Download-Url([string]$url, [string]$dest) {
     try {
         Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $dest
     } catch {
+        if (-not $Mirror) {
+            throw
+        }
         Write-Host 'Direct download failed, trying mirror...'
         Invoke-WebRequest -UseBasicParsing -Uri ($Mirror + $url) -OutFile $dest
     }
@@ -93,22 +97,21 @@ try {
     try {
         Download-Url "$base/$name" $file
     } catch {
-        throw "Release download failed: $($_.Exception.Message). Set GITC_VERSION or GITC_MIRROR and retry. Note: third-party mirrors are not trusted sources and may alter downloads; please use them with caution."
+        throw "Direct release download failed: $($_.Exception.Message). Set GITC_VERSION to pin a version; if a mirror is truly needed, explicitly set GITC_MIRROR and retry (third-party mirrors are untrusted and may alter downloads; verify their safety and use at your own risk)."
     }
 
+    $sumFile = Join-Path $tmp 'SHA256SUMS'
     try {
-        $sumFile = Join-Path $tmp 'SHA256SUMS'
         Download-Url "$base/SHA256SUMS" $sumFile
-        $line = Get-Content $sumFile | Where-Object { $_ -match [regex]::Escape($name) } | Select-Object -First 1
-        if ($line) {
-            $expected = ($line -split '\s+')[0].ToLower()
-            $actual = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
-            if ($actual -ne $expected) { throw 'SHA256 mismatch' }
-            Write-Host 'SHA256 verified'
-        }
     } catch {
-        Write-Host "SHA256 check skipped: $($_.Exception.Message)"
+        throw "Failed to download SHA256SUMS: $($_.Exception.Message). The release may still be publishing; retry later or set GITC_VERSION to a published release."
     }
+    $line = Get-Content $sumFile | Where-Object { $_ -match [regex]::Escape($name) } | Select-Object -First 1
+    if (-not $line) { throw "SHA256SUMS is missing $name" }
+    $expected = ($line -split '\s+')[0].ToLower()
+    $actual = (Get-FileHash -Algorithm SHA256 $file).Hash.ToLower()
+    if ($actual -ne $expected) { throw 'SHA256 mismatch' }
+    Write-Host 'SHA256 verified'
 
     Install-WithSetup $file
 } finally {
