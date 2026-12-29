@@ -26,10 +26,9 @@ func TestUpdateToastExpire(t *testing.T) {
 func TestUpdateWindowSize(t *testing.T) {
 	a := &App{}
 	_, _ = a.update(tea.WindowSizeMsg{Width: 100, Height: 30})
-	if a.width != 100 || a.height != 29 {
-		t.Fatalf("window size = (%d, %d), want (100, 29) (one-row safety margin)", a.width, a.height)
+	if a.width != 100 || a.height != 30 {
+		t.Fatalf("window size = (%d, %d), want (100, 30) (use full terminal height)", a.width, a.height)
 	}
-	// 高度为 1 时不扣安全余量。
 	b := &App{}
 	_, _ = b.update(tea.WindowSizeMsg{Width: 80, Height: 1})
 	if b.height != 1 {

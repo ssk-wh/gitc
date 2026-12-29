@@ -33,11 +33,11 @@ func (a *App) onTipShowMsg(m tipShowMsg) (tea.Model, tea.Cmd) {
 
 // onWindowSizeMsg 处理 tea.WindowSizeMsg 消息。
 func (a *App) onWindowSizeMsg(m tea.WindowSizeMsg) (tea.Model, tea.Cmd) {
-	// Windows Terminal 在最大化/指定行数时，resize 上报的高度可能比实际内容区多 1 行；
-	// 多输出一行会让终端滚动，旧帧残留表现为整屏文本重复。这里预留 1 行安全余量。
+	// 使用终端上报的完整高度：AltScreen 渲染器会把输出行数限制在终端高度内，
+	// 不再预留一行，避免屏幕最下方出现未使用的空白行。
 	height := m.Height
-	if height > 1 {
-		height--
+	if height < 0 {
+		height = 0
 	}
 	resized := a.width > 0 && (a.width != m.Width || a.height != height)
 	a.width, a.height = m.Width, height

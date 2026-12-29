@@ -469,17 +469,20 @@ func TestHoverRowWithEmojiWidthSafe(t *testing.T) {
 	}
 }
 
-// TestWindowSizeReservesOneRow 验证窗口高度预留 1 行，View 输出不超过终端实际内容区。
-func TestWindowSizeReservesOneRow(t *testing.T) {
+// TestWindowSizeUsesFullHeight 验证窗口使用终端完整高度，View 输出填满且最后一行非空。
+func TestWindowSizeUsesFullHeight(t *testing.T) {
 	a, _ := newFakeApp(t)
 	a.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	if a.height != 39 {
-		t.Fatalf("height = %d, want 39（预留 1 行）", a.height)
+	if a.height != 40 {
+		t.Fatalf("height = %d, want 40（应使用完整终端高度）", a.height)
 	}
 	v := a.View()
 	lines := strings.Split(v, string(rune(10)))
-	if len(lines) != 39 {
-		t.Fatalf("渲染行数 = %d, want 39", len(lines))
+	if len(lines) != 40 {
+		t.Fatalf("渲染行数 = %d, want 40", len(lines))
+	}
+	if strings.TrimSpace(lines[len(lines)-1]) == "" {
+		t.Fatal("最后一行不应为空白行，应为底部提示栏")
 	}
 	for i, l := range lines {
 		if w := strWidth(l); w != 120 {
@@ -487,7 +490,7 @@ func TestWindowSizeReservesOneRow(t *testing.T) {
 		}
 	}
 
-	// 极小高度不能减到 0。
+	// 极小高度仍有效。
 	a2, _ := newFakeApp(t)
 	a2.Update(tea.WindowSizeMsg{Width: 80, Height: 1})
 	if a2.height != 1 {
