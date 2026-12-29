@@ -53,7 +53,7 @@ func laneStyle(i int) lipgloss.Style {
 	if i < 0 || i >= len(lanePalette) {
 		return lipgloss.NewStyle().Foreground(colorDim)
 	}
-	return lipgloss.NewStyle().Foreground(lanePalette[i])
+	return lipgloss.NewStyle().Foreground(laneColor(lanePalette[i]))
 }
 
 func refStyle(kind string) lipgloss.Style {
@@ -81,8 +81,8 @@ func colorIndexForRef(name string) int {
 }
 
 // colorForRef 为引用名分配稳定颜色（同名始终同色）。
-func colorForRef(name string) lipgloss.AdaptiveColor {
-	return lanePalette[colorIndexForRef(name)]
+func colorForRef(name string) lipgloss.TerminalColor {
+	return laneColor(lanePalette[colorIndexForRef(name)])
 }
 
 // normalizeRefName 将远端分支归并到本地同名分支（origin/feature -> feature）。

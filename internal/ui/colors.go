@@ -102,13 +102,13 @@ func (a *App) refColorIndex(kind, name string) int {
 	return colorIndexForRef(name)
 }
 
-// refColor 返回引用颜色。
-func (a *App) refColor(kind, name string) lipgloss.AdaptiveColor {
+// refColor 返回引用颜色（显式三档，避免低色深终端自动量化成黑色）。
+func (a *App) refColor(kind, name string) lipgloss.TerminalColor {
 	idx := a.refColorIndex(kind, name)
 	if idx < 0 || idx >= len(lanePalette) {
 		return colorDim
 	}
-	return lanePalette[idx]
+	return laneColor(lanePalette[idx])
 }
 
 // commitColorOf 返回提交的分支配色下标；未知返回 fallback。

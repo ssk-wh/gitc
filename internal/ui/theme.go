@@ -404,6 +404,72 @@ func parseHex(s string) (rgb, bool) {
 	return rgb{uint8(v >> 16), uint8(v >> 8), uint8(v)}, true
 }
 
+// ansi16Palette 是标准 16 色终端调色板（0..15）。
+var ansi16Palette = [16]rgb{
+	{0x00, 0x00, 0x00}, // 0 黑
+	{0x80, 0x00, 0x00}, // 1 红
+	{0x00, 0x80, 0x00}, // 2 绿
+	{0x80, 0x80, 0x00}, // 3 黄
+	{0x00, 0x00, 0x80}, // 4 蓝
+	{0x80, 0x00, 0x80}, // 5 品红
+	{0x00, 0x80, 0x80}, // 6 青
+	{0xc0, 0xc0, 0xc0}, // 7 浅灰
+	{0x80, 0x80, 0x80}, // 8 深灰
+	{0xff, 0x00, 0x00}, // 9 亮红
+	{0x00, 0xff, 0x00}, // 10 亮绿
+	{0xff, 0xff, 0x00}, // 11 亮黄
+	{0x00, 0x00, 0xff}, // 12 亮蓝
+	{0xff, 0x00, 0xff}, // 13 亮品红
+	{0x00, 0xff, 0xff}, // 14 亮青
+	{0xff, 0xff, 0xff}, // 15 白
+}
+
+// nearestANSI16 在 16 色终端中按 CIELAB 选择最接近且可读的颜色：
+// 浅色背景只用常规色 1..7（避开白/亮色），深色背景只用亮色 9..15，
+// 两者都排除黑色 0，避免分支文字在深色终端变成不可见的黑色。
+func nearestANSI16(hex string, light bool) int {
+	c, ok := parseHex(hex)
+	if !ok {
+		if light {
+			return 4
+		}
+		return 12
+	}
+	target := rgbToLab(c)
+	start, end := 9, 15
+	if light {
+		start, end = 1, 7
+	}
+	bestIdx, bestDist := start, math.MaxFloat64
+	for idx := start; idx <= end; idx++ {
+		lab := rgbToLab(ansi16Palette[idx])
+		dr, dg, db := lab[0]-target[0], lab[1]-target[1], lab[2]-target[2]
+		d := dr*dr + dg*dg + db*db
+		if d < bestDist {
+			bestIdx, bestDist = idx, d
+		}
+	}
+	return bestIdx
+}
+
+// completeLaneColor 为单个分支配色生成显式三档颜色，不依赖 termenv 自动量化。
+func completeLaneColor(hex string, light bool) lipgloss.CompleteColor {
+	return lipgloss.CompleteColor{
+		TrueColor: hex,
+		ANSI256:   strconv.Itoa(nearestXterm256(hex)),
+		ANSI:      strconv.Itoa(nearestANSI16(hex, light)),
+	}
+}
+
+// laneColor 把主题中的分支/提交图颜色转换为显式三档颜色：
+// 真彩保持原色，ANSI256 用 CIELAB 最近色，ANSI16 按背景明暗选亮色/常规色并避开黑色。
+func laneColor(c lipgloss.AdaptiveColor) lipgloss.CompleteAdaptiveColor {
+	return lipgloss.CompleteAdaptiveColor{
+		Light: completeLaneColor(c.Light, true),
+		Dark:  completeLaneColor(c.Dark, false),
+	}
+}
+
 // rowHoverBaseLight/Dark 是行悬停背景叠加时假定的窗口底色。
 const (
 	rowHoverBaseLight = "#ffffff"
