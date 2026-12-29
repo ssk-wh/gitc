@@ -6,6 +6,7 @@
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-4B5563)](#)
 [![Single binary](https://img.shields.io/badge/single%20binary-no%20runtime-2EA043)](#)
+[![License](https://img.shields.io/badge/License-MITNC-4B5563)](LICENSE)
 
 `gitc` is an interactive Git client for the terminal. Run `gitc` inside any repository and you get a full-screen workspace: projects, branches and commit details on the left; commit graph, diffs and command history on the right. It is fully usable with the keyboard or the mouse, and destructive actions always ask for confirmation.
 

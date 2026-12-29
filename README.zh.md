@@ -6,6 +6,7 @@
 [![Go](https://img.shields.io/badge/Go-1.27%2B-00ADD8?logo=go&logoColor=white)](https://go.dev/)
 [![Platform](https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-4B5563)](#)
 [![Single binary](https://img.shields.io/badge/single%20binary-no%20runtime-2EA043)](#)
+[![License](https://img.shields.io/badge/License-MITNC-4B5563)](LICENSE)
 
 `gitc` 是一款终端交互式 Git 客户端：在仓库目录执行 `gitc`，即进入全屏工作台。左侧管理项目、分支与提交信息，右侧查看提交图、文件差异和命令历史；键盘和鼠标都能操作，危险操作会二次确认。
 
