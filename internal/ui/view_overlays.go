@@ -111,15 +111,15 @@ func (a *App) viewDetailOverlay() string {
 	}
 	b.WriteString(styleTitle.Render(truncate(title, a.width)))
 	b.WriteByte('\n')
-	for _, ln := range lines[off:end] {
-		b.WriteString(colorizeDiffLine(ln, a.width))
+	for i, ln := range lines[off:end] {
+		b.WriteString(a.renderDetailLine(off+i, ln, a.width))
 		b.WriteByte('\n')
 	}
 	// 内容不足时补齐空行，保证底部按键提示始终固定在屏幕最后一行。
 	for i := end - off; i < viewH; i++ {
 		b.WriteByte('\n')
 	}
-	hint := truncate(i18n.S("↑/↓ 滚动  Pgup/Pgdn 翻页  Home/End 首尾  Esc 返回", "↑/↓ scroll  Pgup/Pgdn page  Home/End first/last  Esc back"), a.width)
+	hint := truncate(a.detailHintText(), a.width)
 	b.WriteString(styleDim.Render(padRight(hint, a.width)))
 	return a.withOverlayScrollbar(b.String(), len(lines), off, viewH)
 }

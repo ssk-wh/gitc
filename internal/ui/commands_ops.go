@@ -86,11 +86,14 @@ func copyLabel(text string) string {
 	return label
 }
 
+// clipboardWrite 可在测试中替换，便于断言实际写入剪贴板的内容。
+var clipboardWrite = clipboard.Copy
+
 // copyText 复制文本到系统剪贴板。
 func copyText(text string) tea.Cmd {
 	label := copyLabel(text)
 	return func() tea.Msg {
-		return copyMsg{label: label, err: clipboard.Copy(text)}
+		return copyMsg{label: label, err: clipboardWrite(text)}
 	}
 }
 

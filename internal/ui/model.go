@@ -125,6 +125,27 @@ type sideItem struct {
 	project   projectEntry
 }
 
+// textPoint 是详情文本选区中的位置（文档行号 + 显示列，列指向字符所在单元格）。
+type textPoint struct {
+	line int
+	col  int
+}
+
+// textSelection 是详情页文本选区状态（鼠标拖动或键盘选择模式）。
+type textSelection struct {
+	active   bool
+	dragging bool
+	moved    bool
+	keyboard bool
+	anchor   textPoint
+	cursor   textPoint
+}
+
+// hasSelection 判断是否存在可复制/高亮的选区。
+func (s textSelection) hasSelection() bool {
+	return s.active && (s.keyboard || s.moved)
+}
+
 // detailModel 是全屏详情视图。
 type detailModel struct {
 	title   string
@@ -134,6 +155,7 @@ type detailModel struct {
 	lines   []string
 	offset  int
 	err     string
+	sel     textSelection
 	entry   fileEntry
 	working bool
 	retry   string

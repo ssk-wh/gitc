@@ -190,6 +190,7 @@ func (a *App) onCompareMsg(m compareMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	a.detail.loading = false
+	a.detail.sel = textSelection{}
 	if m.err != nil {
 		a.detail.err = firstLine(m.err.Error())
 		a.detail.lines = nil
@@ -207,6 +208,7 @@ func (a *App) onDetailMsg(m detailMsg) (tea.Model, tea.Cmd) {
 		return a, nil
 	}
 	a.detail.loading = false
+	a.detail.sel = textSelection{}
 	if m.err != nil {
 		a.detail.err = m.err.Error()
 		a.detail.lines = nil

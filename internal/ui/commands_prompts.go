@@ -172,6 +172,7 @@ func (a *App) beginDetail(key string) int {
 func (a *App) closeDetail() {
 	a.overlay = overlayNone
 	a.rightPressed = false
+	a.detail.sel = textSelection{}
 	a.detailGen++
 	a.detailKey = ""
 }

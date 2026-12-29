@@ -45,6 +45,7 @@ var (
 	styleBoxBad   = lipgloss.NewStyle().Border(lipgloss.RoundedBorder()).BorderForeground(colorBad).Padding(1, 2)
 	styleSep      = lipgloss.NewStyle().Foreground(colorDim)
 	styleRowSel   = lipgloss.NewStyle().Background(colorSelect).Foreground(colorSelectFg).Bold(true)
+	styleTextSel  = lipgloss.NewStyle().Background(colorSelect).Foreground(colorSelectFg)
 	styleRowHover = lipgloss.NewStyle().Background(colorRowBg)
 )
 

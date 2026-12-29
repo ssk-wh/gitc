@@ -304,6 +304,7 @@ func applyTheme(t Theme) {
 		Dark:  bestForeground(t.Selection.Dark),
 	}
 	styleRowSel = lipgloss.NewStyle().Background(colorSelect).Foreground(colorSelectFg).Bold(true)
+	styleTextSel = lipgloss.NewStyle().Background(colorSelect).Foreground(colorSelectFg)
 	colorRowBg = rowHoverColor(t.Selection)
 	styleRowHover = lipgloss.NewStyle().Background(colorRowBg)
 }

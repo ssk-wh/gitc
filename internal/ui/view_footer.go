@@ -91,6 +91,7 @@ var tips = [][2]string{
 	{"项目区按 b 可新建 worktree", "press b on a project to create a worktree"},
 	{"文件区 +/- 可全部展开或折叠目录", "press +/- in files to expand or collapse all directories"},
 	{"diff 详情页按 Esc 返回（右键双击或侧键同样可用）", "press Esc to return from diff details (right double-click or mouse back also works)"},
+	{"diff 详情页：拖动或双击选词，v 按行选择，Ctrl+C 复制", "diff details: drag or double-click to select words, v selects lines, Ctrl+C copies"},
 }
 
 func (a *App) tipsBlocked() bool {

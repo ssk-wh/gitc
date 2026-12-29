@@ -53,9 +53,90 @@ func (a *App) handleKey(k tea.KeyMsg) (tea.Model, tea.Cmd) {
 		a.clampOverlayScroll()
 		return a, nil
 	case overlayDetail:
+		if a.detail.sel.keyboard {
+			switch k.String() {
+			case "esc", "v":
+				a.detail.sel = textSelection{}
+				return a, nil
+			case "ctrl+c":
+				return a, a.detailCopySelection()
+			case "ctrl+p":
+				a.closeDetail()
+				a.openCommandPalette()
+				return a, nil
+			case "ctrl+left":
+				a.detailCtrlHorizontal(-1)
+				return a, nil
+			case "ctrl+right":
+				a.detailCtrlHorizontal(1)
+				return a, nil
+			}
+			switch k.String() {
+			case "left":
+				a.detailMoveSelChar(-1, false)
+			case "shift+left":
+				a.detailMoveSelChar(-1, true)
+			case "right":
+				a.detailMoveSelChar(1, false)
+			case "shift+right":
+				a.detailMoveSelChar(1, true)
+			case "up":
+				a.detailMoveSelLineChar(-1, false)
+			case "shift+up":
+				a.detailMoveSelLineChar(-1, true)
+			case "down":
+				a.detailMoveSelLineChar(1, false)
+			case "shift+down":
+				a.detailMoveSelLineChar(1, true)
+			case "pgup":
+				a.detailMoveSelLineChar(-a.pageSize(), false)
+			case "shift+pgup":
+				a.detailMoveSelLineChar(-a.pageSize(), true)
+			case "pgdown":
+				a.detailMoveSelLineChar(a.pageSize(), false)
+			case "shift+pgdown":
+				a.detailMoveSelLineChar(a.pageSize(), true)
+			case "home":
+				a.detailMoveSelLineEdgeChar(false, false)
+			case "shift+home":
+				a.detailMoveSelLineEdgeChar(false, true)
+			case "end":
+				a.detailMoveSelLineEdgeChar(true, false)
+			case "shift+end":
+				a.detailMoveSelLineEdgeChar(true, true)
+			case "g":
+				a.detailMoveSelToDocEdgeChar(false, false)
+			case "G":
+				a.detailMoveSelToDocEdgeChar(true, false)
+			}
+			return a, nil
+		}
 		switch k.String() {
-		case "esc", "q":
+		case "v":
+			a.detailBeginKeyboardSelect()
+			return a, nil
+		case "esc":
+			if a.detail.sel.hasSelection() {
+				a.detail.sel = textSelection{}
+				return a, nil
+			}
 			a.closeDetail()
+		case "q":
+			a.closeDetail()
+		case "ctrl+c":
+			if cmd := a.detailCopySelection(); cmd != nil {
+				return a, cmd
+			}
+		case "ctrl+left":
+			if a.detail.sel.hasSelection() {
+				a.detailCtrlHorizontal(-1)
+			}
+			return a, nil
+		case "ctrl+right":
+			if a.detail.sel.hasSelection() {
+				a.detailCtrlHorizontal(1)
+			}
+			return a, nil
 		case "ctrl+p":
 			a.closeDetail()
 			a.openCommandPalette()

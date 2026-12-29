@@ -269,6 +269,19 @@ func (a *App) handleMouse(m tea.MouseMsg) (tea.Model, tea.Cmd) {
 				return a, nil
 			}
 		}
+		if a.overlay == overlayDetail {
+			if m.Action == tea.MouseActionPress && m.Button == tea.MouseButtonLeft {
+				a.detailMousePress(m.X, m.Y)
+				return a, nil
+			}
+			if m.Action == tea.MouseActionMotion && a.detail.sel.dragging {
+				a.detailMouseDrag(m.X, m.Y)
+				return a, nil
+			}
+			if m.Action == tea.MouseActionRelease && m.Button == tea.MouseButtonLeft && a.detail.sel.dragging {
+				return a, a.detailMouseRelease(m.X, m.Y)
+			}
+		}
 		switch m.Button {
 		case tea.MouseButtonWheelUp:
 			a.detail.offset -= 3
