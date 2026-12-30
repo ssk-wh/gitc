@@ -382,10 +382,21 @@ func (a *App) loadProjectBranchesCmd() tea.Cmd {
 }
 
 // openProjectPicker 打开内置目录选择对话框（系统选择框不可用时兜底）。
+// 本次会话内曾成功选择过项目目录时默认回到该路径；失效则回退用户主目录；不跨启动持久化。
 func (a *App) openProjectPicker() {
-	dir, err := os.UserHomeDir()
-	if err != nil || dir == "" {
-		dir = "."
+	dir := a.projectPickerLastDir
+	if dir != "" {
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			a.projectPickerLastDir = ""
+			dir = ""
+		}
+	}
+	if dir == "" {
+		home, err := os.UserHomeDir()
+		if err != nil || home == "" {
+			home = "."
+		}
+		dir = home
 	}
 	a.modal = &modal{kind: modalDirPicker, title: i18n.S("选择项目目录", "choose project directory"), hover: -1}
 	a.loadProjectDir(dir)

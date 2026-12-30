@@ -59,6 +59,7 @@ func (a *App) chooseProjectDir(dir string) tea.Cmd {
 		}
 		return nil
 	}
+	a.projectPickerLastDir = p
 	a.projects = append(a.projects, projectEntry{Name: projectName(p), Path: p})
 	a.saveConfig()
 	a.saveWorkspaceAll()

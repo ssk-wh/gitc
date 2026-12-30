@@ -115,8 +115,10 @@ type App struct {
 	searchGen  int
 	detailGen  int
 	projectGen int
-	detailKey  string
-	stream     *logStream
+	// projectPickerLastDir 是本次会话最近一次成功选择添加项目的目录，仅用于再次打开目录选择器的默认起始位置，不持久化。
+	projectPickerLastDir string
+	detailKey            string
+	stream               *logStream
 
 	toast           string
 	toastErr        bool
@@ -170,8 +172,8 @@ type App struct {
 	currentPath        string
 	projectH           int
 	openRepo           func(string) (git.Service, error)
-	repoMu             sync.Mutex               // 保护 repoCache（异步命令会并发打开仓库）
-	repoCache          map[string]git.Service   // 本地仓库服务缓存：切回已打开项目时免重复 git.Open
+	repoMu             sync.Mutex                    // 保护 repoCache（异步命令会并发打开仓库）
+	repoCache          map[string]git.Service        // 本地仓库服务缓存：切回已打开项目时免重复 git.Open
 	remotePass         map[string]string             // 主机 -> SSH 密码（仅内存）
 	remoteShells       map[string]git.RemoteShell    // 主机 -> 已探测的远端 shell
 	remoteMu           sync.RWMutex                  // 保护 remotePass/remoteShells（异步命令会并发读取）
