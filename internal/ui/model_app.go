@@ -162,6 +162,7 @@ type App struct {
 	projectCache       map[string]*projectCache
 	worktreesGen       int
 	worktreesLoading   bool
+	loadingWorktrees   map[string]bool // 项目路径 -> 该项目的 worktree 正在加载
 	projectBranchesGen int
 	autoTicks          int
 	verifyAfterRestore bool
@@ -191,9 +192,10 @@ type App struct {
 	collapsed          map[string]bool
 
 	// 启动时从 .gitc-workspace 恢复项目区选中行的待定状态（worktree 列表异步加载）。
-	restoreProjectPending bool
-	restoreProjectPath    string
-	restoreWorktreePath   string
+	restoreProjectPending  bool
+	restoreProjectPath     string
+	restoreWorktreePath    string
+	restoreWorktreeProject string // 待恢复 worktree 所属项目根目录（可选）
 	// 启动恢复分支选中项后，首次重建侧栏时将选中项滚入可视区。
 	restoreBranchPending bool
 	// 显式提交的持久化选中项；鼠标悬停只移动实时选中，不污染这两项。

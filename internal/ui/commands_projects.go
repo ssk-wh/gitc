@@ -104,7 +104,7 @@ func (a *App) addRemoteProject(spec string) tea.Cmd {
 	a.saveWorkspaceAll()
 	a.rebuildSidebar()
 	a.setToast(i18n.S("已添加远程项目 "+spec, "remote project added: "+spec), false)
-	return tea.Batch(a.loadProjectBranchesCmd(), a.loadWorktreesCmd())
+	return a.loadProjectBranchesCmd()
 }
 
 // switchProject 打开并切换到指定项目，重置该仓库的界面状态。
@@ -298,30 +298,83 @@ func (a *App) pickProjectDirCmd() tea.Cmd {
 	}
 }
 
-// worktreesMsg 是各项目 worktree 列表的加载结果。
+// worktreesMsg 是 worktree 列表的加载结果。
 type worktreesMsg struct {
-	gen  int
-	list map[string][]git.Worktree
+	gen      int
+	projects []string // 本次加载涉及的项目路径，用于解除按项目的加载状态
+	list     map[string][]git.Worktree
 }
 
-// loadWorktreesCmd 异步读取所有项目的 worktree。
+// worktreeLoadTargets 返回启动时需要加载 worktree 的项目：
+// 当前项目，以及启动恢复待定位的 worktree 所属项目（如有），不扫描其他项目。
+func (a *App) worktreeLoadTargets() []string {
+	out := make([]string, 0, 2)
+	seen := map[string]bool{}
+	add := func(p string) {
+		p = cleanProjectPath(p)
+		if p == "" || isRemoteProject(p) || seen[p] || a.projectIndex(p) < 0 {
+			return
+		}
+		seen[p] = true
+		out = append(out, p)
+	}
+	cur := cleanProjectPath(a.currentProjectPath)
+	if cur == "" {
+		cur = cleanProjectPath(a.currentPath)
+	}
+	add(cur)
+	if a.restoreProjectPending {
+		if a.restoreWorktreeProject != "" {
+			add(a.restoreWorktreeProject)
+		} else {
+			// 兼容旧工作区：main worktree / 项目根路径可直接匹配到项目；
+			// 非主 worktree 需依赖 last_worktree_project。
+			add(a.restoreWorktreePath)
+			add(a.restoreProjectPath)
+		}
+	}
+	return out
+}
+
+// loadWorktreesCmd 异步读取当前项目（及启动恢复目标项目）的 worktree。
 func (a *App) loadWorktreesCmd() tea.Cmd {
-	if a.worktreesLoading {
+	return a.loadWorktreesForCmd(a.worktreeLoadTargets()...)
+}
+
+// loadWorktreesForCmd 异步读取指定项目的 worktree。
+// 按项目粒度去重：其他项目的加载不会阻塞当前切换目标；响应到达时只解除本次项目的加载态。
+func (a *App) loadWorktreesForCmd(paths ...string) tea.Cmd {
+	if a.loadingWorktrees == nil {
+		a.loadingWorktrees = map[string]bool{}
+	}
+	pending := make([]string, 0, len(paths))
+	seen := map[string]bool{}
+	for _, p := range paths {
+		p = cleanProjectPath(p)
+		if p == "" || isRemoteProject(p) || a.projectIndex(p) < 0 || seen[p] {
+			continue
+		}
+		seen[p] = true
+		if a.loadingWorktrees[p] {
+			continue
+		}
+		pending = append(pending, p)
+	}
+	if len(pending) == 0 {
 		return nil
 	}
+	for _, p := range pending {
+		a.loadingWorktrees[p] = true
+	}
 	a.worktreesLoading = true
-	a.worktreesGen++
 	gen := a.worktreesGen
 	open := a.openRepo
-	projects := append([]projectEntry(nil), a.projects...)
+	targets := append([]string(nil), pending...)
 	return func() tea.Msg {
 		out := map[string][]git.Worktree{}
-		for _, p := range projects {
-			if isRemoteProject(p.Path) {
-				continue // 远程项目的 worktree 路径在远端，界面按本地路径处理会出错
-			}
+		for _, p := range targets {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			svc, err := open(p.Path)
+			svc, err := open(p)
 			if err == nil {
 				if wts, err := svc.Worktrees(ctx); err == nil {
 					valid := make([]git.Worktree, 0, len(wts))
@@ -337,12 +390,12 @@ func (a *App) loadWorktreesCmd() tea.Cmd {
 						// 目录已删除但元数据残留：静默清理，避免继续列出失效 worktree
 						_, _ = svc.PruneWorktrees(ctx)
 					}
-					out[p.Path] = valid
+					out[p] = valid
 				}
 			}
 			cancel()
 		}
-		return worktreesMsg{gen: gen, list: out}
+		return worktreesMsg{gen: gen, projects: targets, list: out}
 	}
 }
 

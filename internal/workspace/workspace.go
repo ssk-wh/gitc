@@ -16,6 +16,9 @@ type File struct {
 	LastProject string `json:"last_project,omitempty"`
 	// LastWorktree 非空时表示上次选中的是 worktree 行（值为 worktree 路径）。
 	LastWorktree string `json:"last_worktree,omitempty"`
+	// LastWorktreeProject 是上次选中 worktree 所属的项目根目录，
+	// 用于启动时只加载目标项目的 worktree 而不扫描全部项目。
+	LastWorktreeProject string `json:"last_worktree_project,omitempty"`
 	// LastBranch 是上次选中的左侧分支区条目 key（如 b:main、r:origin/main）。
 	LastBranch string `json:"last_branch,omitempty"`
 }

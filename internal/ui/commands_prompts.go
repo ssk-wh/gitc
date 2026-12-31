@@ -66,7 +66,7 @@ func (a *App) chooseProjectDir(dir string) tea.Cmd {
 	a.rebuildSidebar()
 	a.modal = nil
 	a.setToast(i18n.S("已添加项目 "+p, "project added: "+p), false)
-	return tea.Batch(a.loadProjectBranchesCmd(), a.loadWorktreesCmd())
+	return a.loadProjectBranchesCmd()
 }
 
 // removeProject 从列表移除项目；移除当前项目时自动切换到剩余第一个。

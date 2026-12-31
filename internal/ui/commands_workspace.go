@@ -76,6 +76,18 @@ func (a *App) workspaceFile() workspace.File {
 		wt := strings.TrimPrefix(key, "w:")
 		f.LastProject = wt
 		f.LastWorktree = wt
+		found := false
+		for _, r := range a.projectRows() {
+			if r.worktree != nil && cleanProjectPath(r.worktree.Path) == cleanProjectPath(wt) {
+				f.LastWorktreeProject = r.project.Path
+				found = true
+				break
+			}
+		}
+		// worktree 尚未加载时保留启动时恢复出的所属项目，避免提前持久化把它清空。
+		if !found && cleanProjectPath(wt) == a.restoreWorktreePath && a.restoreWorktreeProject != "" {
+			f.LastWorktreeProject = a.restoreWorktreeProject
+		}
 	} else if strings.HasPrefix(key, "p:") {
 		f.LastProject = strings.TrimPrefix(key, "p:")
 	}
@@ -210,6 +222,7 @@ func (a *App) restoreWorkspaceSelection(ws workspace.File) {
 	}
 	a.restoreProjectPath = cleanProjectPath(ws.LastProject)
 	a.restoreWorktreePath = cleanProjectPath(ws.LastWorktree)
+	a.restoreWorktreeProject = cleanProjectPath(ws.LastWorktreeProject)
 	if a.restoreProjectPath == "" {
 		a.restoreProjectPath = a.restoreWorktreePath
 	}
@@ -225,6 +238,9 @@ func (a *App) applyPendingProjectSelection(final bool) bool {
 	}
 	targetProject := a.restoreProjectPath
 	targetWT := a.restoreWorktreePath
+	if a.restoreWorktreeProject != "" {
+		targetProject = a.restoreWorktreeProject
+	}
 	if targetWT != "" {
 		if i := a.findProjectRow(func(r projectRow) bool {
 			return r.worktree != nil && cleanProjectPath(r.worktree.Path) == targetWT

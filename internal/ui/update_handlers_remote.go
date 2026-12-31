@@ -64,9 +64,22 @@ func (a *App) onRemotePickMsg(m remotePickMsg) (tea.Model, tea.Cmd) {
 	return a, a.handleRemotePickMsg(m)
 }
 
+// finishWorktreesLoading 解除本次涉及项目的 worktree 加载状态。
+// projects 为空时按兼容方式清空全部加载状态（旧消息/测试手工消息）。
+func (a *App) finishWorktreesLoading(projects []string) {
+	if len(projects) == 0 {
+		a.loadingWorktrees = map[string]bool{}
+	} else {
+		for _, p := range projects {
+			delete(a.loadingWorktrees, cleanProjectPath(p))
+		}
+	}
+	a.worktreesLoading = len(a.loadingWorktrees) > 0
+}
+
 // onWorktreesMsg 处理 worktreesMsg 消息。
 func (a *App) onWorktreesMsg(m worktreesMsg) (tea.Model, tea.Cmd) {
-	a.worktreesLoading = false
+	a.finishWorktreesLoading(m.projects)
 	if m.gen != a.worktreesGen {
 		return a, nil
 	}

@@ -29,11 +29,12 @@ func TestSaveLoadRoundTrip(t *testing.T) {
 func TestWriteSelectionRoundTrip(t *testing.T) {
 	root := t.TempDir()
 	want := File{
-		Version:      1,
-		Projects:     []string{"/repo/a", "/repo/b"},
-		LastProject:  "/repo/b",
-		LastWorktree: "/repo/b-wt",
-		LastBranch:   "b:feature/x",
+		Version:             1,
+		Projects:            []string{"/repo/a", "/repo/b"},
+		LastProject:         "/repo/b-wt",
+		LastWorktree:        "/repo/b-wt",
+		LastWorktreeProject: "/repo/b",
+		LastBranch:          "b:feature/x",
 	}
 	if err := Write(root, want); err != nil {
 		t.Fatal(err)
@@ -42,7 +43,7 @@ func TestWriteSelectionRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.LastProject != want.LastProject || got.LastWorktree != want.LastWorktree || got.LastBranch != want.LastBranch {
+	if got.LastProject != want.LastProject || got.LastWorktree != want.LastWorktree || got.LastWorktreeProject != want.LastWorktreeProject || got.LastBranch != want.LastBranch {
 		t.Fatalf("选中状态未往返: %+v", got)
 	}
 }

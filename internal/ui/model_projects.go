@@ -145,6 +145,7 @@ func New(svc git.Service) *App {
 		projectCache:     map[string]*projectCache{},
 		repoCache:        map[string]git.Service{},
 		worktrees:        map[string][]git.Worktree{},
+		loadingWorktrees: map[string]bool{},
 		projectCollapsed: map[string]bool{},
 		remotePass:       map[string]string{},
 		remoteShells:     map[string]git.RemoteShell{},
